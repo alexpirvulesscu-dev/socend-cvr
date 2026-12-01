@@ -5,27 +5,22 @@ import { useAuth, signOut } from './lib/auth'
 import { resolveSelection, type Selection } from './lib/selection'
 import { Sidebar, type Nav } from './components/Shell'
 import { ErrorStrip, Skeleton, StatCardSkeleton } from './components/ui'
-import { DashboardView } from './views/Dashboard'
 import { ProjectsView } from './views/Projects'
-import { ClientiView } from './views/Clienti'
+import { AlteleView } from './views/Altele'
 import { useTrackerList } from './data/tracker'
-import { ProjectPageView } from './views/ProjectPage'
-import { GanttView } from './views/Gantt'
-import { LookaheadView } from './views/Lookahead'
-import { VariatiiView } from './views/Variatii'
+import { ProjectPageView, type SubTab } from './views/ProjectPage'
 import { SantierView } from './views/Santier'
 import { ConfigurareView } from './views/Configurare'
 import { StyleguideView } from './views/Styleguide'
 import { LoginView } from './views/Login'
-import { CronologicView } from './views/Cronologic'
 import { SugestiiView } from './views/Sugestii'
 import { Toasts } from './components/Toast'
 
-// Biroul are bară laterală (Dashboard · Proiecte · Program · Ce urmează ·
-// Variații · Șantier) + trei ecrane fără intrare proprie în meniu: wizardul de
-// proiect nou, vederea cronologică a unui job și ghidul de stil (#styleguide).
+// Biroul are bară laterală cu trei intrări (Proiecte · Șantier · Altele), becul
+// „Sugestii" jos + două ecrane fără intrare proprie în meniu: wizardul de
+// proiect nou și ghidul de stil (#styleguide).
 // Navigarea rămâne prin stare, fără router.
-type Screen = Nav | 'config' | 'cronologic'
+type Screen = Nav | 'config'
 
 /** Scheletul de încărcare: aceeași formă ca pagina care urmează, fără cifre false. */
 function PageSkeleton() {
@@ -45,13 +40,14 @@ function PageSkeleton() {
 
 /** Aplicația de birou (admin, finance). */
 function OfficeApp({ email }: { email: string }) {
-  const [screen, setScreen] = useState<Screen>('dashboard')
+  const [screen, setScreen] = useState<Screen>('proiecte')
   const [sel, setSel] = useState<Selection>({})
-  const [newVariation, setNewVariation] = useState(false)
+  // fila pe care se deschide proiectul (alertele duc direct la Costuri/Variații)
+  const [projectTab, setProjectTab] = useState<SubTab>('prezentare')
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
   const { variations, patchVariation, addLocal } = useVariations()
   const trackers = useTrackerList()
-  // de unde s-a deschis proiectul: „Înapoi" duce la Clienți sau la Proiecte
+  // de unde s-a deschis proiectul: „Înapoi" duce la Altele sau la Proiecte
   const [fromClienti, setFromClienti] = useState(false)
   const [clientId, setClientId] = useState<string | null>(null)
 
@@ -66,15 +62,18 @@ function OfficeApp({ email }: { email: string }) {
   }, [])
 
   // ecranele fără intrare în meniu se raportează la secțiunea din care vin
-  const navActive: Nav = screen === 'config' || screen === 'cronologic' ? 'proiecte' : screen
+  const navActive: Nav = screen === 'config' ? 'proiecte' : screen
 
   const shell = (content: React.ReactNode) => (
     <>
       <Sidebar
-        active={navActive === 'proiecte' && fromClienti ? 'clienti' : navActive}
+        active={navActive === 'proiecte' && fromClienti ? 'altele' : navActive}
         onNav={(n) => {
-          if (n === 'proiecte') setFromClienti(false)
-          if (n === 'clienti') setClientId(null)
+          if (n === 'proiecte') {
+            setFromClienti(false)
+            setSel({})
+          }
+          if (n === 'altele') setClientId(null)
           setScreen(n)
         }}
         email={email}
@@ -97,86 +96,59 @@ function OfficeApp({ email }: { email: string }) {
   // selecția „reparată": dacă o entitate a dispărut, urcăm la strămoșul viu
   const resolved = resolveSelection(projects, sel)
   const project = resolved.projectId ? projects.find((p) => p.id === resolved.projectId) : undefined
-  const job = project && resolved.jobId ? project.jobs.find((j) => j.id === resolved.jobId) : undefined
-  // cronologicul are nevoie de job; dacă a dispărut între timp, cădem pe proiecte
-  const effScreen: Screen = screen === 'cronologic' && (!project || !job) ? 'proiecte' : screen
+  const effScreen: Screen = screen
 
-  function openInProject(s: Selection, fromClients = false) {
+  function openInProject(s: Selection, fromClients = false, tab: SubTab = 'prezentare') {
     setSel(s)
     setFromClienti(fromClients)
+    setProjectTab(tab)
     setScreen('proiecte')
   }
 
   return shell(
     <>
-      {effScreen === 'dashboard' && (
-        <DashboardView
-          projects={projects}
-          variations={variations}
-          onOpenProject={openInProject}
-          onNav={(n) => setScreen(n)}
-          onNewVariation={() => {
-            setNewVariation(true)
-            setScreen('variatii')
-          }}
-        />
-      )}
-
       {effScreen === 'proiecte' &&
         (project ? (
           <ProjectPageView
             p={project}
             sel={resolved}
+            tab={projectTab}
+            onTab={setProjectTab}
             onSelect={setSel}
             onBack={() => {
               setSel({})
-              if (fromClienti) setScreen('clienti')
+              if (fromClienti) setScreen('altele')
             }}
-            backLabel={fromClienti ? 'Clienți' : 'Proiecte'}
+            backLabel={fromClienti ? 'Altele' : 'Proiecte'}
             trackers={trackers}
             onRefetch={refetch}
             patchEntity={patchEntity}
             variations={variations}
             patchVariation={patchVariation}
             addLocal={addLocal}
-            onOpenCronologic={(projectId, jobId) => {
-              setSel({ projectId, jobId })
-              setScreen('cronologic')
-            }}
           />
         ) : (
           <ProjectsView
             projects={projects}
             variations={variations}
-            onOpen={(projectId) => openInProject({ projectId })}
+            onOpen={(s, tab) => openInProject(s, false, tab ?? 'prezentare')}
             onNew={() => setScreen('config')}
           />
         ))}
 
-      {effScreen === 'clienti' && (
-        <ClientiView
+      {effScreen === 'altele' && (
+        <AlteleView
           projects={projects}
           trackerKeys={new Set(trackers.map((t) => (t.job_id ? `${t.project_id}/${t.job_id}` : t.project_id)))}
-          onOpen={(s) => openInProject(s, true)}
-          openId={clientId}
-          setOpenId={setClientId}
+          onOpen={(s, fromClients = false) => openInProject(s, fromClients)}
+          clientId={clientId}
+          setClientId={setClientId}
         />
       )}
 
-      {effScreen === 'variatii' && (
-        <VariatiiView
-          projects={projects}
-          variations={variations}
-          patchVariation={patchVariation}
-          addLocal={addLocal}
-          openNewOnMount={newVariation}
-        />
-      )}
       {effScreen === 'santier' && <SantierView onDataChanged={refetch} />}
-      {effScreen === 'gantt' && <GanttView projects={projects} patchEntity={patchEntity} />}
-      {effScreen === 'urmeaza' && <LookaheadView projects={projects} onOpen={openInProject} />}
       {effScreen === 'sugestii' && <SugestiiView />}
-      {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('dashboard')} />}
+      {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
       {effScreen === 'config' && (
         <ConfigurareView
           onDone={() => {
@@ -185,9 +157,6 @@ function OfficeApp({ email }: { email: string }) {
           }}
           onCancel={() => setScreen('proiecte')}
         />
-      )}
-      {effScreen === 'cronologic' && project && job && (
-        <CronologicView job={job} onBack={() => setScreen('proiecte')} />
       )}
     </>
   )

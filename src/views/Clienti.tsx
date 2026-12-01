@@ -70,6 +70,7 @@ export function ClientiView({
   onOpen,
   openId,
   setOpenId,
+  embedded = false,
 }: {
   projects: ProjectWithKpis[]
   /** „projectId" sau „projectId/jobId" pentru lucrările care au tracker */
@@ -78,19 +79,22 @@ export function ClientiView({
   /** clientul deschis (ținut în App, ca „Înapoi" din proiect să revină aici) */
   openId: string | null
   setOpenId: (id: string | null) => void
+  /** într-o filă din „Altele": fără antet și fără marginile proprii */
+  embedded?: boolean
 }) {
   const { clients, error } = useClients()
+  const wrap = embedded ? '' : 'mx-auto max-w-[1500px] px-4 py-6 md:px-8'
 
   if (error) {
     return (
-      <div className="mx-auto max-w-[1500px] px-4 py-6 md:px-8">
+      <div className={wrap}>
         <ErrorStrip message={`Nu am putut încărca clienții: ${error}`} />
       </div>
     )
   }
   if (!clients) {
     return (
-      <div className="mx-auto max-w-[1500px] px-4 py-6 md:px-8">
+      <div className={wrap}>
         <Skeleton className="h-8 w-40" />
         <Skeleton className="mt-6 h-40 w-full" />
       </div>
@@ -104,7 +108,7 @@ export function ClientiView({
   if (client) {
     const list = lucrari(client, projects)
     return (
-      <div className="mx-auto max-w-[1500px] px-4 py-6 md:px-8">
+      <div className={wrap}>
         <PageHeader title={client.name} back={<BackLink label="Clienți" onClick={() => setOpenId(null)} />} />
         {list.length === 0 ? (
           <Card>
@@ -141,8 +145,8 @@ export function ClientiView({
   }
 
   return (
-    <div className="mx-auto max-w-[1500px] px-4 py-6 md:px-8">
-      <PageHeader title="Clienți" />
+    <div className={wrap}>
+      {!embedded && <PageHeader title="Clienți" />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {clients.map((c) => {
           const list = lucrari(c, projects)

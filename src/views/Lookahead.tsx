@@ -11,6 +11,7 @@ import { compact, dataRo, dataScurt, lei, num, pct } from '../lib/format'
 import {
   Card,
   EmptyState,
+  Pill,
   ProgressBar,
   StatCard,
   StatusPill,
@@ -53,9 +54,12 @@ const COL_STATUS = 'w-[104px] shrink-0 text-right'
 export function LookaheadView({
   projects,
   onOpen,
+  embedded = false,
 }: {
   projects: ProjectWithKpis[]
   onOpen: (sel: Selection) => void
+  /** într-o filă din „Altele": fără antet și fără marginile proprii */
+  embedded?: boolean
 }) {
   const today = todayIso()
   const horizon = addDays(today, HORIZON_DAYS - 1)
@@ -114,24 +118,33 @@ export function LookaheadView({
   const valueToInvoice = toInvoice.reduce((s, i) => s + i.value, 0)
   const totalValue = items.reduce((s, i) => s + i.value, 0)
 
-  return (
-    <div className="mx-auto max-w-[1800px] px-8 py-6">
-      <PageHeader
-        title="Ce urmează"
-        pill={`${dataRo(today)} – ${dataRo(horizon)}`}
-        action={
-          // ținta de atingere e tot dreptunghiul de 40px, nu doar pătrățelul
-          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-medium text-ink-2 transition-colors duration-[120ms] ease-std hover:bg-paper-1">
-            <input
-              type="checkbox"
-              checked={onlyUnfinished}
-              onChange={(e) => setOnlyUnfinished(e.target.checked)}
-              className="h-4 w-4 cursor-pointer accent-accent"
-            />
-            Doar ce nu e terminat
-          </label>
-        }
+  // ținta de atingere e tot dreptunghiul de 40px, nu doar pătrățelul
+  const filtru = (
+    <label className="flex h-10 cursor-pointer items-center gap-2 rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-medium text-ink-2 transition-colors duration-[120ms] ease-std hover:bg-paper-1">
+      <input
+        type="checkbox"
+        checked={onlyUnfinished}
+        onChange={(e) => setOnlyUnfinished(e.target.checked)}
+        className="h-4 w-4 cursor-pointer accent-accent"
       />
+      Doar ce nu e terminat
+    </label>
+  )
+
+  return (
+    <div className={embedded ? '' : 'mx-auto max-w-[1800px] px-8 py-6'}>
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <Pill tone="neutral">{`${dataRo(today)} – ${dataRo(horizon)}`}</Pill>
+          {filtru}
+        </div>
+      ) : (
+        <PageHeader
+          title="Ce urmează"
+          pill={`${dataRo(today)} – ${dataRo(horizon)}`}
+          action={filtru}
+        />
+      )}
 
       <div className="space-y-4">
         {/* rezumatul ferestrei */}

@@ -1,12 +1,21 @@
-// Lista de proiecte — ecranul de intrare în zona Proiecte.
-// Un card pe proiect, cu cifrele care contează dintr-o privire; click pe card →
-// intri în proiect (ProjectPage). Nicio coloană de proiecte nu te mai urmărește
-// înăuntru: acolo ai doar joburile, taskurile și livrabilele proiectului.
+// Ecranul de start al biroului: banii sus, ce e de făcut lângă ei, apoi lista
+// de proiecte. Un card pe proiect, cu cifrele care contează dintr-o privire;
+// click pe card → intri în proiect (ProjectPage). Nicio coloană de proiecte nu
+// te mai urmărește înăuntru: acolo ai joburile, taskurile și livrabilele lui.
 import { useMemo, useState } from 'react'
 import type { ProjectWithKpis } from '../data/projects'
+import { jobTargetInvoiceDate, todayIso } from '../data/projects'
 import type { VariationRow } from '../data/variations'
-import { marginColor, plannedMargin } from '../domain/kpi'
-import { compact, dataRo, num, pct, zile } from '../lib/format'
+import {
+  marginColor,
+  marginPointsVsPlan,
+  outstandingAgeDays,
+  plannedMargin,
+  retentionHeld,
+  weightedOutstandingAge,
+} from '../domain/kpi'
+import { buildAlerts, type AlertTab, type AlertTone } from '../domain/alerts'
+import { DASH, compact, compactLei, dataRo, num, pct, puncte, zile } from '../lib/format'
 import {
   Card,
   EmptyState,
@@ -15,12 +24,45 @@ import {
   PrimaryButton,
   ProgressBar,
   SegmentedControl,
+  StatCard,
   toneOf,
   type Tone,
 } from '../components/ui'
-import { PageHeader } from '../components/Shell'
+import { PageHeader, lunaCurenta } from '../components/Shell'
+import type { Selection } from '../lib/selection'
 
 type Filtru = 'active' | 'mici' | 'finalizate'
+
+/** Punctul pătrat din fața alertei — culoarea e verdictul, nu decor. */
+const DOT: Record<AlertTone, string> = {
+  red: 'bg-neg-fill',
+  amber: 'bg-warn-fill',
+  blue: 'bg-info-fill',
+}
+
+/**
+ * Cifra de detaliu dintr-un card cu trei coloane: etichetă → cifră → o notă.
+ * Nu e un StatCard (acela e el însuși un card); e o celulă dintr-unul.
+ */
+function MiniStat({
+  label,
+  value,
+  note,
+}: {
+  label: string
+  value: string
+  note: string
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="text-sub font-medium text-ink-3">{label}</p>
+      <p className="mt-1 text-stat-sm font-bold tracking-[-0.02em] tabular-nums text-ink-1">
+        {value}
+      </p>
+      <p className="mt-0.5 truncate text-sub text-ink-3">{note}</p>
+    </div>
+  )
+}
 
 /** Verdictul de sus-dreapta al cardului — un singur cuvânt despre sănătatea proiectului. */
 function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
@@ -172,11 +214,13 @@ export function ProjectsView({
 }: {
   projects: ProjectWithKpis[]
   variations: VariationRow[]
-  onOpen: (projectId: string) => void
+  /** deschide un proiect, opțional direct pe o filă anume */
+  onOpen: (sel: Selection, tab?: AlertTab) => void
   onNew: () => void
 }) {
   const [filtru, setFiltru] = useState<Filtru>('active')
   const [q, setQ] = useState('')
+  const today = todayIso()
 
   const grupe = useMemo(
     () => ({
@@ -215,14 +259,168 @@ export function ProjectsView({
     .filter((v) => v.status === 'in_asteptare')
     .reduce((s, v) => s + v.amount, 0)
 
+  // ── banii întregului portofoliu: cele trei cifre mari de sus ──
+  const cost = active.reduce((s, p) => s + p.kpis.actualCost, 0)
+  const marginLei = executat - cost
+  const marginPct = executat > 0 ? marginLei / executat : 0
+  const budgetTotal = active.reduce(
+    (s, p) => s + p.jobs.reduce((js, j) => js + j.kpis.budgetTotal, 0),
+    0
+  )
+  const pointsVsPlan = marginPointsVsPlan(marginPct, plannedMargin(contractat, budgetTotal))
+  const certificat = active.reduce((s, p) => s + p.billing.certificat, 0)
+  const certifiedPct = contractat > 0 ? certificat / contractat : 0
+
+  // ── banii care circulă: facturat și neîncasat, garanții, următoarea țintă ──
+  const facturat = active.reduce((s, p) => s + p.billing.facturat, 0)
+  const incasat = active.reduce((s, p) => s + p.billing.incasat, 0)
+  const outstanding = Math.max(0, facturat - incasat)
+  const avgAge = weightedOutstandingAge(
+    active.flatMap((p) =>
+      p.jobs.map((j) => {
+        const b = j.kpis.billing
+        const bill = Array.isArray(j.cvr_job_billing) ? j.cvr_job_billing[0] : j.cvr_job_billing
+        return {
+          outstanding: Math.max(0, b.facturat - b.incasat),
+          ageDays: outstandingAgeDays(bill?.data_facturii ?? null, today),
+        }
+      })
+    )
+  )
+  const retentions = active.reduce(
+    (s, p) => s + retentionHeld(p.billing.facturat, Number(p.retentie_pct)),
+    0
+  )
+  const retentionProjects = active.filter((p) => Number(p.retentie_pct) > 0).length
+  const nextInvoice = active
+    .flatMap((p) =>
+      p.jobs.flatMap((j) => {
+        const jobTarget = jobTargetInvoiceDate(j)
+        const dinJob =
+          jobTarget && jobTarget >= today
+            ? [{ date: jobTarget, label: `${j.name} · tot jobul` }]
+            : []
+        const dinTaskuri = j.tasks
+          .filter((t) => t.target_invoice_date && t.target_invoice_date >= today)
+          .map((t) => ({ date: t.target_invoice_date!, label: `${t.name} · ${j.name}` }))
+        return [...dinJob, ...dinTaskuri]
+      })
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+  const alerts = useMemo(
+    () => buildAlerts(projects, variations, today),
+    [projects, variations, today]
+  )
+
   return (
-    <div className="mx-auto max-w-[1500px] px-8 py-6">
+    <div className="mx-auto max-w-[1500px] px-5 py-6 md:px-8">
       <PageHeader
         title="Proiecte"
+        pill={lunaCurenta(today)}
         action={<PrimaryButton onClick={onNew}>Proiect nou</PrimaryButton>}
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* cele trei cifre mari — cifra e singurul moment de culoare din card */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          hero
+          label="Marjă la zi"
+          value={compactLei(Math.round(marginLei))}
+          tone={executat > 0 ? toneOf(marginColor(marginPct)) : 'neutral'}
+          pills={[
+            { text: `${pct(marginPct)} din valoare` },
+            ...(pointsVsPlan !== null ? [{ text: `${puncte(pointsVsPlan)} față de plan` }] : []),
+          ]}
+        />
+        <StatCard
+          hero
+          label="Valoare certificată"
+          value={compactLei(Math.round(certificat))}
+          pills={[{ text: `${pct(certifiedPct)} din contracte` }]}
+        />
+        <StatCard
+          hero
+          label="Cost la zi"
+          value={compactLei(Math.round(cost))}
+          pills={
+            pendingSum !== 0
+              ? [{ text: `${compactLei(pendingSum)} variații în așteptare`, tone: 'warn' }]
+              : [{ text: 'nicio variație în așteptare' }]
+          }
+        />
+      </div>
+
+      {/* ce e de făcut + unde sunt banii */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card
+          title="Necesită atenție"
+          subtitle={
+            alerts.length === 0
+              ? 'nimic urgent'
+              : `${alerts.length} ${alerts.length === 1 ? 'lucru' : 'lucruri'} săptămâna asta`
+          }
+        >
+          {alerts.length === 0 ? (
+            <EmptyState title="Nimic urgent">
+              Niciun proiect nu pierde bani, nicio variație nu așteaptă și nicio țintă de facturare
+              nu e depășită.
+            </EmptyState>
+          ) : (
+            <div className="-mx-5">
+              {alerts.map((a, i) => (
+                <div
+                  key={i}
+                  className="flex gap-2.5 border-b border-line-1 px-5 py-3 last:border-b-0"
+                >
+                  <span
+                    aria-hidden
+                    className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-[2px] ${DOT[a.tone]}`}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-row leading-snug text-ink-2">{a.text}</p>
+                    <button
+                      onClick={() => onOpen(a.sel, a.tab)}
+                      className="mt-1 rounded-chip text-row font-semibold text-accent-ink transition-colors duration-[120ms] ease-std hover:text-accent-hover hover:underline"
+                    >
+                      {a.action}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Bani și situații"
+          subtitle="Ce e facturat și neîncasat, ce e reținut și ce urmează"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <MiniStat
+              label="Facturat, neîncasat"
+              value={compact(outstanding)}
+              note={avgAge !== null ? `în medie de ${zile(avgAge)}` : 'fără date de facturare'}
+            />
+            <MiniStat
+              label="Garanții reținute"
+              value={compact(retentions)}
+              note={
+                retentionProjects > 0
+                  ? `pe ${retentionProjects} ${retentionProjects === 1 ? 'proiect' : 'proiecte'}`
+                  : 'niciun procent setat'
+              }
+            />
+            <MiniStat
+              label="Următoarea facturare"
+              value={nextInvoice ? dataRo(nextInvoice.date) : DASH}
+              note={nextInvoice ? nextInvoice.label : 'nicio țintă planificată'}
+            />
+          </div>
+        </Card>
+      </div>
+
+      <div className="mb-4 mt-6 flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           value={filtru}
           onChange={setFiltru}
@@ -274,7 +472,7 @@ export function ProjectsView({
               key={p.id}
               p={p}
               pending={pendingByProject.get(p.id) ?? []}
-              onOpen={() => onOpen(p.id)}
+              onOpen={() => onOpen({ projectId: p.id })}
             />
           ))}
         </div>

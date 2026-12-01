@@ -572,7 +572,6 @@ export function StructuraProiect({
   save,
   onRefetch,
   patchEntity,
-  onOpenCronologic,
   hours,
 }: {
   p: ProjectWithKpis
@@ -581,7 +580,6 @@ export function StructuraProiect({
   save: Save
   onRefetch: () => void
   patchEntity: (patch: EntityPatch) => void
-  onOpenCronologic: (projectId: string, jobId: string) => void
   /** orele pontate, pe fiecare nivel (0023) */
   hours: LabourHours
 }) {
@@ -622,7 +620,6 @@ export function StructuraProiect({
             save={save}
             onRefetch={onRefetch}
             onSelect={onSelect}
-            onOpenCronologic={onOpenCronologic}
             oreLucrate={hours.byJob[job.id] ?? 0}
           />
         ) : (

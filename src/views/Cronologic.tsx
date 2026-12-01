@@ -1,13 +1,12 @@
-// „Vedere cronologică" — matricea pe zile a unui job, pe TOATĂ lățimea paginii
-// (fără scroll orizontal pe desktop). Coloane de totaluri extinse: luna afișată,
-// REALIZAT (de la început) vs TOTAL, rămas și procent — plus o bandă de
-// indicatori (oameni-zile, zile active, medie) pentru decizii rapide.
+// Vederea „Pe zile" a unui job — matricea zilnică, folosită în fila Program a
+// proiectului. Coloane de totaluri extinse: luna afișată, REALIZAT (de la
+// început) vs TOTAL, rămas și procent — plus o bandă de indicatori (oameni-zile,
+// zile active, medie) pentru decizii rapide.
 import { useMemo, useState } from 'react'
 import type { JobWithKpis } from '../data/projects'
 import { useMonthData } from '../data/cronologic'
 import { DASH, num, pct } from '../lib/format'
-import { BackLink, ErrorStrip, StatCard } from '../components/ui'
-import { PageHeader } from '../components/Shell'
+import { ErrorStrip, StatCard } from '../components/ui'
 
 const MONTHS_RO = [
   'ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie',
@@ -50,12 +49,10 @@ function MonthArrow({
   )
 }
 
-export function CronologicView({
+export function CronologicJob({
   job,
-  onBack,
 }: {
   job: JobWithKpis
-  onBack: () => void
 }) {
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
@@ -144,32 +141,28 @@ export function CronologicView({
     'px-1 text-center text-th font-semibold uppercase tracking-[0.07em] text-ink-3'
 
   return (
-    <div className="w-full px-8 py-6">
-      <PageHeader
-        title="Vedere cronologică"
-        back={<BackLink label={job.name} onClick={onBack} />}
-        subtitle={`${job.name} · cantități raportate pe zile · oamenii vin din Pontaj`}
-        action={
-          <div className="flex items-center gap-4">
-            <div className="hidden items-center gap-3 sm:flex">
-              <LegendDot dot="bg-pos-fill" label="cantitate" />
-              <LegendDot dot="bg-info-fill" label="oameni" />
-              <LegendDot dot="bg-line-3" label="sâmbătă" />
-            </div>
-            <div className="flex items-center gap-1">
-              <MonthArrow label="Luna anterioară" onClick={() => shiftMonth(-1)}>
-                ‹
-              </MonthArrow>
-              <span className="min-w-40 text-center text-row font-semibold uppercase tracking-[0.07em] text-ink-2">
-                Luna {MONTHS_RO[month]} {year}
-              </span>
-              <MonthArrow label="Luna următoare" onClick={() => shiftMonth(1)}>
-                ›
-              </MonthArrow>
-            </div>
-          </div>
-        }
-      />
+    <div className="w-full">
+      {/* bara lunii: legenda la stânga, luna la dreapta — fără antet propriu,
+          pentru că fila Program are deja comutatorul Bare / Pe zile */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="hidden items-center gap-3 sm:flex">
+          <LegendDot dot="bg-pos-fill" label="cantitate" />
+          <LegendDot dot="bg-info-fill" label="oameni" />
+          <LegendDot dot="bg-line-3" label="sâmbătă" />
+          <span className="text-sub text-ink-3">oamenii vin din Pontaj</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <MonthArrow label="Luna anterioară" onClick={() => shiftMonth(-1)}>
+            ‹
+          </MonthArrow>
+          <span className="min-w-40 text-center text-row font-semibold uppercase tracking-[0.07em] text-ink-2">
+            Luna {MONTHS_RO[month]} {year}
+          </span>
+          <MonthArrow label="Luna următoare" onClick={() => shiftMonth(1)}>
+            ›
+          </MonthArrow>
+        </div>
+      </div>
 
       <div className="space-y-4">
         {error && <ErrorStrip message={`Eroare: ${error}`} />}

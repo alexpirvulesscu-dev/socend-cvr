@@ -4,25 +4,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { signOut } from '../lib/auth'
 
-export type Nav =
-  | 'dashboard'
-  | 'clienti'
-  | 'proiecte'
-  | 'gantt'
-  | 'urmeaza'
-  | 'variatii'
-  | 'santier'
-  | 'sugestii'
-  | 'styleguide'
+export type Nav = 'proiecte' | 'santier' | 'altele' | 'sugestii' | 'styleguide'
 
+// Trei intrări, un singur drum spre fiecare lucru. Programul și variațiile stau
+// în fila lor din proiect, nu aici; privirile rare peste toate proiectele (Ce
+// urmează, Clienți) stau în „Altele".
 const NAV_ITEMS: { key: Nav; label: string }[] = [
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'clienti', label: 'Clienți' },
   { key: 'proiecte', label: 'Proiecte' },
-  { key: 'gantt', label: 'Program' },
-  { key: 'urmeaza', label: 'Ce urmează' },
-  { key: 'variatii', label: 'Variații' },
   { key: 'santier', label: 'Șantier' },
+  { key: 'altele', label: 'Altele' },
 ]
 
 /** Serif — DOAR pentru titluri de pagină și pentru wordmark. */

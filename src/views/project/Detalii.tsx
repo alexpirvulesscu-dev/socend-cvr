@@ -850,7 +850,6 @@ export function JobDetail({
   save,
   onRefetch,
   onSelect,
-  onOpenCronologic,
   oreLucrate,
 }: {
   p: ProjectWithKpis
@@ -858,7 +857,6 @@ export function JobDetail({
   save: Save
   onRefetch: () => void
   onSelect: (sel: Selection) => void
-  onOpenCronologic: (projectId: string, jobId: string) => void
   /** orele pontate pe job (ale lui + ale taskurilor lui) */
   oreLucrate: number
 }) {
@@ -1000,9 +998,6 @@ export function JobDetail({
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line-2 pt-3">
-          <GhostButton onClick={() => onOpenCronologic(p.id, job.id)}>
-            Vedere cronologică
-          </GhostButton>
           <GhostButton
             disabled={duplicating}
             onClick={async () => {
