@@ -34,6 +34,7 @@ import { CosturiProiect } from './project/Costuri'
 import { ManoperaProiect } from './project/Manopera'
 import { StructuraProiect } from './project/Structura'
 import { TrackerProiect } from './project/Tracker'
+import { TrackerHarta } from './project/TrackerHarta'
 
 type SubTab = 'prezentare' | 'tracker' | 'manopera' | 'costuri' | 'variatii' | 'program' | 'documente'
 
@@ -168,7 +169,7 @@ export function ProjectPageView({
   addLocal: (v: VariationRow) => void
   onOpenCronologic: (projectId: string, jobId: string) => void
   /** trackerele proiectului; cel al jobului selectat are întâietate */
-  trackers?: { id: string; project_id: string; job_id: string | null }[]
+  trackers?: { id: string; project_id: string; job_id: string | null; kind?: string }[]
   backLabel?: string
 }) {
   const [tab, setTab] = useState<SubTab>('prezentare')
@@ -237,7 +238,13 @@ export function ProjectPageView({
         />
       )}
 
-      {tab === 'tracker' && tracker && <TrackerProiect key={tracker.id} trackerId={tracker.id} />}
+      {tab === 'tracker' &&
+        tracker &&
+        (tracker.kind === 'harta' ? (
+          <TrackerHarta key={tracker.id} trackerId={tracker.id} />
+        ) : (
+          <TrackerProiect key={tracker.id} trackerId={tracker.id} />
+        ))}
 
       {tab === 'manopera' && <ManoperaProiect p={p} save={save} hours={hours} />}
 
