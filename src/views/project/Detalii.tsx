@@ -53,6 +53,7 @@ import { hasUsage, usageLines, type ProjectUsage } from '../../domain/projectUsa
 import {
   Card,
   DangerButton,
+  MenuActions,
   EmptyState,
   GhostButton,
   Modal,
@@ -493,6 +494,30 @@ export function ProjectDetail({
             >
               {editing ? 'Gata' : 'Editează'}
             </button>
+            {/* închiderea și ștergerea sunt rare: stau în „…", nu pe card */}
+            <MenuActions
+              actions={[
+                {
+                  label: p.active ? 'Marchează finalizat' : 'Reactivează proiectul',
+                  disabled: busy,
+                  onClick: () => {
+                    setBusy(true)
+                    save(
+                      { kind: 'project', id: p.id, patch: { active: !p.active } },
+                      { kind: 'project', id: p.id, patch: { active: p.active } },
+                      () => setProjectActive(p.id, !p.active)
+                    )
+                    setBusy(false)
+                  },
+                },
+                {
+                  label: checkingDelete ? 'Verific ce are proiectul…' : 'Șterge proiectul',
+                  danger: true,
+                  disabled: checkingDelete,
+                  onClick: () => void askDelete(),
+                },
+              ]}
+            />
           </div>
         </div>
 
@@ -615,27 +640,6 @@ export function ProjectDetail({
               />
               Proiect mic
             </label>
-            <div className="ml-auto flex items-center gap-2">
-              <GhostButton
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true)
-                  save(
-                    { kind: 'project', id: p.id, patch: { active: !p.active } },
-                    { kind: 'project', id: p.id, patch: { active: p.active } },
-                    () => setProjectActive(p.id, !p.active)
-                  )
-                  setBusy(false)
-                }}
-              >
-                {p.active ? 'Marchează finalizat' : 'Reactivează proiectul'}
-              </GhostButton>
-              {checkingDelete ? (
-                <span className="px-3 py-2 text-row text-ink-3">Verific ce are proiectul…</span>
-              ) : (
-                <DangerButton label="Șterge proiectul" onConfirmed={() => void askDelete()} />
-              )}
-            </div>
           </div>
         )}
       </Card>
@@ -893,7 +897,47 @@ export function JobDetail({
             }}
             inputClassName="w-72 text-stat-sm font-bold"
           />
-          <span className="text-row font-bold tabular-nums text-ink-1">{lei(k.value)}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-row font-bold tabular-nums text-ink-1">{lei(k.value)}</span>
+            {/* duplicarea și ștergerea sunt rare: stau în „…", nu pe card */}
+            <MenuActions
+              actions={[
+                {
+                  label: duplicating ? 'Se duplică…' : 'Duplică jobul',
+                  disabled: duplicating,
+                  onClick: () => {
+                    setDuplicating(true)
+                    duplicateJob(
+                      p.id,
+                      {
+                        name: job.name,
+                        start_date: job.start_date,
+                        end_date: job.end_date,
+                        tasks: job.tasks,
+                        budgets: job.budgetByCategory,
+                      },
+                      p.jobs.length + 1
+                    )
+                      .then(() => onRefetch())
+                      .catch((e: Error) => toast(`Nu s-a duplicat: ${e.message}`))
+                      .finally(() => setDuplicating(false))
+                  },
+                },
+                {
+                  label: 'Șterge jobul',
+                  danger: true,
+                  onClick: () => {
+                    deleteJob(job.id)
+                      .then(() => {
+                        onSelect({ projectId: p.id })
+                        onRefetch()
+                      })
+                      .catch((e: Error) => toast(`Nu s-a șters: ${e.message}`))
+                  },
+                },
+              ]}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
@@ -997,47 +1041,6 @@ export function JobDetail({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-line-2 pt-3">
-          <GhostButton
-            disabled={duplicating}
-            onClick={async () => {
-              setDuplicating(true)
-              try {
-                await duplicateJob(
-                  p.id,
-                  {
-                    name: job.name,
-                    start_date: job.start_date,
-                    end_date: job.end_date,
-                    tasks: job.tasks,
-                    budgets: job.budgetByCategory,
-                  },
-                  p.jobs.length + 1
-                )
-                onRefetch()
-              } catch (e) {
-                toast(`Nu s-a duplicat: ${(e as Error).message}`)
-              } finally {
-                setDuplicating(false)
-              }
-            }}
-          >
-            {duplicating ? 'Se duplică…' : 'Duplică jobul'}
-          </GhostButton>
-          <div className="ml-auto">
-            <DangerButton
-              label="Șterge jobul"
-              onConfirmed={() => {
-                deleteJob(job.id)
-                  .then(() => {
-                    onSelect({ projectId: p.id })
-                    onRefetch()
-                  })
-                  .catch((e: Error) => toast(`Nu s-a șters: ${e.message}`))
-              }}
-            />
-          </div>
-        </div>
       </Card>
 
       <SituatieJob job={job} save={save} />
@@ -1315,29 +1318,31 @@ export function TaskDetail({
           {task.status === 'finalizat' && (
             <GhostButton onClick={() => setStatus('in_lucru')}>Redeschide taskul</GhostButton>
           )}
-          <GhostButton
-            onClick={async () => {
-              try {
-                await duplicateTask(job.id, task, job.tasks.length + 1)
-                onRefetch()
-              } catch (e) {
-                toast(`Nu s-a duplicat: ${(e as Error).message}`)
-              }
-            }}
-          >
-            Duplică
-          </GhostButton>
           <div className="ml-auto">
-            <DangerButton
-              label="Șterge taskul"
-              onConfirmed={() => {
-                deleteTask(task.id)
-                  .then(() => {
-                    onSelect({ projectId: p.id, jobId: job.id })
-                    onRefetch()
-                  })
-                  .catch((e: Error) => toast(`Nu s-a șters: ${e.message}`))
-              }}
+            {/* duplicarea și ștergerea sunt rare: stau în „…", nu pe card */}
+            <MenuActions
+              actions={[
+                {
+                  label: 'Duplică taskul',
+                  onClick: () => {
+                    duplicateTask(job.id, task, job.tasks.length + 1)
+                      .then(() => onRefetch())
+                      .catch((e: Error) => toast(`Nu s-a duplicat: ${e.message}`))
+                  },
+                },
+                {
+                  label: 'Șterge taskul',
+                  danger: true,
+                  onClick: () => {
+                    deleteTask(task.id)
+                      .then(() => {
+                        onSelect({ projectId: p.id, jobId: job.id })
+                        onRefetch()
+                      })
+                      .catch((e: Error) => toast(`Nu s-a șters: ${e.message}`))
+                  },
+                },
+              ]}
             />
           </div>
         </div>
