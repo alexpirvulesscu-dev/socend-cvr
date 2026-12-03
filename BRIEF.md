@@ -67,6 +67,11 @@ Single-page React app → Supabase (Postgres + Auth + RLS). Shared skeleton tabl
 - [x] Puncte de control pe „Cum stăm azi" + jurnal zilnic într-o singură foaie (migrarea `0030_cvr_tracker_checkpoints`; screenshot `/qa/09-*.png`, `/qa/11-*.png`)
 - [ ] Faza 2: situații de lucrări și situații de plată din tracker, pentru Socend și pentru subcontractori (pe proiect: cu sau fără subcontractor)
 
+### Phase 10: Comercial (3 dec. 2026)
+- [x] Migrare `0035_cvr_comercial`: `cvr_partners`, `cvr_contracts` (contract, act adițional, NDA; Semnat; Stadiu; joburi acoperite), bucket privat `cvr-contracte`; acces DOAR pentru emailurile din `cvr_comercial_access()` (acum: alex.pirvulescu@socend-construct.com). Verificat în baza de date, cu rollback: admin, finance, site și ana@ primesc 0 rânduri și nu pot scrie sau urca fișiere; Alex poate
+- [x] Fila „Comercial": un card pe partener, actele adiționale sub contractul lor, filtru Clienți/Subcontractori, căutare, fișierul semnat se deschide printr-un link de 60 de secunde (screenshot `/qa/13-*.png`)
+- [ ] Mai târziu: semnal roșu în CVR când lucrăm pe un job fără contract semnat cu clientul (citește `cvr_contracts.job_ids`)
+
 ## External Services
 - Supabase shared project `rvqsjxgybqbphrnhhyfz` (exists; keys via Supabase MCP)
 - claude_design MCP `https://api.anthropic.com/v1/design/mcp` (auth once via `/design-login`)
