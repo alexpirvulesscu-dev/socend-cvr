@@ -28,6 +28,12 @@ import { toast } from '../components/Toast'
 import { DropZone } from '../components/DropZone'
 import { DASH, dataRo } from '../lib/format'
 
+/** Ce știe Comercial despre un proiect CVR. */
+interface ProjectOption {
+  id: string
+  name: string
+}
+
 const label = 'mb-1 block text-sub font-medium text-ink-3'
 const input = 'w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row text-ink-1 hover:border-line-3 focus:border-accent'
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -108,6 +114,7 @@ function DocModal({
   partnerId,
   partners,
   docs,
+  projects,
   onClose,
   onSaved,
 }: {
@@ -115,12 +122,14 @@ function DocModal({
   partnerId?: string
   partners: Partner[]
   docs: ContractDoc[]
+  projects: ProjectOption[]
   onClose: () => void
   onSaved: () => void
 }) {
   const [f, setF] = useState<DocInput>(() => ({
     partner_id: doc?.partner_id ?? partnerId ?? '',
     parent_id: doc?.parent_id ?? null,
+    project_id: doc?.project_id ?? null,
     doc_type: doc?.doc_type ?? 'contract',
     number: doc?.number ?? '',
     title: doc?.title ?? '',
@@ -214,6 +223,19 @@ function DocModal({
             {sorted.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({KIND_LABEL[p.kind]})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="dc-proiect" className={label}>
+            Proiect
+          </label>
+          <select id="dc-proiect" value={f.project_id ?? ''} onChange={(e) => set('project_id', e.target.value || null)} className={`${input} h-10`}>
+            <option value="">Fără proiect (ex. contract-cadru)</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>
@@ -431,7 +453,7 @@ function Perioada({ d, all, today }: { d: ContractDoc; all: ContractDoc[]; today
   )
 }
 
-export function ComercialView() {
+export function ComercialView({ projects }: { projects: ProjectOption[] }) {
   const { partners, docs, error, reload } = useComercial()
   const [kind, setKind] = useState<PartnerKind | 'toti'>('toti')
   const [q, setQ] = useState('')
@@ -439,6 +461,8 @@ export function ComercialView() {
   const [partnerModal, setPartnerModal] = useState<{ partner?: Partner } | null>(null)
 
   // ziua de azi pe ora României (todayIso din projects folosește UTC)
+  const projectList = useMemo(() => [...projects].sort((a, b) => a.name.localeCompare(b.name, 'ro')), [projects])
+  const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' })
   const groups = useMemo(() => (partners && docs ? groupByPartner(partners, docs, { kind, q }) : []), [partners, docs, kind, q])
 
@@ -501,15 +525,15 @@ export function ComercialView() {
                 <p className="border-t border-line-1 px-5 py-4 text-row text-ink-3">Niciun document încă.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] table-fixed border-separate border-spacing-0">
+                  <table className="w-full min-w-[980px] table-fixed border-separate border-spacing-0">
                     <thead>
                       <tr>
                         <th className={th}>Document</th>
-                        <th className={`${th} w-[240px]`}>Perioadă</th>
-                        <th className={`${th} w-[105px]`}>Semnat</th>
-                        <th className={`${th} w-[105px]`}>Stadiu</th>
-                        <th className={`${th} w-[170px]`}>Note</th>
-                        <th className={`${th} w-[190px]`}>Fișiere</th>
+                        <th className={`${th} w-[160px]`}>Proiect</th>
+                        <th className={`${th} w-[220px]`}>Perioadă</th>
+                        <th className={`${th} w-[110px]`}>Stare</th>
+                        <th className={`${th} w-[150px]`}>Note</th>
+                        <th className={`${th} w-[160px]`}>Fișiere</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -521,14 +545,17 @@ export function ComercialView() {
                               <span>{docName(d)}</span>
                             </span>
                           </td>
+                          <td className={`${td} text-ink-2`}>
+                            {d.project_id && projectName.get(d.project_id) ? projectName.get(d.project_id) : <span className="text-ink-4">{DASH}</span>}
+                          </td>
                           <td className={td}>
                             <Perioada d={d} all={docs} today={today} />
                           </td>
                           <td className={td}>
-                            <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>{SIGNED_LABEL[d.signed]}</Pill>
-                          </td>
-                          <td className={td}>
-                            <Pill tone={d.stage === 'incheiat' ? 'pos' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
+                            <span className="flex flex-col items-start gap-1">
+                              <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>{SIGNED_LABEL[d.signed]}</Pill>
+                              <Pill tone={d.stage === 'incheiat' ? 'pos' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
+                            </span>
                           </td>
                           <td className={`${td} text-ink-2`}>
                             <span className="line-clamp-2 whitespace-pre-wrap" title={d.notes ?? undefined}>
@@ -550,7 +577,7 @@ export function ComercialView() {
       )}
 
       {docModal && partners && docs && (
-        <DocModal {...docModal} partners={partners} docs={docs} onClose={() => setDocModal(null)} onSaved={() => void reload()} />
+        <DocModal {...docModal} partners={partners} docs={docs} projects={projectList} onClose={() => setDocModal(null)} onSaved={() => void reload()} />
       )}
       {partnerModal && (
         <PartnerModal

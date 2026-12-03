@@ -11,6 +11,7 @@ function doc(id: string, over: Partial<ContractDoc>): ContractDoc {
     id,
     partner_id: 'p1',
     parent_id: null,
+    project_id: null,
     doc_type: 'contract',
     number: null,
     title: null,

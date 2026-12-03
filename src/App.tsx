@@ -181,7 +181,7 @@ function OfficeApp({ email }: { email: string }) {
       {effScreen === 'gantt' && <GanttView projects={projects} patchEntity={patchEntity} />}
       {effScreen === 'urmeaza' && <LookaheadView projects={projects} onOpen={openInProject} />}
       {effScreen === 'sugestii' && <SugestiiView />}
-      {effScreen === 'comercial' && comercial && <ComercialView />}
+      {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('dashboard')} />}
       {effScreen === 'config' && (
         <ConfigurareView

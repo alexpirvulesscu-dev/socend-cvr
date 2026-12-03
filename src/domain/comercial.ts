@@ -16,6 +16,8 @@ export interface ContractDoc {
   id: string
   partner_id: string
   parent_id: string | null
+  /** proiectul CVR (0038); gol = contract-cadru sau fără proiect */
+  project_id: string | null
   doc_type: DocType
   number: string | null
   title: string | null

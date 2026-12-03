@@ -72,6 +72,7 @@ Single-page React app → Supabase (Postgres + Auth + RLS). Shared skeleton tabl
 - [x] Fila „Comercial": un card pe partener, actele adiționale sub contractul lor, filtru Clienți/Subcontractori, căutare, fișierul semnat se deschide printr-un link de 60 de secunde (screenshot `/qa/13-*.png`)
 - [x] Perioada contractului (migrarea `0036_cvr_comercial_perioada`): Început, Sfârșit; „Expirat” (roșu) și „Expiră în N zile” (galben, ultimele 30 de zile). Un act adițional semnat cu sfârșit mai târziu prelungește contractul. Joburile acoperite scoase de pe ecran, la cererea lui Alex
 - [x] Termen de execuție (zile) + Predare șantier (migrarea `0037_cvr_comercial_termen_fisiere`): predare + termen trebuie să încapă până la Sfârșit; „Depășește contractul” și „Timp insuficient” în roșu. „Semnat la” scos de pe ecran. Mai multe fișiere pe document, cutie în care tragi fișiere sau un dosar întreg (screenshot `/qa/13-*.png`)
+- [x] Coloana Proiect (migrarea `0038_cvr_comercial_proiect`): contractul-cadru fără proiect, fiecare act adițional pe proiectul lui. Semnat și Stadiu stau acum una sub alta, în coloana Stare, ca tabelul să încapă la 1280px
 - [ ] Mai târziu (de hotărât): legătura contract ↔ joburi și semnalul roșu în CVR când lucrăm fără contract (coloana `cvr_contracts.job_ids` există, goală)
 
 ## External Services
