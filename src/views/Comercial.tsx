@@ -491,7 +491,7 @@ export function ComercialView() {
                 <button onClick={() => setPartnerModal({ partner: g.partner })} className="flex items-center gap-2.5 text-left" title="Modifică partenerul">
                   <span className="text-card font-semibold text-ink-1 hover:underline">{g.partner.name}</span>
                   <Pill tone={g.partner.kind === 'client' ? 'info' : 'neutral'}>{KIND_LABEL[g.partner.kind]}</Pill>
-                  {g.unsigned > 0 && <Pill tone="warn">{g.unsigned === 1 ? '1 nesemnat' : `${g.unsigned} nesemnate`}</Pill>}
+                  {g.unsigned > 0 && <Pill tone="neg">{g.unsigned === 1 ? '1 nesemnat' : `${g.unsigned} nesemnate`}</Pill>}
                 </button>
                 <GhostButton className="!py-1.5" onClick={() => setDocModal({ partnerId: g.partner.id })}>
                   + Document
@@ -525,10 +525,10 @@ export function ComercialView() {
                             <Perioada d={d} all={docs} today={today} />
                           </td>
                           <td className={td}>
-                            <Pill tone={d.signed === 'semnat' ? 'pos' : 'warn'}>{SIGNED_LABEL[d.signed]}</Pill>
+                            <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>{SIGNED_LABEL[d.signed]}</Pill>
                           </td>
                           <td className={td}>
-                            <Pill tone={d.stage === 'incheiat' ? 'neutral' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
+                            <Pill tone={d.stage === 'incheiat' ? 'pos' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
                           </td>
                           <td className={`${td} text-ink-2`}>
                             <span className="line-clamp-2 whitespace-pre-wrap" title={d.notes ?? undefined}>
