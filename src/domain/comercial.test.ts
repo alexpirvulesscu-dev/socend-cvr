@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docName, groupByPartner, safeFileName, type ContractDoc, type Partner } from './comercial'
+import { zileRo, docName, effectiveEnd, groupByPartner, periodAlert, safeFileName, type ContractDoc, type Partner } from './comercial'
 
 const partners: Partner[] = [
   { id: 'p2', name: 'Ștefan Instal', kind: 'subcontractor' },
@@ -15,6 +15,8 @@ function doc(id: string, over: Partial<ContractDoc>): ContractDoc {
     number: null,
     title: null,
     doc_date: null,
+    start_date: null,
+    end_date: null,
     signed: 'nesemnat',
     stage: 'in_curs',
     job_ids: [],
@@ -77,5 +79,38 @@ describe('safeFileName', () => {
   it('scoate diacriticele și caracterele interzise, păstrează extensia', () => {
     expect(safeFileName('Contract Ștefan (semnat) .pdf')).toBe('Contract-Stefan-semnat-.pdf')
     expect(safeFileName('###')).toBe('document')
+  })
+})
+
+describe('perioada', () => {
+  const today = '2026-12-03'
+  const c = doc('c', { end_date: '2026-12-31' })
+
+  it('actul adițional semnat prelungește contractul; cel nesemnat nu', () => {
+    const aa = doc('a', { doc_type: 'act_aditional', parent_id: 'c', end_date: '2027-06-30', signed: 'semnat' })
+    const aaN = { ...aa, id: 'b', end_date: '2028-01-01', signed: 'nesemnat' as const }
+    expect(effectiveEnd(c, [c, aa, aaN])).toBe('2027-06-30')
+    expect(periodAlert(c, [c, aa], today)).toBeNull()
+  })
+
+  it('expirat = roșu', () => {
+    expect(periodAlert({ ...c, end_date: '2026-11-30' }, [], today)?.tone).toBe('neg')
+  })
+
+  it('aproape de termen = „Expiră în N zile"', () => {
+    expect(periodAlert(c, [], today)?.text).toBe('Expiră în 28 de zile')
+  })
+
+  it('fără avertizare: încheiat, fără dată, act adițional, termen departe', () => {
+    expect(periodAlert({ ...c, stage: 'incheiat' }, [], today)).toBeNull()
+    expect(periodAlert({ ...c, end_date: null }, [], today)).toBeNull()
+    expect(periodAlert({ ...c, doc_type: 'act_aditional' }, [], today)).toBeNull()
+    expect(periodAlert({ ...c, end_date: '2027-12-31' }, [], today)).toBeNull()
+  })
+})
+
+describe('zileRo', () => {
+  it('pune „de" unde trebuie', () => {
+    expect([5, 19, 20, 28, 100, 101, 120].map(zileRo)).toEqual(['5 zile', '19 zile', '20 de zile', '28 de zile', '100 de zile', '101 zile', '120 de zile'])
   })
 })

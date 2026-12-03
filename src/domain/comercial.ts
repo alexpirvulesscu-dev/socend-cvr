@@ -20,6 +20,9 @@ export interface ContractDoc {
   number: string | null
   title: string | null
   doc_date: string | null
+  /** perioada contractului (0036) */
+  start_date: string | null
+  end_date: string | null
   signed: Signed
   stage: Stage
   job_ids: string[]
@@ -127,4 +130,56 @@ export function safeFileName(name: string): string {
     .replace(/-+/g, '-')
     .replace(/^[-.]+|-+$/g, '')
   return clean || 'document'
+}
+
+// ── Perioada și avertizarea (0036) ───────────────────────────────────────
+
+export interface PeriodAlert {
+  tone: 'neg' | 'warn'
+  text: string
+  detail: string
+}
+
+const DAY = 86_400_000
+/** „5 zile", „28 de zile", „101 zile": în română, „de" vine după 20–99 și sutele rotunde */
+export function zileRo(n: number): string {
+  const r = n % 100
+  return `${n} ${n >= 20 && (r === 0 || r >= 20) ? 'de ' : ''}zile`
+}
+const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY)
+const roDate = (iso: string) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/**
+ * Sfârșitul care contează: al contractului sau, dacă un act adițional SEMNAT
+ * are o dată de sfârșit mai târzie, al actului (actul prelungește contractul).
+ */
+export function effectiveEnd(d: ContractDoc, all: ContractDoc[]): string | null {
+  let end = d.end_date
+  for (const a of all) {
+    if (a.parent_id !== d.id || a.doc_type !== 'act_aditional' || a.signed !== 'semnat' || !a.end_date) continue
+    if (!end || a.end_date > end) end = a.end_date
+  }
+  return end
+}
+
+/**
+ * Avertizarea pentru un contract sau NDA (nu pentru actele adiționale: ele
+ * prelungesc contractul). Fără avertizare dacă stadiul e „Încheiat" sau nu
+ * există dată de sfârșit.
+ *  - a expirat → roșu „Expirat"
+ *  - expiră în cel mult 30 de zile → galben „Expiră în N zile"
+ */
+export function periodAlert(d: ContractDoc, all: ContractDoc[], today: string): PeriodAlert | null {
+  if (d.doc_type === 'act_aditional' || d.stage === 'incheiat') return null
+  const end = effectiveEnd(d, all)
+  if (!end) return null
+  if (end < today) {
+    return { tone: 'neg', text: 'Expirat', detail: `Contractul s-a terminat pe ${roDate(end)}. Dacă lucrarea continuă, e nevoie de un act adițional.` }
+  }
+  const left = days(today, end)
+  if (left <= 30) {
+    return { tone: 'warn', text: left === 0 ? 'Expiră azi' : left === 1 ? 'Expiră mâine' : `Expiră în ${zileRo(left)}`, detail: `Contractul se termină pe ${roDate(end)}.` }
+  }
+  return null
 }

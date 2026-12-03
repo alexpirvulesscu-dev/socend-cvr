@@ -2,7 +2,6 @@
 // (clienți și subcontractori). Fără contracte de muncă: acelea sunt în HR.
 // Un card pe partener; sub fiecare contract, actele lui adiționale.
 import { useMemo, useState } from 'react'
-import type { ProjectWithKpis } from '../data/projects'
 import { deleteDoc, deletePartner, openFile, saveDoc, savePartner, useComercial, type DocInput } from '../data/comercial'
 import {
   DOC_LABEL,
@@ -11,6 +10,7 @@ import {
   STAGE_LABEL,
   docName,
   groupByPartner,
+  periodAlert,
   type ContractDoc,
   type DocType,
   type Partner,
@@ -22,12 +22,6 @@ import { Card, DangerButton, EmptyState, ErrorStrip, GhostButton, Modal, Pill, P
 import { PageHeader } from '../components/Shell'
 import { toast } from '../components/Toast'
 import { DASH, dataRo } from '../lib/format'
-
-interface JobOption {
-  id: string
-  name: string
-  project: string
-}
 
 const label = 'mb-1 block text-sub font-medium text-ink-3'
 const input = 'w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row text-ink-1 hover:border-line-3 focus:border-accent'
@@ -94,41 +88,6 @@ function PartnerModal({ partner, hasDocs, onClose, onSaved }: { partner?: Partne
   )
 }
 
-// ── Alegerea joburilor (mai multe) ───────────────────────────────────────
-
-function JobPicker({ jobs, value, onChange }: { jobs: JobOption[]; value: string[]; onChange: (v: string[]) => void }) {
-  const [q, setQ] = useState('')
-  const needle = q.trim().toLowerCase()
-  const shown = jobs.filter((j) => !needle || `${j.project} ${j.name}`.toLowerCase().includes(needle))
-  const projects = [...new Set(shown.map((j) => j.project))]
-  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
-
-  return (
-    <div className="rounded-btn border border-line-2">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Caută job sau proiect" className="h-9 w-full rounded-t-btn border-b border-line-1 bg-paper-0 px-3 text-row" />
-      <div className="max-h-52 overflow-y-auto px-3 py-2">
-        {projects.length === 0 && <p className="py-2 text-row text-ink-3">Niciun job găsit.</p>}
-        {projects.map((p) => (
-          <div key={p} className="mb-2">
-            <p className="text-th font-semibold uppercase tracking-[0.07em] text-ink-3">{p}</p>
-            {shown
-              .filter((j) => j.project === p)
-              .map((j) => (
-                <label key={j.id} className="flex cursor-pointer items-center gap-2 py-1 text-row text-ink-1">
-                  <input type="checkbox" checked={value.includes(j.id)} onChange={() => toggle(j.id)} className="h-4 w-4 accent-[var(--color-accent)]" />
-                  {j.name}
-                </label>
-              ))}
-          </div>
-        ))}
-      </div>
-      <p className="border-t border-line-1 px-3 py-1.5 text-sub text-ink-3">
-        {value.length === 0 ? 'Niciun job ales' : value.length === 1 ? 'Un job ales' : `${value.length} joburi alese`}
-      </p>
-    </div>
-  )
-}
-
 // ── Document nou / modificare ────────────────────────────────────────────
 
 function DocModal({
@@ -136,7 +95,6 @@ function DocModal({
   partnerId,
   partners,
   docs,
-  jobs,
   onClose,
   onSaved,
 }: {
@@ -144,7 +102,6 @@ function DocModal({
   partnerId?: string
   partners: Partner[]
   docs: ContractDoc[]
-  jobs: JobOption[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -155,6 +112,8 @@ function DocModal({
     number: doc?.number ?? '',
     title: doc?.title ?? '',
     doc_date: doc?.doc_date ?? '',
+    start_date: doc?.start_date ?? '',
+    end_date: doc?.end_date ?? '',
     signed: doc?.signed ?? 'nesemnat',
     stage: doc?.stage ?? 'in_curs',
     job_ids: doc?.job_ids ?? [],
@@ -169,6 +128,7 @@ function DocModal({
 
   async function save() {
     if (!f.partner_id) return toast('Alege partenerul.')
+    if (f.start_date && f.end_date && f.end_date < f.start_date) return toast('Data de sfârșit e înaintea datei de început.')
     if (file && file.size > 25 * 1024 * 1024) return toast('Fișierul are peste 25 MB.')
     if (file && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) return toast('Doar PDF, JPG sau PNG.')
     const clean = (s: string | null) => (s && s.trim() ? s.trim() : null)
@@ -178,6 +138,8 @@ function DocModal({
       number: clean(f.number),
       title: clean(f.title),
       doc_date: f.doc_date || null,
+      start_date: f.start_date || null,
+      end_date: f.end_date || null,
       notes: clean(f.notes),
     }
     setBusy(true)
@@ -262,9 +224,24 @@ function DocModal({
         </div>
         <div>
           <label htmlFor="dc-data" className={label}>
-            Data
+            Data semnării
           </label>
           <input id="dc-data" type="date" value={f.doc_date ?? ''} onChange={(e) => set('doc_date', e.target.value)} className={`${input} h-10`} />
+        </div>
+        <div>
+          <label htmlFor="dc-start" className={label}>
+            Început
+          </label>
+          <input id="dc-start" type="date" value={f.start_date ?? ''} onChange={(e) => set('start_date', e.target.value)} className={`${input} h-10`} />
+        </div>
+        <div>
+          <label htmlFor="dc-end" className={label}>
+            Sfârșit
+          </label>
+          <input id="dc-end" type="date" value={f.end_date ?? ''} onChange={(e) => set('end_date', e.target.value)} className={`${input} h-10`} />
+          {f.doc_type === 'act_aditional' && (
+            <p className="mt-1 text-sub text-ink-3">Dacă actul e semnat și se termină mai târziu, prelungește contractul.</p>
+          )}
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="dc-titlu" className={label}>
@@ -294,10 +271,6 @@ function DocModal({
             ]}
           />
           <p className="mt-1 text-sub text-ink-3">Încheiat = lucrarea gata, contractul terminat, plățile făcute.</p>
-        </div>
-        <div className="sm:col-span-2">
-          <span className={label}>Joburi acoperite</span>
-          <JobPicker jobs={jobs} value={f.job_ids} onChange={(v) => set('job_ids', v)} />
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="dc-note" className={label}>
@@ -336,31 +309,32 @@ function DocModal({
 
 // ── Ecranul ──────────────────────────────────────────────────────────────
 
-function JobChips({ ids, byId }: { ids: string[]; byId: Map<string, JobOption> }) {
-  const names = ids.map((id) => byId.get(id)?.name).filter((n): n is string => !!n)
-  if (names.length === 0) return <span className="text-ink-4">{DASH}</span>
-  const shown = names.slice(0, 2)
+function Perioada({ d, all, today }: { d: ContractDoc; all: ContractDoc[]; today: string }) {
+  const alert = periodAlert(d, all, today)
+  if (!d.start_date && !d.end_date) return <span className="text-ink-4">{DASH}</span>
   return (
-    <span className="flex flex-wrap gap-1" title={names.join('\n')}>
-      {shown.map((n) => (
-        <span key={n} className="rounded-full bg-segment px-2 py-0.5 text-pill font-medium text-ink-2">
-          {n}
+    <span className="flex flex-col items-start gap-1">
+      <span className="whitespace-nowrap tabular-nums text-ink-2">
+        {d.start_date ? dataRo(d.start_date) : '…'} → {d.end_date ? dataRo(d.end_date) : '…'}
+      </span>
+      {alert && (
+        <span title={alert.detail}>
+          <Pill tone={alert.tone}>{alert.text}</Pill>
         </span>
-      ))}
-      {names.length > 2 && <span className="px-1 text-pill font-semibold text-ink-3">+{names.length - 2}</span>}
+      )}
     </span>
   )
 }
 
-export function ComercialView({ projects }: { projects: ProjectWithKpis[] }) {
+export function ComercialView() {
   const { partners, docs, error, reload } = useComercial()
   const [kind, setKind] = useState<PartnerKind | 'toti'>('toti')
   const [q, setQ] = useState('')
   const [docModal, setDocModal] = useState<{ doc?: ContractDoc; partnerId?: string } | null>(null)
   const [partnerModal, setPartnerModal] = useState<{ partner?: Partner } | null>(null)
 
-  const jobs = useMemo<JobOption[]>(() => projects.flatMap((p) => p.jobs.map((j) => ({ id: j.id, name: j.name, project: p.name }))), [projects])
-  const jobById = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs])
+  // ziua de azi pe ora României (todayIso din projects folosește UTC)
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' })
   const groups = useMemo(() => (partners && docs ? groupByPartner(partners, docs, { kind, q }) : []), [partners, docs, kind, q])
 
   const th = 'px-4 py-2.5 text-left text-th font-semibold uppercase tracking-[0.07em] text-ink-3'
@@ -434,8 +408,8 @@ export function ComercialView({ projects }: { projects: ProjectWithKpis[] }) {
                     <thead>
                       <tr>
                         <th className={th}>Document</th>
-                        <th className={`${th} w-[110px]`}>Data</th>
-                        <th className={`${th} w-[190px]`}>Joburi</th>
+                        <th className={`${th} w-[110px]`}>Semnat la</th>
+                        <th className={`${th} w-[220px]`}>Perioadă</th>
                         <th className={`${th} w-[105px]`}>Semnat</th>
                         <th className={`${th} w-[105px]`}>Stadiu</th>
                         <th className={`${th} w-[180px]`}>Note</th>
@@ -453,7 +427,7 @@ export function ComercialView({ projects }: { projects: ProjectWithKpis[] }) {
                           </td>
                           <td className={`${td} whitespace-nowrap tabular-nums text-ink-2`}>{d.doc_date ? dataRo(d.doc_date) : DASH}</td>
                           <td className={td}>
-                            <JobChips ids={d.job_ids} byId={jobById} />
+                            <Perioada d={d} all={docs} today={today} />
                           </td>
                           <td className={td}>
                             <Pill tone={d.signed === 'semnat' ? 'pos' : 'warn'}>{SIGNED_LABEL[d.signed]}</Pill>
@@ -494,7 +468,7 @@ export function ComercialView({ projects }: { projects: ProjectWithKpis[] }) {
       )}
 
       {docModal && partners && docs && (
-        <DocModal {...docModal} partners={partners} docs={docs} jobs={jobs} onClose={() => setDocModal(null)} onSaved={() => void reload()} />
+        <DocModal {...docModal} partners={partners} docs={docs} onClose={() => setDocModal(null)} onSaved={() => void reload()} />
       )}
       {partnerModal && (
         <PartnerModal

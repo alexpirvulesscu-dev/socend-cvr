@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { safeFileName, type ContractDoc, type Partner } from '../domain/comercial'
 
 const BUCKET = 'cvr-contracte'
-const DOC_COLS = 'id, partner_id, parent_id, doc_type, number, title, doc_date, signed, stage, job_ids, notes, file_path, file_name'
+const DOC_COLS = 'id, partner_id, parent_id, doc_type, number, title, doc_date, start_date, end_date, signed, stage, job_ids, notes, file_path, file_name'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
 
