@@ -470,7 +470,7 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
   const td = 'border-t border-line-1 px-4 py-3 align-top text-row'
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-8">
+    <div className="px-4 py-6 sm:px-8">
       <PageHeader
         title="Comercial"
         subtitle="Contracte, acte adiționale și NDA-uri cu clienții și subcontractorii"
@@ -525,15 +525,16 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
                 <p className="border-t border-line-1 px-5 py-4 text-row text-ink-3">Niciun document încă.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[980px] table-fixed border-separate border-spacing-0">
+                  <table className="w-full min-w-[1000px] table-fixed border-separate border-spacing-0">
                     <thead>
                       <tr>
-                        <th className={th}>Document</th>
-                        <th className={`${th} w-[160px]`}>Proiect</th>
-                        <th className={`${th} w-[220px]`}>Perioadă</th>
-                        <th className={`${th} w-[110px]`}>Stare</th>
-                        <th className={`${th} w-[150px]`}>Note</th>
-                        <th className={`${th} w-[160px]`}>Fișiere</th>
+                        <th className={`${th} w-[22%]`}>Document</th>
+                        <th className={`${th} w-[13%]`}>Proiect</th>
+                        <th className={`${th} w-[17%]`}>Perioadă</th>
+                        <th className={`${th} w-[8%]`}>Semnat</th>
+                        <th className={`${th} w-[8%]`}>Stadiu</th>
+                        <th className={`${th} w-[16%]`}>Note</th>
+                        <th className={`${th} w-[16%]`}>Fișiere</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -552,10 +553,10 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
                             <Perioada d={d} all={docs} today={today} />
                           </td>
                           <td className={td}>
-                            <span className="flex flex-col items-start gap-1">
-                              <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>{SIGNED_LABEL[d.signed]}</Pill>
-                              <Pill tone={d.stage === 'incheiat' ? 'pos' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
-                            </span>
+                            <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>{SIGNED_LABEL[d.signed]}</Pill>
+                          </td>
+                          <td className={td}>
+                            <Pill tone={d.stage === 'incheiat' ? 'pos' : 'info'}>{STAGE_LABEL[d.stage]}</Pill>
                           </td>
                           <td className={`${td} text-ink-2`}>
                             <span className="line-clamp-2 whitespace-pre-wrap" title={d.notes ?? undefined}>
