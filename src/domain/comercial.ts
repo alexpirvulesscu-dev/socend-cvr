@@ -23,12 +23,22 @@ export interface ContractDoc {
   /** perioada contractului (0036) */
   start_date: string | null
   end_date: string | null
+  /** termenul de execuție, în zile de la predarea șantierului (0037) */
+  termen_zile: number | null
+  predare_date: string | null
   signed: Signed
   stage: Stage
   job_ids: string[]
   notes: string | null
   file_path: string | null
   file_name: string | null
+  /** fișierele semnate (0037); file_path / file_name nu se mai folosesc */
+  files: StoredFile[]
+}
+
+export interface StoredFile {
+  path: string
+  name: string
 }
 
 export const KIND_LABEL: Record<PartnerKind, string> = {
@@ -59,10 +69,10 @@ const byName = (a: Partner, b: Partner) => a.name.localeCompare(b.name, 'ro', { 
 
 /** Documentele fără dată la final; în rest, în ordinea datei. */
 function byDate(a: ContractDoc, b: ContractDoc): number {
-  if (a.doc_date === b.doc_date) return 0
-  if (!a.doc_date) return 1
-  if (!b.doc_date) return -1
-  return a.doc_date < b.doc_date ? -1 : 1
+  if (a.start_date === b.start_date) return 0
+  if (!a.start_date) return 1
+  if (!b.start_date) return -1
+  return a.start_date < b.start_date ? -1 : 1
 }
 
 function norm(s: string): string {
@@ -163,12 +173,37 @@ export function effectiveEnd(d: ContractDoc, all: ContractDoc[]): string | null 
   return end
 }
 
+/** „2026-10-03" + 30 → „2026-11-02". Calcul pe UTC, fără surprize de oră de vară. */
+export function addDays(iso: string, n: number): string {
+  const d = new Date(iso + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Ce iese din termenul de execuție, pentru un contract. */
+export interface Execution {
+  /** ultima zi în care se poate preda șantierul ca termenul să încapă în contract */
+  latestHandover: string | null
+  /** predare + termen, dacă știm predarea */
+  finish: string | null
+  /** lucrarea se termină după sfârșitul contractului */
+  outside: boolean
+}
+
+export function execution(d: Pick<ContractDoc, 'termen_zile' | 'predare_date'>, end: string | null): Execution {
+  const t = d.termen_zile
+  const latestHandover = end && t ? addDays(end, -t) : null
+  const finish = d.predare_date && t ? addDays(d.predare_date, t) : null
+  return { latestHandover, finish, outside: !!(finish && end && finish > end) }
+}
+
 /**
  * Avertizarea pentru un contract sau NDA (nu pentru actele adiționale: ele
- * prelungesc contractul). Fără avertizare dacă stadiul e „Încheiat" sau nu
- * există dată de sfârșit.
- *  - a expirat → roșu „Expirat"
- *  - expiră în cel mult 30 de zile → galben „Expiră în N zile"
+ * prelungesc contractul). Nimic dacă stadiul e „Încheiat" sau lipsește sfârșitul.
+ *  - sfârșitul a trecut → roșu „Expirat"
+ *  - predare + termen trece de sfârșit → roșu „Depășește contractul"
+ *  - șantierul nu e predat și termenul nu mai încape → roșu „Timp insuficient"
+ *  - mai sunt cel mult 30 de zile până la sfârșit → galben „Expiră în N zile"
  */
 export function periodAlert(d: ContractDoc, all: ContractDoc[], today: string): PeriodAlert | null {
   if (d.doc_type === 'act_aditional' || d.stage === 'incheiat') return null
@@ -176,6 +211,21 @@ export function periodAlert(d: ContractDoc, all: ContractDoc[], today: string): 
   if (!end) return null
   if (end < today) {
     return { tone: 'neg', text: 'Expirat', detail: `Contractul s-a terminat pe ${roDate(end)}. Dacă lucrarea continuă, e nevoie de un act adițional.` }
+  }
+  const ex = execution(d, end)
+  if (ex.outside && ex.finish) {
+    return {
+      tone: 'neg',
+      text: 'Depășește contractul',
+      detail: `Predare ${roDate(d.predare_date!)} + ${zileRo(d.termen_zile!)} = ${roDate(ex.finish)}, după sfârșitul contractului (${roDate(end)}). E nevoie de un act adițional.`,
+    }
+  }
+  if (!d.predare_date && ex.latestHandover && ex.latestHandover < today) {
+    return {
+      tone: 'neg',
+      text: 'Timp insuficient',
+      detail: `Șantierul trebuia predat până pe ${roDate(ex.latestHandover)} pentru ca cele ${zileRo(d.termen_zile!)} să încapă până la ${roDate(end)}.`,
+    }
   }
   const left = days(today, end)
   if (left <= 30) {

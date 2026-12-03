@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { zileRo, docName, effectiveEnd, groupByPartner, periodAlert, safeFileName, type ContractDoc, type Partner } from './comercial'
+import { addDays, execution, zileRo, docName, effectiveEnd, groupByPartner, periodAlert, safeFileName, type ContractDoc, type Partner } from './comercial'
 
 const partners: Partner[] = [
   { id: 'p2', name: 'Ștefan Instal', kind: 'subcontractor' },
@@ -17,6 +17,9 @@ function doc(id: string, over: Partial<ContractDoc>): ContractDoc {
     doc_date: null,
     start_date: null,
     end_date: null,
+    termen_zile: null,
+    predare_date: null,
+    files: [],
     signed: 'nesemnat',
     stage: 'in_curs',
     job_ids: [],
@@ -28,9 +31,9 @@ function doc(id: string, over: Partial<ContractDoc>): ContractDoc {
 }
 
 const docs: ContractDoc[] = [
-  doc('c2', { doc_date: '2026-06-01', number: '20/2026' }),
-  doc('a1', { doc_type: 'act_aditional', parent_id: 'c1', doc_date: '2026-05-01', signed: 'semnat' }),
-  doc('c1', { doc_date: '2026-01-10', number: '5/2026', signed: 'semnat' }),
+  doc('c2', { start_date: '2026-06-01', number: '20/2026' }),
+  doc('a1', { doc_type: 'act_aditional', parent_id: 'c1', start_date: '2026-05-01', signed: 'semnat' }),
+  doc('c1', { start_date: '2026-01-10', number: '5/2026', signed: 'semnat' }),
   doc('n1', { doc_type: 'nda' }),
   doc('s1', { partner_id: 'p2', notes: 'cămine Peștișani' }),
 ]
@@ -112,5 +115,37 @@ describe('perioada', () => {
 describe('zileRo', () => {
   it('pune „de" unde trebuie', () => {
     expect([5, 19, 20, 28, 100, 101, 120].map(zileRo)).toEqual(['5 zile', '19 zile', '20 de zile', '28 de zile', '100 de zile', '101 zile', '120 de zile'])
+  })
+})
+
+describe('termenul de execuție (exemplul lui Alex)', () => {
+  // contract 1 ian. – 31 mar., 30 de zile de la predarea șantierului
+  const c = doc('c', { start_date: '2026-01-01', end_date: '2026-03-31', termen_zile: 30 })
+
+  it('3 oct. + 30 de zile = 2 nov.', () => {
+    expect(addDays('2026-10-03', 30)).toBe('2026-11-02')
+    expect(addDays('2026-03-31', -30)).toBe('2026-03-01')
+  })
+
+  it('predare 1 feb. → gata pe 3 mar., în contract', () => {
+    const ex = execution({ ...c, predare_date: '2026-02-01' }, c.end_date)
+    expect(ex).toEqual({ latestHandover: '2026-03-01', finish: '2026-03-03', outside: false })
+    expect(periodAlert({ ...c, predare_date: '2026-02-01' }, [], '2026-02-10')).toBeNull()
+  })
+
+  it('predare 25 mar. → gata pe 24 apr., după contract: roșu', () => {
+    const a = periodAlert({ ...c, predare_date: '2026-03-25' }, [], '2026-03-25')
+    expect(a?.text).toBe('Depășește contractul')
+    expect(a?.tone).toBe('neg')
+  })
+
+  it('fără predare, după 1 mar. termenul nu mai încape: roșu', () => {
+    expect(periodAlert(c, [], '2026-02-15')).toBeNull()
+    expect(periodAlert(c, [], '2026-03-05')?.text).toBe('Timp insuficient')
+  })
+
+  it('un act adițional semnat care prelungește repară avertizarea', () => {
+    const aa = doc('a', { doc_type: 'act_aditional', parent_id: 'c', end_date: '2026-05-31', signed: 'semnat' })
+    expect(periodAlert({ ...c, predare_date: '2026-03-25' }, [c, aa], '2026-03-25')).toBeNull()
   })
 })

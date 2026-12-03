@@ -11,6 +11,10 @@ import {
   docName,
   groupByPartner,
   periodAlert,
+  effectiveEnd,
+  execution,
+  zileRo,
+  type StoredFile,
   type ContractDoc,
   type DocType,
   type Partner,
@@ -21,11 +25,20 @@ import {
 import { Card, DangerButton, EmptyState, ErrorStrip, GhostButton, Modal, Pill, PrimaryButton, SegmentedControl, Skeleton } from '../components/ui'
 import { PageHeader } from '../components/Shell'
 import { toast } from '../components/Toast'
+import { DropZone } from '../components/DropZone'
 import { DASH, dataRo } from '../lib/format'
 
 const label = 'mb-1 block text-sub font-medium text-ink-3'
 const input = 'w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row text-ink-1 hover:border-line-3 focus:border-accent'
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+async function open(path: string) {
+  try {
+    await openFile(path)
+  } catch (e) {
+    toast(`Nu am putut deschide fișierul: ${errMsg(e)}`)
+  }
+}
 
 // ── Partener nou / modificare ────────────────────────────────────────────
 
@@ -114,13 +127,20 @@ function DocModal({
     doc_date: doc?.doc_date ?? '',
     start_date: doc?.start_date ?? '',
     end_date: doc?.end_date ?? '',
+    termen_zile: doc?.termen_zile ?? null,
+    predare_date: doc?.predare_date ?? '',
     signed: doc?.signed ?? 'nesemnat',
     stage: doc?.stage ?? 'in_curs',
     job_ids: doc?.job_ids ?? [],
     notes: doc?.notes ?? '',
   }))
-  const [file, setFile] = useState<File | null>(null)
+  const [termen, setTermen] = useState(doc?.termen_zile ? String(doc.termen_zile) : '')
+  // fișierele: cele salvate care rămân, cele scoase și cele noi de urcat
+  const [keep, setKeep] = useState<StoredFile[]>(() => doc?.files ?? [])
+  const [add, setAdd] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
+  const termenNum = /^\d+$/.test(termen.trim()) && Number(termen.trim()) > 0 ? Number(termen.trim()) : null
+  const ex = execution({ termen_zile: termenNum, predare_date: f.predare_date || null }, f.end_date || null)
   const set = <K extends keyof DocInput>(k: K, v: DocInput[K]) => setF((x) => ({ ...x, [k]: v }))
 
   const sorted = [...partners].sort((a, b) => a.name.localeCompare(b.name, 'ro'))
@@ -129,8 +149,7 @@ function DocModal({
   async function save() {
     if (!f.partner_id) return toast('Alege partenerul.')
     if (f.start_date && f.end_date && f.end_date < f.start_date) return toast('Data de sfârșit e înaintea datei de început.')
-    if (file && file.size > 25 * 1024 * 1024) return toast('Fișierul are peste 25 MB.')
-    if (file && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) return toast('Doar PDF, JPG sau PNG.')
+    if (termen.trim() && !termenNum) return toast('Termenul de execuție se scrie în zile, ca număr întreg.')
     const clean = (s: string | null) => (s && s.trim() ? s.trim() : null)
     const row: DocInput = {
       ...f,
@@ -140,11 +159,18 @@ function DocModal({
       doc_date: f.doc_date || null,
       start_date: f.start_date || null,
       end_date: f.end_date || null,
+      termen_zile: termenNum,
+      predare_date: f.predare_date || null,
       notes: clean(f.notes),
     }
     setBusy(true)
     try {
-      await saveDoc(row, { id: doc?.id, file, old: doc })
+      await saveDoc(row, {
+        id: doc?.id,
+        keep,
+        add,
+        remove: (doc?.files ?? []).filter((x) => !keep.some((k) => k.path === x.path)),
+      })
       toast('Document salvat', 'success')
       onSaved()
       onClose()
@@ -210,23 +236,17 @@ function DocModal({
               {baseContracts.map((d) => (
                 <option key={d.id} value={d.id}>
                   {docName(d)}
-                  {d.doc_date ? ` (${dataRo(d.doc_date)})` : ''}
+                  {d.start_date ? ` (${dataRo(d.start_date)})` : ''}
                 </option>
               ))}
             </select>
           </div>
         )}
-        <div>
+        <div className="sm:col-span-2">
           <label htmlFor="dc-nr" className={label}>
             Număr
           </label>
           <input id="dc-nr" value={f.number ?? ''} onChange={(e) => set('number', e.target.value)} placeholder="ex. 12/2026" className={`${input} h-10`} />
-        </div>
-        <div>
-          <label htmlFor="dc-data" className={label}>
-            Data semnării
-          </label>
-          <input id="dc-data" type="date" value={f.doc_date ?? ''} onChange={(e) => set('doc_date', e.target.value)} className={`${input} h-10`} />
         </div>
         <div>
           <label htmlFor="dc-start" className={label}>
@@ -243,6 +263,46 @@ function DocModal({
             <p className="mt-1 text-sub text-ink-3">Dacă actul e semnat și se termină mai târziu, prelungește contractul.</p>
           )}
         </div>
+        <div>
+          <label htmlFor="dc-termen" className={label}>
+            Termen de execuție (zile)
+          </label>
+          <input
+            id="dc-termen"
+            inputMode="numeric"
+            value={termen}
+            onChange={(e) => setTermen(e.target.value)}
+            placeholder="ex. 30"
+            className={`${input} h-10 tabular-nums`}
+          />
+          <p className="mt-1 text-sub text-ink-3">Se numără de la predarea șantierului.</p>
+        </div>
+        <div>
+          <label htmlFor="dc-predare" className={label}>
+            Predare șantier (când o primim)
+          </label>
+          <input
+            id="dc-predare"
+            type="date"
+            value={f.predare_date ?? ''}
+            onChange={(e) => set('predare_date', e.target.value)}
+            className={`${input} h-10`}
+          />
+        </div>
+        {termenNum && f.end_date && (
+          <div className="sm:col-span-2">
+            {ex.finish ? (
+              <p className={`rounded-chip px-3 py-2 text-row ${ex.outside ? 'bg-neg-bg text-neg-pill' : 'bg-pos-bg text-pos-pill'}`}>
+                Lucrarea se termină pe <span className="font-semibold">{dataRo(ex.finish)}</span>
+                {ex.outside ? ', după sfârșitul contractului. E nevoie de un act adițional.' : ', în contract.'}
+              </p>
+            ) : (
+              <p className="rounded-chip bg-segment px-3 py-2 text-row text-ink-2">
+                Șantierul trebuie predat până pe <span className="font-semibold">{dataRo(ex.latestHandover!)}</span> pentru ca cele {zileRo(termenNum)} să încapă în contract.
+              </p>
+            )}
+          </div>
+        )}
         <div className="sm:col-span-2">
           <label htmlFor="dc-titlu" className={label}>
             Denumire (opțional)
@@ -279,20 +339,34 @@ function DocModal({
           <textarea id="dc-note" value={f.notes ?? ''} onChange={(e) => set('notes', e.target.value)} className={`${input} min-h-[80px] py-2.5`} />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor="dc-fisier" className={label}>
-            Documentul semnat (PDF, JPG sau PNG, până la 25 MB)
-          </label>
-          {doc?.file_name && !file && (
-            <p className="mb-1.5 text-row text-ink-2">
-              Acum: <span className="font-semibold">{doc.file_name}</span>. Alege alt fișier pentru a-l înlocui.
-            </p>
+          <span className={label}>Documente semnate</span>
+          {(keep.length > 0 || add.length > 0) && (
+            <ul className="mb-2 divide-y divide-line-1 rounded-btn border border-line-2">
+              {keep.map((k) => (
+                <li key={k.path} className="flex items-center gap-2 px-3 py-2 text-row">
+                  <span className="min-w-0 flex-1 truncate text-ink-1">{k.name}</span>
+                  <button type="button" onClick={() => void open(k.path)} className="font-semibold text-info hover:underline">
+                    Deschide
+                  </button>
+                  <button type="button" aria-label={`Scoate ${k.name}`} onClick={() => setKeep(keep.filter((x) => x !== k))} className="px-1 text-ink-3 hover:text-neg-pill">
+                    ✕
+                  </button>
+                </li>
+              ))}
+              {add.map((a, i) => (
+                <li key={`${a.name}-${i}`} className="flex items-center gap-2 px-3 py-2 text-row">
+                  <span className="min-w-0 flex-1 truncate text-ink-1">{a.name}</span>
+                  <span className="text-sub text-ink-3">se urcă la salvare</span>
+                  <button type="button" aria-label={`Scoate ${a.name}`} onClick={() => setAdd(add.filter((x) => x !== a))} className="px-1 text-ink-3 hover:text-neg-pill">
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-          <input
-            id="dc-fisier"
-            type="file"
-            accept="application/pdf,image/jpeg,image/png"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block w-full text-row text-ink-2 file:mr-3 file:rounded-btn file:border file:border-line-3 file:bg-paper-0 file:px-3 file:py-1.5 file:text-row file:font-semibold file:text-ink-2"
+          <DropZone
+            onFiles={(fs) => setAdd((cur) => [...cur, ...fs])}
+            onSkipped={(names) => toast(`Sărite (doar PDF, JPG, PNG, până la 25 MB): ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` și încă ${names.length - 5}` : ''}`)}
           />
         </div>
       </div>
@@ -309,14 +383,45 @@ function DocModal({
 
 // ── Ecranul ──────────────────────────────────────────────────────────────
 
+function Fisiere({ d }: { d: ContractDoc }) {
+  const files = d.files ?? []
+  if (files.length === 0) return <span className="text-ink-4">{DASH}</span>
+  return (
+    <span className="flex flex-col items-start gap-0.5">
+      {files.slice(0, 2).map((f) => (
+        <button
+          key={f.path}
+          onClick={(e) => {
+            e.stopPropagation()
+            void open(f.path)
+          }}
+          title={f.name}
+          className="max-w-full truncate text-left font-semibold text-info hover:underline"
+        >
+          {f.name}
+        </button>
+      ))}
+      {files.length > 2 && <span className="text-sub text-ink-3">și încă {files.length - 2}</span>}
+    </span>
+  )
+}
+
 function Perioada({ d, all, today }: { d: ContractDoc; all: ContractDoc[]; today: string }) {
   const alert = periodAlert(d, all, today)
-  if (!d.start_date && !d.end_date) return <span className="text-ink-4">{DASH}</span>
+  const end = d.doc_type === 'act_aditional' ? d.end_date : effectiveEnd(d, all)
+  const ex = execution(d, end)
+  if (!d.start_date && !d.end_date && !d.termen_zile) return <span className="text-ink-4">{DASH}</span>
   return (
     <span className="flex flex-col items-start gap-1">
       <span className="whitespace-nowrap tabular-nums text-ink-2">
         {d.start_date ? dataRo(d.start_date) : '…'} → {d.end_date ? dataRo(d.end_date) : '…'}
       </span>
+      {d.termen_zile && (
+        <span className="text-sub text-ink-3">
+          {zileRo(d.termen_zile)} de la predare
+          {ex.finish ? ` · gata pe ${dataRo(ex.finish)}` : ex.latestHandover ? ` · predare până pe ${dataRo(ex.latestHandover)}` : ''}
+        </span>
+      )}
       {alert && (
         <span title={alert.detail}>
           <Pill tone={alert.tone}>{alert.text}</Pill>
@@ -339,14 +444,6 @@ export function ComercialView() {
 
   const th = 'px-4 py-2.5 text-left text-th font-semibold uppercase tracking-[0.07em] text-ink-3'
   const td = 'border-t border-line-1 px-4 py-3 align-top text-row'
-
-  async function open(path: string) {
-    try {
-      await openFile(path)
-    } catch (e) {
-      toast(`Nu am putut deschide fișierul: ${errMsg(e)}`)
-    }
-  }
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-8">
@@ -408,12 +505,11 @@ export function ComercialView() {
                     <thead>
                       <tr>
                         <th className={th}>Document</th>
-                        <th className={`${th} w-[110px]`}>Semnat la</th>
-                        <th className={`${th} w-[220px]`}>Perioadă</th>
+                        <th className={`${th} w-[240px]`}>Perioadă</th>
                         <th className={`${th} w-[105px]`}>Semnat</th>
                         <th className={`${th} w-[105px]`}>Stadiu</th>
-                        <th className={`${th} w-[180px]`}>Note</th>
-                        <th className={`${th} w-[95px]`}>Fișier</th>
+                        <th className={`${th} w-[170px]`}>Note</th>
+                        <th className={`${th} w-[190px]`}>Fișiere</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -425,7 +521,6 @@ export function ComercialView() {
                               <span>{docName(d)}</span>
                             </span>
                           </td>
-                          <td className={`${td} whitespace-nowrap tabular-nums text-ink-2`}>{d.doc_date ? dataRo(d.doc_date) : DASH}</td>
                           <td className={td}>
                             <Perioada d={d} all={docs} today={today} />
                           </td>
@@ -441,20 +536,7 @@ export function ComercialView() {
                             </span>
                           </td>
                           <td className={td}>
-                            {d.file_path ? (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  void open(d.file_path!)
-                                }}
-                                title={d.file_name ?? undefined}
-                                className="font-semibold text-info hover:underline"
-                              >
-                                Deschide
-                              </button>
-                            ) : (
-                              <span className="text-ink-4">{DASH}</span>
-                            )}
+                            <Fisiere d={d} />
                           </td>
                         </tr>
                       ))}

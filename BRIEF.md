@@ -71,6 +71,7 @@ Single-page React app → Supabase (Postgres + Auth + RLS). Shared skeleton tabl
 - [x] Migrare `0035_cvr_comercial`: `cvr_partners`, `cvr_contracts` (contract, act adițional, NDA; Semnat; Stadiu; joburi acoperite), bucket privat `cvr-contracte`; acces DOAR pentru emailurile din `cvr_comercial_access()` (acum: alex.pirvulescu@socend-construct.com). Verificat în baza de date, cu rollback: admin, finance, site și ana@ primesc 0 rânduri și nu pot scrie sau urca fișiere; Alex poate
 - [x] Fila „Comercial": un card pe partener, actele adiționale sub contractul lor, filtru Clienți/Subcontractori, căutare, fișierul semnat se deschide printr-un link de 60 de secunde (screenshot `/qa/13-*.png`)
 - [x] Perioada contractului (migrarea `0036_cvr_comercial_perioada`): Început, Sfârșit; „Expirat” (roșu) și „Expiră în N zile” (galben, ultimele 30 de zile). Un act adițional semnat cu sfârșit mai târziu prelungește contractul. Joburile acoperite scoase de pe ecran, la cererea lui Alex
+- [x] Termen de execuție (zile) + Predare șantier (migrarea `0037_cvr_comercial_termen_fisiere`): predare + termen trebuie să încapă până la Sfârșit; „Depășește contractul” și „Timp insuficient” în roșu. „Semnat la” scos de pe ecran. Mai multe fișiere pe document, cutie în care tragi fișiere sau un dosar întreg (screenshot `/qa/13-*.png`)
 - [ ] Mai târziu (de hotărât): legătura contract ↔ joburi și semnalul roșu în CVR când lucrăm fără contract (coloana `cvr_contracts.job_ids` există, goală)
 
 ## External Services

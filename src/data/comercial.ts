@@ -3,10 +3,10 @@
 // întreabă, ca să știe dacă arată fila; RLS refuză oricum pe toți ceilalți.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { safeFileName, type ContractDoc, type Partner } from '../domain/comercial'
+import { safeFileName, type ContractDoc, type Partner, type StoredFile } from '../domain/comercial'
 
 const BUCKET = 'cvr-contracte'
-const DOC_COLS = 'id, partner_id, parent_id, doc_type, number, title, doc_date, start_date, end_date, signed, stage, job_ids, notes, file_path, file_name'
+const DOC_COLS = 'id, partner_id, parent_id, doc_type, number, title, doc_date, start_date, end_date, termen_zile, predare_date, signed, stage, job_ids, notes, file_path, file_name, files'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
 
@@ -68,13 +68,17 @@ export async function deletePartner(id: string): Promise<void> {
   }
 }
 
-export type DocInput = Omit<ContractDoc, 'id' | 'file_path' | 'file_name'>
+export type DocInput = Omit<ContractDoc, 'id' | 'file_path' | 'file_name' | 'files'>
 
 /**
- * Salvează documentul, apoi (dacă e cazul) urcă fișierul semnat.
- * Fișierul vechi se șterge doar după ce cel nou a urcat și rândul a fost actualizat.
+ * Salvează documentul, urcă fișierele noi și le scoate pe cele șterse.
+ * Dacă un fișier nu urcă, cele urcate deja în pasul ăsta se șterg și nimic nu se schimbă în listă.
+ * Fișierele scoase se șterg din storage doar după ce lista nouă e salvată.
  */
-export async function saveDoc(input: DocInput, opts: { id?: string; file?: File | null; old?: ContractDoc }): Promise<void> {
+export async function saveDoc(
+  input: DocInput,
+  opts: { id?: string; keep: StoredFile[]; add: File[]; remove: StoredFile[] }
+): Promise<void> {
   let id = opts.id
   if (id) {
     const { error } = await supabase.from('cvr_contracts').update(input).eq('id', id)
@@ -84,23 +88,32 @@ export async function saveDoc(input: DocInput, opts: { id?: string; file?: File 
     if (error) throw new Error(msg(error))
     id = (data as { id: string }).id
   }
+  if (opts.add.length === 0 && opts.remove.length === 0) return
 
-  if (!opts.file) return
-  const path = `${id}/${Date.now()}-${safeFileName(opts.file.name)}`
-  const up = await supabase.storage.from(BUCKET).upload(path, opts.file, { contentType: opts.file.type, upsert: false })
-  if (up.error) throw new Error(`Documentul s-a salvat, dar fișierul nu a urcat: ${msg(up.error)}`)
-  const { error } = await supabase.from('cvr_contracts').update({ file_path: path, file_name: opts.file.name }).eq('id', id)
+  const uploaded: StoredFile[] = []
+  for (const [i, f] of opts.add.entries()) {
+    const path = `${id}/${Date.now()}-${i}-${safeFileName(f.name)}`
+    const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type, upsert: false })
+    if (up.error) {
+      if (uploaded.length) await supabase.storage.from(BUCKET).remove(uploaded.map((u) => u.path))
+      throw new Error(`Documentul s-a salvat, dar fișierul „${f.name}" nu a urcat: ${msg(up.error)}`)
+    }
+    uploaded.push({ path, name: f.name })
+  }
+
+  const { error } = await supabase.from('cvr_contracts').update({ files: [...opts.keep, ...uploaded] }).eq('id', id)
   if (error) {
-    await supabase.storage.from(BUCKET).remove([path])
+    if (uploaded.length) await supabase.storage.from(BUCKET).remove(uploaded.map((u) => u.path))
     throw new Error(msg(error))
   }
-  if (opts.old?.file_path) await supabase.storage.from(BUCKET).remove([opts.old.file_path])
+  if (opts.remove.length) await supabase.storage.from(BUCKET).remove(opts.remove.map((r) => r.path))
 }
 
 export async function deleteDoc(d: ContractDoc): Promise<void> {
   const { error } = await supabase.from('cvr_contracts').delete().eq('id', d.id)
   if (error) throw new Error(msg(error))
-  if (d.file_path) await supabase.storage.from(BUCKET).remove([d.file_path])
+  const paths = [...(d.files ?? []).map((f) => f.path), ...(d.file_path ? [d.file_path] : [])]
+  if (paths.length) await supabase.storage.from(BUCKET).remove(paths)
 }
 
 /** Deschide fișierul semnat printr-un link valabil 60 de secunde. */
