@@ -141,8 +141,8 @@ function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
         pills={[{ text: orePlan > 0 ? `din ${num(orePlan)} planificate` : 'fără plan de ore' }]}
         footnote={
           orePlan > 0
-            ? `${pct(ore / orePlan)} din orele alocate · detaliul în fila Manoperă`
-            : 'orele vin din Pontaj · pune un plan în fila Manoperă'
+            ? `${pct(ore / orePlan)} din orele alocate · detaliul în fila Costuri`
+            : 'orele vin din Pontaj · pune un plan în fila Costuri'
         }
       />
     </div>
@@ -283,10 +283,14 @@ function ProgramProiect({
   patchEntity,
 }: {
   p: ProjectWithKpis
+  /** jobul selectat în Prezentare, dacă există; altfel se ia primul */
   job: JobWithKpis | undefined
   patchEntity: (patch: EntityPatch) => void
 }) {
   const [mod, setMod] = useState<'bare' | 'zile'>('bare')
+  // „Pe zile" e a unui job: alegerea se face aici, nu într-o altă filă
+  const [jobId, setJobId] = useState<string | undefined>(job?.id ?? p.jobs[0]?.id)
+  const shown = p.jobs.find((j) => j.id === jobId) ?? job ?? p.jobs[0]
 
   return (
     <div className="space-y-4">
@@ -299,7 +303,20 @@ function ProgramProiect({
             { value: 'zile', label: 'Pe zile' },
           ]}
         />
-        {mod === 'zile' && job && <Pill tone="neutral">{job.name}</Pill>}
+        {mod === 'zile' && p.jobs.length > 0 && (
+          <select
+            value={shown?.id ?? ''}
+            onChange={(e) => setJobId(e.target.value)}
+            aria-label="Jobul afișat pe zile"
+            className="h-10 rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-medium text-ink-1 transition-colors duration-[120ms] ease-std hover:border-line-3 focus:border-accent"
+          >
+            {p.jobs.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {mod === 'bare' ? (
@@ -313,13 +330,12 @@ function ProgramProiect({
             embedded
           />
         </div>
-      ) : job ? (
-        <CronologicJob job={job} />
+      ) : shown ? (
+        <CronologicJob key={shown.id} job={shown} />
       ) : (
         <Card className="!p-0">
-          <EmptyState title="Alege un job">
-            Vederea pe zile e a unui singur job. Selectează unul în fila Prezentare, apoi revino
-            aici.
+          <EmptyState title="Proiectul nu are încă joburi">
+            Adaugă un job în fila Prezentare și vederea pe zile apare aici.
           </EmptyState>
         </Card>
       )}

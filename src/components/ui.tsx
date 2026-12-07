@@ -119,7 +119,7 @@ export function StatCard({
   className = '',
 }: {
   label: string
-  /** de obicei text; poate fi și un câmp editabil (vezi fila Manoperă) */
+  /** de obicei text; poate fi și un câmp editabil (vezi secțiunea de manoperă) */
   value: ReactNode
   tone?: Tone
   pills?: { text: string; tone?: Tone }[]
@@ -359,6 +359,15 @@ export function MenuActions({
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  // Escape închide meniul: altfel folia de „clic în afară" rămâne peste pagină
+  useEffect(() => {
+    if (!open) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
   const visible = actions.filter((a) => a.label !== '')
   if (visible.length === 0) return null
 
@@ -370,11 +379,18 @@ export function MenuActions({
         aria-expanded={open}
         title={label}
         onClick={() => setOpen((o) => !o)}
-        className={`h-9 w-9 rounded-btn text-row font-bold leading-none transition-colors duration-[120ms] ease-std ${
-          open ? 'bg-paper-2 text-ink-1' : 'text-ink-3 hover:bg-paper-1 hover:text-ink-1'
+        className={`flex h-9 w-9 items-center justify-center gap-[3px] rounded-btn transition-colors duration-[120ms] ease-std ${
+          open ? 'bg-paper-2' : 'hover:bg-paper-1'
         }`}
       >
-        ···
+        {/* trei puncte desenate, nu un caracter: se văd la fel pe orice font */}
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={`h-[3px] w-[3px] rounded-full ${open ? 'bg-ink-1' : 'bg-ink-3'}`}
+          />
+        ))}
       </button>
 
       {open && (

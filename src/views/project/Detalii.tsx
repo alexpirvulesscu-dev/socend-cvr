@@ -124,7 +124,7 @@ export function OreLine({
       )}
       {plan === 0 && (
         <p className="mt-1 text-sub text-ink-3">
-          Fără ore alocate — pune un număr în fila Manoperă ca să apară comparația.
+          Fără ore alocate — pune un număr în fila Costuri ca să apară comparația.
         </p>
       )}
     </div>
