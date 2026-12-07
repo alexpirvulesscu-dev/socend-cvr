@@ -52,4 +52,4 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 
 ## Git workflow
 - `git init`, empty `main`, work on `feature/cvr-v1`. Conventional commits (`feat:`, `fix:`, `chore:`).
-- Phase 8: push branch, open PR with `gh pr create`, include summary + `/qa` screenshots. NEVER merge. Alex reviews and merges.
+- Phase 8: push branch, open PR with `gh pr create`, include summary + `/qa` screenshots. Merge only after Alex says so in chat (e.g. "merge it"); never merge on your own. Merging to `main` deploys to production (socend-cvr.vercel.app).
