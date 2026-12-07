@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "check:roles": "node scripts/check-roles.mjs"
+    "check:roles": "node scripts/check-roles.mjs",
+    "check:comercial": "node scripts/check-comercial.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

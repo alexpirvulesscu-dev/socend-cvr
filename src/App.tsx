@@ -19,6 +19,8 @@ import { StyleguideView } from './views/Styleguide'
 import { LoginView } from './views/Login'
 import { CronologicView } from './views/Cronologic'
 import { SugestiiView } from './views/Sugestii'
+import { ComercialView } from './views/Comercial'
+import { useComercialAccess } from './data/comercial'
 import { Toasts } from './components/Toast'
 
 // Biroul are bară laterală (Dashboard · Proiecte · Program · Ce urmează ·
@@ -51,6 +53,8 @@ function OfficeApp({ email }: { email: string }) {
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
   const { variations, patchVariation, addLocal } = useVariations()
   const trackers = useTrackerList()
+  // fila Comercial: doar pentru lista de acces; baza de date refuză oricum pe ceilalți
+  const comercial = useComercialAccess() === true
   // de unde s-a deschis proiectul: „Înapoi" duce la Clienți sau la Proiecte
   const [fromClienti, setFromClienti] = useState(false)
   const [clientId, setClientId] = useState<string | null>(null)
@@ -78,6 +82,7 @@ function OfficeApp({ email }: { email: string }) {
           setScreen(n)
         }}
         email={email}
+        comercial={comercial}
       />
       <main className="pt-14 md:pl-[212px] md:pt-0">{content}</main>
     </>
@@ -176,6 +181,7 @@ function OfficeApp({ email }: { email: string }) {
       {effScreen === 'gantt' && <GanttView projects={projects} patchEntity={patchEntity} />}
       {effScreen === 'urmeaza' && <LookaheadView projects={projects} onOpen={openInProject} />}
       {effScreen === 'sugestii' && <SugestiiView />}
+      {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('dashboard')} />}
       {effScreen === 'config' && (
         <ConfigurareView
