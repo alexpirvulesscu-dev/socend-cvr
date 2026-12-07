@@ -14,11 +14,14 @@ import { ConfigurareView } from './views/Configurare'
 import { StyleguideView } from './views/Styleguide'
 import { LoginView } from './views/Login'
 import { SugestiiView } from './views/Sugestii'
+import { ComercialView } from './views/Comercial'
+import { useComercialAccess } from './data/comercial'
 import { Toasts } from './components/Toast'
 
-// Biroul are bară laterală cu trei intrări (Proiecte · Șantier · Altele), becul
-// „Sugestii" jos + două ecrane fără intrare proprie în meniu: wizardul de
-// proiect nou și ghidul de stil (#styleguide).
+// Biroul are bară laterală cu trei intrări (Proiecte · Șantier · Altele), plus
+// „Comercial" pentru cine are acces, becul „Sugestii" jos + două ecrane fără
+// intrare proprie în meniu: wizardul de proiect nou și ghidul de stil
+// (#styleguide).
 // Navigarea rămâne prin stare, fără router.
 type Screen = Nav | 'config'
 
@@ -47,6 +50,8 @@ function OfficeApp({ email }: { email: string }) {
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
   const { variations, patchVariation, addLocal } = useVariations()
   const trackers = useTrackerList()
+  // fila Comercial: doar pentru lista de acces; baza de date refuză oricum pe ceilalți
+  const comercial = useComercialAccess() === true
   // de unde s-a deschis proiectul: „Înapoi" duce la Altele sau la Proiecte
   const [fromClienti, setFromClienti] = useState(false)
   const [clientId, setClientId] = useState<string | null>(null)
@@ -77,6 +82,7 @@ function OfficeApp({ email }: { email: string }) {
           setScreen(n)
         }}
         email={email}
+        comercial={comercial}
       />
       <main className="pt-14 md:pl-[212px] md:pt-0">{content}</main>
     </>
@@ -148,6 +154,7 @@ function OfficeApp({ email }: { email: string }) {
 
       {effScreen === 'santier' && <SantierView onDataChanged={refetch} />}
       {effScreen === 'sugestii' && <SugestiiView />}
+      {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
       {effScreen === 'config' && (
         <ConfigurareView
