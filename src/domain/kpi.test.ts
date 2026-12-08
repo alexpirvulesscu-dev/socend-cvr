@@ -7,10 +7,11 @@ import {
   cashPct,
   costColor,
   costVariance,
-  deliverablePct,
   eacCost,
   effortKpis,
   forecastMargin,
+  jobDonePct,
+  jobEV,
   jobKpis,
   jobPlanPct,
   margin,
@@ -24,41 +25,16 @@ import {
   retentionHeld,
   scheduleVarianceLei,
   scheduleColor,
-  taskEV,
-  taskPct,
   weightedOutstandingAge,
   wip,
 } from './kpi'
 
 describe('vectorii din BRIEF (toleranță ±0,01)', () => {
-  it('task_pct(62/100 w50, 118/180 w30, 3/6 w10, 7/12 w10) = 0,615', () => {
-    const pct = taskPct([
-      { qtyDone: 62, qtyTotal: 100, weight: 50 },
-      { qtyDone: 118, qtyTotal: 180, weight: 30 },
-      { qtyDone: 3, qtyTotal: 6, weight: 10 },
-      { qtyDone: 7, qtyTotal: 12, weight: 10 },
-    ])
-    expect(Math.abs(pct - 0.615)).toBeLessThanOrEqual(0.01)
-  })
-
   it('EV = 57.600 × 0,615 = 35.424', () => {
-    const ev = taskEV({
-      value: 57600,
-      status: 'in_lucru',
-      deliverables: [
-        { qtyDone: 62, qtyTotal: 100, weight: 50 },
-        { qtyDone: 118, qtyTotal: 180, weight: 30 },
-        { qtyDone: 3, qtyTotal: 6, weight: 10 },
-        { qtyDone: 7, qtyTotal: 12, weight: 10 },
-      ],
-    })
+    // 0039: procentul nu se mai adună din livrabile, e scris pe job.
+    const ev = jobEV({ startDate: '2026-01-01', endDate: '2026-04-11', budgetTotal: 0, actualCost: 0, value: 57600, donePct: 0.615 })
     // toleranța ±0,01 din BRIEF e pe procente; pe lei acceptăm sub 1 leu
     expect(Math.abs(ev - 35424)).toBeLessThan(1)
-  })
-
-  it('task_pct(310/704 w100) = 0,4403', () => {
-    const pct = taskPct([{ qtyDone: 310, qtyTotal: 704, weight: 100 }])
-    expect(Math.abs(pct - 0.4403)).toBeLessThanOrEqual(0.01)
   })
 
   it('margin(EV 100.000, cost 76.500) = 0,235', () => {
@@ -71,16 +47,10 @@ describe('vectorii din BRIEF (toleranță ±0,01)', () => {
 })
 
 describe('formule de bază — margini și cazuri limită', () => {
-  it('deliverable_pct nu trece de 1 (done > total)', () => {
-    expect(deliverablePct(120, 100)).toBe(1)
-  })
-
-  it('deliverable_pct cu total 0 → 0', () => {
-    expect(deliverablePct(5, 0)).toBe(0)
-  })
-
-  it('task_pct fără livrabile → 0', () => {
-    expect(taskPct([])).toBe(0)
+  it('done_pct al jobului e limitat la [0, 1]', () => {
+    const base = { startDate: '2026-01-01', endDate: '2026-04-11', budgetTotal: 0, actualCost: 0, value: 100 }
+    expect(jobDonePct({ ...base, donePct: 1.4 })).toBe(1)
+    expect(jobDonePct({ ...base, donePct: -0.2 })).toBe(0)
   })
 
   it('plan_pct e limitat la [0, 1]', () => {
@@ -118,23 +88,8 @@ describe('agregări job și proiect', () => {
     endDate: '2026-04-11', // 100 zile
     budgetTotal: 100000,
     actualCost: 30000,
-    tasks: [
-      {
-        value: 57600,
-        status: 'in_lucru' as const,
-        deliverables: [
-          { qtyDone: 62, qtyTotal: 100, weight: 50 },
-          { qtyDone: 118, qtyTotal: 180, weight: 30 },
-          { qtyDone: 3, qtyTotal: 6, weight: 10 },
-          { qtyDone: 7, qtyTotal: 12, weight: 10 },
-        ],
-      },
-      {
-        value: 42400,
-        status: 'neinceput' as const,
-        deliverables: [{ qtyDone: 0, qtyTotal: 100, weight: 100 }],
-      },
-    ],
+    value: 100000,
+    donePct: 0.35424,
   }
 
   it('jobKpis: EV, done_pct, plan, behind, cost_var, margin coerente', () => {
@@ -194,43 +149,19 @@ describe('culorile KPI (pragurile din CLAUDE.md)', () => {
   })
 })
 
-describe('jobPlanPct — rafinarea v3 cu datele taskurilor', () => {
+describe('jobPlanPct — fereastra jobului', () => {
   const base = {
     startDate: '2026-07-01',
-    endDate: '2026-07-21', // 20 de zile → azi (11 iul.) = 50% plan pe fereastra jobului
+    endDate: '2026-07-21', // 20 de zile → azi (11 iul.) = 50% plan
     budgetTotal: 0,
     actualCost: 0,
+    value: 400,
+    donePct: 0,
   }
-  const TODAY = '2026-07-11'
-  const deliv = [{ qtyDone: 0, qtyTotal: 1, weight: 100 }]
 
-  it('taskuri fără date proprii → identic cu formula veche pe fereastra jobului', () => {
-    const job = {
-      ...base,
-      tasks: [
-        { value: 100, status: 'in_lucru' as const, deliverables: deliv },
-        { value: 300, status: 'neinceput' as const, deliverables: deliv },
-      ],
-    }
-    expect(Math.abs(jobPlanPct(job, TODAY) - planPct(base.startDate, base.endDate, TODAY))).toBeLessThanOrEqual(0.001)
-  })
-
-  it('taskurile cu date proprii mută planul (medie ponderată cu valoarea)', () => {
-    const job = {
-      ...base,
-      tasks: [
-        // task terminat ca plan: 1–11 iul. → plan 100%
-        { value: 100, status: 'in_lucru' as const, deliverables: deliv, startDate: '2026-07-01', endDate: '2026-07-11' },
-        // task viitor: 21–31 iul. → plan 0%
-        { value: 100, status: 'neinceput' as const, deliverables: deliv, startDate: '2026-07-21', endDate: '2026-07-31' },
-      ],
-    }
-    expect(Math.abs(jobPlanPct(job, TODAY) - 0.5)).toBeLessThanOrEqual(0.001)
-  })
-
-  it('fără taskuri → fereastra jobului', () => {
-    const job = { ...base, tasks: [] }
-    expect(Math.abs(jobPlanPct(job, TODAY) - 0.5)).toBeLessThanOrEqual(0.001)
+  it('planul jobului e fereastra lui, oricare ar fi valoarea', () => {
+    expect(Math.abs(jobPlanPct(base, '2026-07-11') - 0.5)).toBeLessThanOrEqual(0.001)
+    expect(Math.abs(jobPlanPct({ ...base, value: 0 }, '2026-07-11') - 0.5)).toBeLessThanOrEqual(0.001)
   })
 })
 
@@ -283,13 +214,8 @@ describe('prognoză, abateri și efort (v3.1)', () => {
       billing: { depus: 1000, certificat: 0, facturat: 800, incasat: 400 },
       budgetTotal: 0,
       actualCost: 0,
-      tasks: [
-        {
-          value: 10_000,
-          status: 'in_lucru' as const,
-          deliverables: [{ qtyDone: 0, qtyTotal: 10, weight: 100 }],
-        },
-      ],
+      value: 10_000,
+      donePct: 0,
     }
     const k = jobKpis(j, '2026-01-06') // 50% din interval, 0% realizat
     expect(k.baselineSlipDays).toBe(10) // finalul s-a mutat cu 10 zile

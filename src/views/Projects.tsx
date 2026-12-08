@@ -295,15 +295,8 @@ export function ProjectsView({
   const nextInvoice = active
     .flatMap((p) =>
       p.jobs.flatMap((j) => {
-        const jobTarget = jobTargetInvoiceDate(j)
-        const dinJob =
-          jobTarget && jobTarget >= today
-            ? [{ date: jobTarget, label: `${j.name} · tot jobul` }]
-            : []
-        const dinTaskuri = j.tasks
-          .filter((t) => t.target_invoice_date && t.target_invoice_date >= today)
-          .map((t) => ({ date: t.target_invoice_date!, label: `${t.name} · ${j.name}` }))
-        return [...dinJob, ...dinTaskuri]
+        const target = jobTargetInvoiceDate(j)
+        return target && target >= today ? [{ date: target, label: j.name }] : []
       })
     )
     .sort((a, b) => a.date.localeCompare(b.date))[0]

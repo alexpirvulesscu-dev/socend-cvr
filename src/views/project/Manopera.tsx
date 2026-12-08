@@ -14,7 +14,6 @@ import { updateJobPlannedHours, updateProjectPlannedHours } from '../../data/mut
 import type { Save } from '../../data/save'
 import {
   hoursOf,
-  manDaysToHours,
   useLabourDays,
   type LabourHours,
 } from '../../data/labour'
@@ -62,12 +61,9 @@ function verdictLabel(v: LabourVerdict): string {
   return 'Fără plan'
 }
 
-/** Planul unui job: numărul lui, altfel suma orelor planificate ale taskurilor. */
+/** Planul de ore al unui job: numărul scris pe el, altfel 0. */
 function jobPlan(job: JobWithKpis): number {
-  return plannedHours({
-    declared: job.planned_hours === null ? null : Number(job.planned_hours),
-    children: job.tasks.map((t) => manDaysToHours(t.planned_man_days)),
-  })
+  return Number(job.planned_hours ?? 0)
 }
 
 export function ManoperaProiect({

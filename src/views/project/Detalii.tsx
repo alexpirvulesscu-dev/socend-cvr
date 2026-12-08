@@ -1,10 +1,9 @@
 // Cardurile de detaliu ale unui proiect — folosite în pagina proiectului
 // (sub-tabul „Prezentare"), câte unul pentru nivelul selectat în arbore:
 //  - proiect: date, client, flux facturare, costuri P&L, finalizare/ștergere
-//  - job: date, buget vs cost (buget editabil), costuri înregistrate, cronologic
-//  - task: livrabile cu TOATE celulele editabile, țintă de efort, status
+//  - job: valoare și procent realizat, date, buget vs cost, costuri înregistrate
 // Toate salvările sunt optimiste (patch local → persist → revert+toast la eroare).
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   COST_CATEGORIES,
   COST_CATEGORY_LABELS,
@@ -12,57 +11,37 @@ import {
   type CostCategory,
   type JobWithKpis,
   type ProjectWithKpis,
-  type TaskRow,
 } from '../../data/projects'
 import {
   addCostEntry,
-  addDeliverable,
   deleteCostEntry,
-  deleteDeliverable,
   deleteJob,
   deleteProject,
-  deleteTask,
   fetchProjectUsage,
   duplicateJob,
-  duplicateTask,
   setProjectActive,
-  setTaskStatus,
-  updateDeliverable,
   updateJob,
   updateJobBilling,
   updateJobTargetInvoiceDate,
   updateJobBudget,
+  updateJobValue,
   updateProject,
   updateProjectRetention,
-  updateTask,
-  updateTaskDates,
-  updateTaskInvoiceDate,
 } from '../../data/mutations'
-import { useTaskManDays } from '../../data/cronologic'
-import {
-  deliverablePct,
-  effortKpis,
-  scheduleColor,
-  taskPct,
-  type BillingInput,
-} from '../../domain/kpi'
+import { scheduleColor, type BillingInput } from '../../domain/kpi'
 import { DASH, dataRo, lei, num, pct, toNum, zile } from '../../lib/format'
-import { TARIF_ORA, manDaysToHours, planOfJob, planOfProject } from '../../data/labour'
+import { planOfJob, planOfProject } from '../../data/labour'
 import { labourVerdict } from '../../domain/labour'
 import { hasUsage, usageLines, type ProjectUsage } from '../../domain/projectUsage'
 import {
   Card,
   DangerButton,
   MenuActions,
-  EmptyState,
   GhostButton,
   Modal,
   NeutralPill,
   PrimaryButton,
   ProgressBar,
-  StatusPill,
-  TableHead,
-  TableRow,
   scheduleText,
   toneOf,
   toneText,
@@ -77,7 +56,7 @@ import type { Save } from '../../data/save'
 const addInputCls =
   'w-full rounded-btn border border-line-2 bg-paper-0 px-2.5 py-2 text-row text-ink-1 placeholder:text-ink-4 transition-colors duration-[120ms] ease-std hover:border-line-3 focus:border-accent'
 
-/** Numele unei entități în capul cardului de detaliu (proiect / job / task). */
+/** Numele unei entități în capul cardului de detaliu (proiect / job). */
 const entityTitleCls = 'text-stat-sm font-bold leading-tight tracking-[-0.01em] text-ink-1'
 
 /**
@@ -898,7 +877,23 @@ export function JobDetail({
             inputClassName="w-72 text-stat-sm font-bold"
           />
           <div className="flex items-center gap-2">
-            <span className="text-row font-bold tabular-nums text-ink-1">{lei(k.value)}</span>
+            {/* Valoarea stă pe job din 0039: jobul e frunza, nu mai are taskuri. */}
+            <InlineEdit
+              value={String(Number(job.value))}
+              display={
+                <span className="text-row font-bold tabular-nums text-ink-1">{lei(k.value)}</span>
+              }
+              onSave={(raw) => {
+                const next = toNum(raw)
+                if (next === null) return
+                save(
+                  { kind: 'job', id: job.id, patch: { value: next } },
+                  { kind: 'job', id: job.id, patch: { value: Number(job.value) } },
+                  () => updateJobValue(job.id, { value: next })
+                )
+              }}
+              inputClassName="w-32 text-row text-right"
+            />
             {/* duplicarea și ștergerea sunt rare: stau în „…", nu pe card */}
             <MenuActions
               actions={[
@@ -913,7 +908,8 @@ export function JobDetail({
                         name: job.name,
                         start_date: job.start_date,
                         end_date: job.end_date,
-                        tasks: job.tasks,
+                        value: Number(job.value),
+                        donePct: Number(job.done_pct),
                         budgets: job.budgetByCategory,
                       },
                       p.jobs.length + 1
@@ -1021,11 +1017,29 @@ export function JobDetail({
           </div>
         </div>
 
+        {/* Procentul realizat se scrie aici cu mâna (0039). Nu mai vine din
+            livrabile, pentru că nu mai există livrabile. */}
         <div className="flex items-center gap-3">
           <ProgressBar donePct={k.donePct} planPct={k.planPct} className="flex-1" />
-          <span className="shrink-0 text-row font-bold tabular-nums text-ink-1">
-            {pct(k.donePct)}
-          </span>
+          <InlineEdit
+            value={String(Math.round(Number(job.done_pct) * 1000) / 10)}
+            display={
+              <span className="shrink-0 text-row font-bold tabular-nums text-ink-1">
+                {pct(k.donePct)}
+              </span>
+            }
+            onSave={(raw) => {
+              const n = toNum(raw)
+              if (n === null) return
+              const next = Math.min(Math.max(n / 100, 0), 1)
+              save(
+                { kind: 'job', id: job.id, patch: { done_pct: next } },
+                { kind: 'job', id: job.id, patch: { done_pct: Number(job.done_pct) } },
+                () => updateJobValue(job.id, { donePct: next })
+              )
+            }}
+            inputClassName="w-20 text-row text-right"
+          />
         </div>
 
         <OreLine spent={oreLucrate} plan={planOfJob(job)} />
@@ -1048,505 +1062,3 @@ export function JobDetail({
   )
 }
 
-// ── Detaliu · TASK ───────────────────────────────────────────────────────
-
-// Lățimile coloanelor tabelului de livrabile, într-un singur loc, ca antetul și
-// rândurile să nu se desincronizeze niciodată.
-const D_UM = 'w-[52px] shrink-0'
-const D_QTY = 'w-[140px] shrink-0'
-const D_PROGRESS = 'w-[116px] shrink-0'
-const D_DEL = 'w-[40px] shrink-0'
-
-export function TaskDetail({
-  p,
-  job,
-  task,
-  save,
-  onRefetch,
-  onSelect,
-  oreLucrate,
-}: {
-  p: ProjectWithKpis
-  job: JobWithKpis
-  task: TaskRow
-  save: Save
-  onRefetch: () => void
-  onSelect: (sel: Selection) => void
-  /** orele pontate direct pe task */
-  oreLucrate: number
-}) {
-  const manDays = useTaskManDays(useMemo(() => [task.id], [task.id]))
-  // ținta jobului: taskul o moștenește dacă n-are una proprie (0020)
-  const jobTarget = jobTargetInvoiceDate(job)
-  const consumedMd = manDays[task.id] ?? 0
-  const [adding, setAdding] = useState(false)
-  const [newRow, setNewRow] = useState({ name: '', um: 'buc', total: '', weight: '', manDays: '' })
-
-  const pctDone = taskPct(
-    task.deliverables.map((d) => ({
-      qtyTotal: Number(d.qty_total),
-      qtyDone: Number(d.qty_done),
-      weight: Number(d.weight),
-    }))
-  )
-  const weightSum = task.deliverables.reduce((s, d) => s + Number(d.weight), 0)
-
-  // Ținta de efort: planul e suma oamenilor-zile pe livrabile (fallback: task)
-  const deliverablesMd = task.deliverables.reduce(
-    (s, d) => s + (d.planned_man_days == null ? 0 : Number(d.planned_man_days)),
-    0
-  )
-  const plannedMd =
-    deliverablesMd > 0
-      ? deliverablesMd
-      : task.planned_man_days == null
-        ? null
-        : Number(task.planned_man_days)
-  // efortul în oameni-zile: câștigat (plan × progres fizic) vs consumat
-  const effort = plannedMd && plannedMd > 0 ? effortKpis(plannedMd, consumedMd, pctDone) : null
-  // la nivel de task se arată DOAR manopera: orele planificate și valoarea lor
-  const orePlanTask = manDaysToHours(plannedMd)
-  const manoperaLei = Math.round(orePlanTask * TARIF_ORA)
-  const targetLine = effort === null ? null : Math.min(effort.consumedPct, 1)
-
-  function persistTask(over: Partial<{ name: string; value: number }>) {
-    return updateTask(task.id, { name: task.name, value: Number(task.value), ...over })
-  }
-
-  /** Salvează o celulă a unui livrabil (patch complet construit din rândul curent). */
-  function saveDeliv(
-    d: TaskRow['deliverables'][number],
-    field: 'name' | 'um' | 'qty_done' | 'qty_total' | 'weight' | 'planned_man_days',
-    raw: string
-  ) {
-    const parsed =
-      field === 'name' || field === 'um'
-        ? raw
-        : field === 'planned_man_days'
-          ? raw.trim() === ''
-            ? null
-            : toNum(raw)
-          : toNum(raw)
-    save(
-      { kind: 'deliverable', id: d.id, patch: { [field]: parsed } },
-      { kind: 'deliverable', id: d.id, patch: { [field]: d[field] } },
-      () =>
-        updateDeliverable(d.id, {
-          name: field === 'name' ? (parsed as string) : d.name,
-          um: field === 'um' ? (parsed as string) : d.um,
-          qtyTotal: field === 'qty_total' ? (parsed as number) : Number(d.qty_total),
-          qtyDone: field === 'qty_done' ? (parsed as number) : Number(d.qty_done),
-          weight: field === 'weight' ? (parsed as number) : Number(d.weight),
-          plannedManDays:
-            field === 'planned_man_days'
-              ? (parsed as number | null)
-              : d.planned_man_days == null
-                ? null
-                : Number(d.planned_man_days),
-        })
-    )
-  }
-
-  function removeDeliv(id: string) {
-    const prev = task.deliverables
-    save(
-      { kind: 'task', id: task.id, patch: { deliverables: prev.filter((d) => d.id !== id) } },
-      { kind: 'task', id: task.id, patch: { deliverables: prev } },
-      () => deleteDeliverable(id)
-    )
-  }
-
-  async function saveNewDeliv() {
-    if (!newRow.name.trim() || toNum(newRow.total) <= 0) {
-      toast('Completează numele și cantitatea totală.')
-      return
-    }
-    try {
-      await addDeliverable(
-        task.id,
-        {
-          name: newRow.name.trim(),
-          um: newRow.um.trim() || 'buc',
-          qtyTotal: toNum(newRow.total),
-          qtyDone: 0,
-          weight: toNum(newRow.weight),
-          plannedManDays: newRow.manDays.trim() === '' ? null : toNum(newRow.manDays),
-        },
-        task.deliverables.length + 1
-      )
-      setAdding(false)
-      setNewRow({ name: '', um: 'buc', total: '', weight: '', manDays: '' })
-      onRefetch()
-    } catch (e) {
-      toast(`Livrabilul nu s-a creat: ${(e as Error).message}`)
-    }
-  }
-
-  function setStatus(status: 'in_lucru' | 'finalizat') {
-    save(
-      { kind: 'task', id: task.id, patch: { status } },
-      { kind: 'task', id: task.id, patch: { status: task.status } },
-      () => setTaskStatus(task.id, status)
-    )
-  }
-
-  const index = job.tasks.findIndex((t) => t.id === task.id)
-
-  return (
-    <div className="space-y-3">
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-row tabular-nums text-ink-3">
-              {String(index + 1).padStart(2, '0')} ·
-            </span>
-            <InlineEdit
-              value={task.name}
-              display={<span className={entityTitleCls}>{task.name}</span>}
-              onSave={(raw) => {
-                if (!raw) return
-                save(
-                  { kind: 'task', id: task.id, patch: { name: raw } },
-                  { kind: 'task', id: task.id, patch: { name: task.name } },
-                  () => persistTask({ name: raw })
-                )
-              }}
-              inputClassName="w-72 text-stat-sm font-bold"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <StatusPill status={task.status} />
-            <span className="text-row font-bold tabular-nums text-ink-1">{lei(manoperaLei)}</span>
-          </div>
-        </div>
-
-        {/* Datele de plan ale taskului (bara lui din Gantt) + ținta de facturare */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-          <div>
-            <FieldLabel>Început plan</FieldLabel>
-            <InlineEdit
-              type="date"
-              value={task.start_date ?? ''}
-              display={
-                <FieldValue>{task.start_date ? dataRo(task.start_date) : 'ca jobul'}</FieldValue>
-              }
-              onSave={(raw) =>
-                save(
-                  { kind: 'task', id: task.id, patch: { start_date: raw || null } },
-                  { kind: 'task', id: task.id, patch: { start_date: task.start_date } },
-                  () => updateTaskDates(task.id, raw || null, task.end_date)
-                )
-              }
-              inputClassName="text-row"
-            />
-          </div>
-          <div>
-            <FieldLabel>Sfârșit plan</FieldLabel>
-            <InlineEdit
-              type="date"
-              value={task.end_date ?? ''}
-              display={<FieldValue>{task.end_date ? dataRo(task.end_date) : 'ca jobul'}</FieldValue>}
-              onSave={(raw) =>
-                save(
-                  { kind: 'task', id: task.id, patch: { end_date: raw || null } },
-                  { kind: 'task', id: task.id, patch: { end_date: task.end_date } },
-                  () => updateTaskDates(task.id, task.start_date, raw || null)
-                )
-              }
-              inputClassName="text-row"
-            />
-          </div>
-          <div>
-            <FieldLabel>Facturare țintă</FieldLabel>
-            <InlineEdit
-              type="date"
-              value={task.target_invoice_date ?? ''}
-              placeholder="neplanificat"
-              display={
-                <FieldValue>
-                  {task.target_invoice_date ? (
-                    dataRo(task.target_invoice_date)
-                  ) : jobTarget ? (
-                    // fără dată proprie, taskul merge cu jobul — o spunem, nu o ascundem
-                    <span className="text-ink-3">
-                      {dataRo(jobTarget)} <span className="text-sub">· de la job</span>
-                    </span>
-                  ) : (
-                    <span className="text-ink-3">neplanificat</span>
-                  )}
-                </FieldValue>
-              }
-              onSave={(raw) =>
-                save(
-                  { kind: 'task', id: task.id, patch: { target_invoice_date: raw || null } },
-                  {
-                    kind: 'task',
-                    id: task.id,
-                    patch: { target_invoice_date: task.target_invoice_date },
-                  },
-                  () => updateTaskInvoiceDate(task.id, raw || null)
-                )
-              }
-              inputClassName="text-row"
-            />
-          </div>
-          <div>
-            {/* banul, nu doar procentul — moneda în care gândește restul aplicației */}
-            <FieldLabel>Manoperă</FieldLabel>
-            <FieldValue className="font-bold tabular-nums">{lei(manoperaLei)}</FieldValue>
-          </div>
-          <div>
-            <FieldLabel>Ore planificate</FieldLabel>
-            <FieldValue className="tabular-nums">{num(orePlanTask)}</FieldValue>
-          </div>
-        </div>
-
-        <OreLine spent={oreLucrate} plan={orePlanTask} />
-
-        <div className="flex flex-wrap items-center gap-2 border-t border-line-2 pt-3">
-          {task.status === 'neinceput' && (
-            <PrimaryButton onClick={() => setStatus('in_lucru')}>Pornește taskul</PrimaryButton>
-          )}
-          {task.status === 'in_lucru' && (
-            <button
-              onClick={() => setStatus('finalizat')}
-              className="rounded-btn bg-accent-soft px-[15px] py-[9px] text-row font-semibold text-accent-ink transition-colors duration-[120ms] ease-std hover:bg-pos-bg"
-            >
-              Marchează finalizat
-            </button>
-          )}
-          {task.status === 'finalizat' && (
-            <GhostButton onClick={() => setStatus('in_lucru')}>Redeschide taskul</GhostButton>
-          )}
-          <div className="ml-auto">
-            {/* duplicarea și ștergerea sunt rare: stau în „…", nu pe card */}
-            <MenuActions
-              actions={[
-                {
-                  label: 'Duplică taskul',
-                  onClick: () => {
-                    duplicateTask(job.id, task, job.tasks.length + 1)
-                      .then(() => onRefetch())
-                      .catch((e: Error) => toast(`Nu s-a duplicat: ${e.message}`))
-                  },
-                },
-                {
-                  label: 'Șterge taskul',
-                  danger: true,
-                  onClick: () => {
-                    deleteTask(task.id)
-                      .then(() => {
-                        onSelect({ projectId: p.id, jobId: job.id })
-                        onRefetch()
-                      })
-                      .catch((e: Error) => toast(`Nu s-a șters: ${e.message}`))
-                  },
-                },
-              ]}
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* Livrabilele — tabelul principal al ecranului, toate celulele editabile cu click */}
-      <Card
-        className="overflow-hidden"
-        title="Livrabile"
-        subtitle="Orice celulă se editează cu click."
-        action={
-          <GhostButton className="shrink-0" onClick={() => setAdding((a) => !a)}>
-            + Livrabil
-          </GhostButton>
-        }
-      >
-        
-
-        <div className="-mx-5 overflow-x-auto">
-          <div className="min-w-[620px]">
-            <TableHead>
-              <span className="min-w-0 flex-1">Livrabil</span>
-              <span className={D_UM}>UM</span>
-              <span className={`${D_QTY} text-right`}>Realizat / total</span>
-              <span className={D_PROGRESS}>Progres</span>
-              <span className={D_DEL} aria-hidden />
-            </TableHead>
-
-            {task.deliverables.length === 0 ? (
-              <EmptyState title="Taskul nu are livrabile">
-                Adaugă primul livrabil ca să poți raporta cantități de pe șantier.
-              </EmptyState>
-            ) : (
-              task.deliverables.map((d) => {
-                const dp = deliverablePct(Number(d.qty_done), Number(d.qty_total))
-                return (
-                  <TableRow key={d.id}>
-                    <div className="min-w-0 flex-1">
-                      <InlineEdit
-                        value={d.name}
-                        className="block truncate font-semibold text-ink-1"
-                        onSave={(raw) => {
-                          if (raw) saveDeliv(d, 'name', raw)
-                        }}
-                        inputClassName="w-full text-row"
-                      />
-                    </div>
-                    <div className={D_UM}>
-                      <InlineEdit
-                        value={d.um}
-                        className="text-ink-2"
-                        onSave={(raw) => {
-                          if (raw) saveDeliv(d, 'um', raw)
-                        }}
-                        inputClassName="w-10 text-row"
-                      />
-                    </div>
-                    <div
-                      className={`${D_QTY} flex items-center justify-end gap-1 whitespace-nowrap tabular-nums`}
-                    >
-                      <InlineEdit
-                        type="number"
-                        value={String(d.qty_done)}
-                        display={
-                          <span className="font-bold text-ink-1">{num(Number(d.qty_done))}</span>
-                        }
-                        onSave={(raw) => saveDeliv(d, 'qty_done', raw)}
-                        inputClassName="w-16 text-right text-row"
-                      />
-                      <span className="text-ink-4">/</span>
-                      <InlineEdit
-                        type="number"
-                        value={String(d.qty_total)}
-                        display={<span className="text-ink-2">{num(Number(d.qty_total))}</span>}
-                        onSave={(raw) => saveDeliv(d, 'qty_total', raw)}
-                        inputClassName="w-16 text-right text-row"
-                      />
-                    </div>
-                    <div className={`${D_PROGRESS} flex items-center gap-2`}>
-                      <ProgressBar
-                        donePct={dp}
-                        planPct={targetLine ?? undefined}
-                        className="min-w-0 flex-1"
-                      />
-                      <span className="w-10 shrink-0 text-right tabular-nums text-ink-2">
-                        {pct(dp)}
-                      </span>
-                    </div>
-                    <div className={`${D_DEL} flex justify-end`}>
-                      <DangerButton label="✕" armedLabel="!" onConfirmed={() => removeDeliv(d.id)} />
-                    </div>
-                  </TableRow>
-                )
-              })
-            )}
-          </div>
-        </div>
-
-        {adding && (
-          <div className="mt-3 grid grid-cols-[minmax(100px,1fr)_56px_80px_60px_60px_auto] items-center gap-2 rounded-chip bg-paper-1 p-2">
-            <input
-              autoFocus
-              className={addInputCls}
-              placeholder="Numele livrabilului"
-              value={newRow.name}
-              onChange={(e) => setNewRow((r) => ({ ...r, name: e.target.value }))}
-              onKeyDown={(e) => e.key === 'Escape' && setAdding(false)}
-            />
-            <input
-              className={addInputCls}
-              placeholder="UM"
-              value={newRow.um}
-              onChange={(e) => setNewRow((r) => ({ ...r, um: e.target.value }))}
-            />
-            <input
-              className={addInputCls}
-              placeholder="Total"
-              inputMode="decimal"
-              value={newRow.total}
-              onChange={(e) => setNewRow((r) => ({ ...r, total: e.target.value }))}
-            />
-            <input
-              className={addInputCls}
-              placeholder={`${Math.max(0, 100 - Math.round(weightSum))}%`}
-              inputMode="decimal"
-              value={newRow.weight}
-              onChange={(e) => setNewRow((r) => ({ ...r, weight: e.target.value }))}
-              onFocus={() => {
-                if (newRow.weight === '')
-                  setNewRow((r) => ({ ...r, weight: String(Math.max(0, 100 - Math.round(weightSum))) }))
-              }}
-            />
-            <input
-              className={addInputCls}
-              placeholder="O-Z"
-              inputMode="decimal"
-              value={newRow.manDays}
-              onChange={(e) => setNewRow((r) => ({ ...r, manDays: e.target.value }))}
-            />
-            <div className="flex gap-1.5">
-              <PrimaryButton onClick={() => void saveNewDeliv()}>Adaugă</PrimaryButton>
-              <GhostButton title="Renunță" onClick={() => setAdding(false)}>
-                ✕
-              </GhostButton>
-            </div>
-          </div>
-        )}
-
-        <p className="mt-3 text-row text-ink-3">
-          <strong className="font-bold tabular-nums text-ink-1">{pct(pctDone)}</strong> din valoarea
-          taskului realizată
-        </p>
-      </Card>
-
-      {/* Efortul, în ORE — două bare separate, verdictul tot în ore:
-          „munca făcută a câștigat X ore din plan, ai consumat Y" (nu procente amestecate) */}
-      {effort !== null && (
-        <Card
-          className="space-y-3"
-          title="Efort (ore)"
-          action={
-            <span
-              className={`shrink-0 text-row font-bold tabular-nums ${
-                effort.variance < 0 ? 'text-neg' : 'text-pos'
-              }`}
-            >
-              {effort.variance >= 0
-                ? `economie ${num(manDaysToHours(Math.abs(effort.variance)))} ore`
-                : `depășire ${num(manDaysToHours(Math.abs(effort.variance)))} ore`}
-            </span>
-          }
-        >
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3 text-sub text-ink-3">
-              <span>Progres fizic</span>
-              <span className="tabular-nums">
-                {pct(pctDone)} · {num(manDaysToHours(effort.earned))} din{' '}
-                {num(manDaysToHours(effort.planned))} ore câștigate
-              </span>
-            </div>
-            <ProgressBar donePct={pctDone} />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3 text-sub text-ink-3">
-              <span>Ore consumate din plan</span>
-              <span className="tabular-nums">
-                {pct(effort.consumedPct)} · {num(manDaysToHours(effort.consumed))} din{' '}
-                {num(manDaysToHours(effort.planned))} ore
-              </span>
-            </div>
-            <ProgressBar
-              donePct={Math.min(effort.consumedPct, 1)}
-              tone={effort.variance < 0 ? 'neg' : 'neutral'}
-            />
-          </div>
-
-          <p className="text-sub leading-relaxed text-ink-3">
-            {effort.variance >= 0
-              ? 'Munca făcută a „câștigat" mai multe ore decât ai consumat — echipa produce în ritmul planificat sau mai bine.'
-              : 'Ai consumat mai multe ore decât a „câștigat" munca făcută — la ritmul ăsta, taskul depășește planul de manoperă.'}
-          </p>
-        </Card>
-      )}
-    </div>
-  )
-}

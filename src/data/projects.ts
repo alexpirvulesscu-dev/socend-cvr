@@ -1,4 +1,4 @@
-// Stratul de date: citește arborele Proiect → Joburi → Taskuri → Livrabile
+// Stratul de date: citește arborele Proiect → Joburi (0039: jobul e frunza)
 // din Supabase și atașează KPI-urile calculate cu funcțiile pure din domain/kpi.
 // v3: starea stă într-un reducer cu `patchEntity` — actualizări optimiste pe un
 // singur rând + recalcul local de KPI-uri, fără refetch de arbore la fiecare salvare.
@@ -51,33 +51,6 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   finalizat: 'Finalizat',
 }
 
-export interface DeliverableRow {
-  id: string
-  name: string
-  um: string
-  qty_total: number
-  qty_done: number
-  weight: number
-  sort_order: number
-  planned_man_days: number | null
-}
-
-export interface TaskRow {
-  id: string
-  name: string
-  value: number
-  status: TaskStatus
-  sort_order: number
-  planned_man_days: number | null
-  // datele de plan pentru Gantt (0014); null = task fără plan propriu,
-  // moștenește vizual fereastra jobului părinte
-  start_date: string | null
-  end_date: string | null
-  // data-țintă la care planificăm să facturăm taskul (0016); null = neplanificat
-  target_invoice_date: string | null
-  deliverables: DeliverableRow[]
-}
-
 export interface BudgetRow {
   category: CostCategory
   amount: number
@@ -97,12 +70,15 @@ export interface JobRow {
   start_date: string
   end_date: string
   sort_order: number
-  // orele de manoperă alocate jobului (0023); null = se însumează taskurile
+  // orele de manoperă alocate jobului (0023)
   planned_hours: number | null
   // planul INIȚIAL, înghețat la creare (0017); nu se schimbă din Gantt
   baseline_start_date: string | null
   baseline_end_date: string | null
-  tasks: TaskRow[]
+  /** valoarea contractată a jobului, lei (0039 — jobul e frunza) */
+  value: number
+  /** cât e executat din job, 0–1 (0039) */
+  done_pct: number
   cvr_job_budgets: BudgetRow[]
   cvr_cost_entries: CostRow[]
   // situația de lucrări a jobului (0017). Vezi nota de toleranță de la ProjectRow.
@@ -136,17 +112,6 @@ export function jobTargetInvoiceDate(job: {
   return billingRowOf(job.cvr_job_billing)?.target_invoice_date ?? null
 }
 
-/**
- * Ținta de facturare a unui task: a lui, dacă are una; altfel a jobului.
- * Regula stă AICI, într-un singur loc, ca „Ce urmează", Dashboard-ul, Gantt-ul
- * și cardul de detaliu să spună toate aceeași dată.
- */
-export function taskTargetInvoiceDate(
-  task: { target_invoice_date: string | null },
-  job: { cvr_job_billing: BillingRow | BillingRow[] | null }
-): string | null {
-  return task.target_invoice_date ?? jobTargetInvoiceDate(job)
-}
 
 /** PostgREST dă obiect pentru relația 1:1; array-ul e plasa de siguranță post-migrare. */
 export function billingOf(row: BillingRow | BillingRow[] | null | undefined): BillingInput {
@@ -234,17 +199,8 @@ function toJobInput(job: JobRow): JobInput {
     billing: billingOf(job.cvr_job_billing),
     budgetTotal: job.cvr_job_budgets.reduce((s, b) => s + Number(b.amount), 0),
     actualCost: job.cvr_cost_entries.reduce((s, c) => s + Number(c.amount), 0),
-    tasks: job.tasks.map((t) => ({
-      value: Number(t.value),
-      status: t.status,
-      startDate: t.start_date,
-      endDate: t.end_date,
-      deliverables: t.deliverables.map((d) => ({
-        qtyTotal: Number(d.qty_total),
-        qtyDone: Number(d.qty_done),
-        weight: Number(d.weight),
-      })),
-    })),
+    value: Number(job.value),
+    donePct: Number(job.done_pct),
   }
 }
 
@@ -254,12 +210,7 @@ export function decorateProject(p: ProjectRow, today: string): ProjectWithKpis {
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((j) => ({
       ...j,
-      tasks: [...j.tasks]
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map((t) => ({
-          ...t,
-          deliverables: [...t.deliverables].sort((a, b) => a.sort_order - b.sort_order),
-        })),
+      tasks: [],
       kpis: jobKpis(toJobInput(j), today),
       budgetByCategory: sumByCategory(j.cvr_job_budgets),
       costByCategory: sumByCategory(j.cvr_cost_entries),
@@ -328,12 +279,7 @@ export function redecorateProject(
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((j) => ({
       ...j,
-      tasks: [...j.tasks]
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map((t) => ({
-          ...t,
-          deliverables: [...t.deliverables].sort((a, b) => a.sort_order - b.sort_order),
-        })),
+      tasks: [],
       kpis: jobKpis(toJobInput(j), today),
       budgetByCategory: sumByCategory(j.cvr_job_budgets),
       costByCategory: sumByCategory(j.cvr_cost_entries),
@@ -377,11 +323,7 @@ export async function fetchPnlCosts(): Promise<Map<string, PnlCosts>> {
 const TREE_SELECT = `
   id, name, client, billing_mode, contract_value, start_date, end_date, active, location, pnl_proiect_id, is_small, sort_order, retentie_pct, planned_hours,
   jobs (
-    id, name, start_date, end_date, sort_order, baseline_start_date, baseline_end_date, planned_hours,
-    tasks (
-      id, name, value, status, sort_order, planned_man_days, start_date, end_date, target_invoice_date,
-      deliverables ( id, name, um, qty_total, qty_done, weight, sort_order, planned_man_days )
-    ),
+    id, name, start_date, end_date, sort_order, baseline_start_date, baseline_end_date, planned_hours, value, done_pct,
     cvr_job_budgets ( category, amount ),
     cvr_cost_entries ( id, category, amount, description, entry_date ),
     cvr_job_billing ( depus, certificat, facturat, incasat, data_facturii, target_invoice_date )
@@ -421,8 +363,6 @@ export type EntityPatch =
       patch: Partial<BillingInput & { data_facturii: string | null; target_invoice_date: string | null }>
     }
   | { kind: 'job'; id: string; patch: Partial<Omit<JobRow, 'tasks'>> }
-  | { kind: 'task'; id: string; patch: Partial<TaskRow> }
-  | { kind: 'deliverable'; id: string; patch: Partial<DeliverableRow> }
 
 export interface TreeState {
   projects: ProjectWithKpis[]
@@ -464,40 +404,25 @@ function patchProject(p: ProjectWithKpis, a: EntityPatch): ProjectWithKpis | nul
       if (!p.jobs.some((j) => j.id === a.id)) return null
       return { ...p, jobs: p.jobs.map((j) => (j.id === a.id ? { ...j, ...a.patch } : j)) }
     }
-    case 'task': {
-      if (!p.jobs.some((j) => j.tasks.some((t) => t.id === a.id))) return null
+    case 'billing': {
+      // situația de lucrări a UNUI job; totalul proiectului se recalculează în redecorate
+      if (!p.jobs.some((j) => j.id === a.id)) return null
       return {
         ...p,
-        jobs: p.jobs.map((j) =>
-          j.tasks.some((t) => t.id === a.id)
-            ? { ...j, tasks: j.tasks.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) }
-            : j
-        ),
+        jobs: p.jobs.map((j) => {
+          if (j.id !== a.id) return j
+          const raw = Array.isArray(j.cvr_job_billing) ? j.cvr_job_billing[0] : j.cvr_job_billing
+          // pornim de la rândul BRUT, ca `data_facturii` să nu se piardă la patch
+          return {
+            ...j,
+            cvr_job_billing: { ...raw, ...billingOf(j.cvr_job_billing), ...a.patch },
+          }
+        }),
       }
     }
-    case 'deliverable': {
-      const has = (t: TaskRow) => t.deliverables.some((d) => d.id === a.id)
-      if (!p.jobs.some((j) => j.tasks.some(has))) return null
-      return {
-        ...p,
-        jobs: p.jobs.map((j) =>
-          j.tasks.some(has)
-            ? {
-                ...j,
-                tasks: j.tasks.map((t) =>
-                  has(t)
-                    ? {
-                        ...t,
-                        deliverables: t.deliverables.map((d) =>
-                          d.id === a.id ? { ...d, ...a.patch } : d
-                        ),
-                      }
-                    : t
-                ),
-              }
-            : j
-        ),
-      }
+    case 'job': {
+      if (!p.jobs.some((j) => j.id === a.id)) return null
+      return { ...p, jobs: p.jobs.map((j) => (j.id === a.id ? { ...j, ...a.patch } : j)) }
     }
   }
 }

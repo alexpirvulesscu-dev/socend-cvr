@@ -80,17 +80,6 @@ export function buildAlerts(
           tab: 'prezentare',
         })
       }
-      for (const t of j.tasks) {
-        // taskurile fără țintă proprie moștenesc jobul; nu le anunțăm din nou
-        if (!t.target_invoice_date || t.target_invoice_date >= today) continue
-        out.push({
-          tone: 'amber',
-          text: `${t.name} (${j.name}) trebuia facturat pe ${dataRo(t.target_invoice_date)}.`,
-          action: 'Deschide taskul →',
-          sel: { projectId: p.id, jobId: j.id, taskId: t.id },
-          tab: 'prezentare',
-        })
-      }
     }
   }
 

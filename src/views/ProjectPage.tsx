@@ -1,12 +1,12 @@
 // Pagina unui proiect. Intri din lista de proiecte și ai TOT proiectul aici:
-// cifrele lui sus, apoi sub-taburile Prezentare · Costuri · Variații · Program ·
-// Documente. Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
-import { useMemo, useState } from 'react'
-import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../data/projects'
+// cifrele lui sus, apoi filele Prezentare · Costuri · Variații · Program.
+// Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
+import { useMemo } from 'react'
+import type { EntityPatch, ProjectWithKpis } from '../data/projects'
 import { todayIso } from '../data/projects'
 import type { VariationRow } from '../data/variations'
 import { makeSave } from '../data/save'
-import { hoursOf, manDaysToHours, useLabourHours } from '../data/labour'
+import { hoursOf, useLabourHours } from '../data/labour'
 import {
   cashColor,
   costColor,
@@ -16,8 +16,6 @@ import {
 import { labourVerdict, plannedHours } from '../domain/labour'
 import { compact, dataRo, num, pct } from '../lib/format'
 import {
-  Card,
-  EmptyState,
   Pill,
   SegmentedControl,
   StatCard,
@@ -34,7 +32,6 @@ import { CosturiProiect } from './project/Costuri'
 import { ManoperaProiect } from './project/Manopera'
 import { StructuraProiect } from './project/Structura'
 import { TrackerProiect } from './project/Tracker'
-import { CronologicJob } from './Cronologic'
 
 /**
  * Filele proiectului. Cinci, nu șapte: manopera stă în Costuri (orele sunt un
@@ -71,12 +68,7 @@ function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
   // planul de ore: numărul proiectului, altfel suma joburilor (0023)
   const orePlan = plannedHours({
     declared: p.planned_hours === null ? null : Number(p.planned_hours),
-    children: p.jobs.map((j) =>
-      plannedHours({
-        declared: j.planned_hours === null ? null : Number(j.planned_hours),
-        children: j.tasks.map((t) => manDaysToHours(t.planned_man_days)),
-      })
-    ),
+    children: p.jobs.map((j) => Number(j.planned_hours ?? 0)),
   })
   const k = p.kpis
   const shouldCost = k.costVariance + k.actualCost
@@ -182,8 +174,6 @@ export function ProjectPageView({
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
   const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own.find((t) => !t.job_id)
-  // jobul selectat în Prezentare — vederea „Pe zile" din Program e a unui job
-  const selectedJob = sel.jobId ? p.jobs.find((j) => j.id === sel.jobId) : undefined
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   // orele reale din Pontaj (deocamdată doar pe proiect)
   const { hours } = useLabourHours()
@@ -265,80 +255,29 @@ export function ProjectPageView({
         />
       )}
 
-      {tab === 'program' && (
-        <ProgramProiect p={p} job={selectedJob} patchEntity={patchEntity} />
-      )}
+      {tab === 'program' && <ProgramProiect p={p} patchEntity={patchEntity} />}
     </div>
   )
 }
 
-/**
- * Fila Program — singurul loc în care se vede timpul proiectului, în două
- * feluri: „Bare" (joburile și taskurile pe o axă) și „Pe zile" (matricea zilnică
- * a unui job, ce era înainte un ecran separat).
- */
+/** Fila Program: barele proiectului pe o axă de timp. */
 function ProgramProiect({
   p,
-  job,
   patchEntity,
 }: {
   p: ProjectWithKpis
-  /** jobul selectat în Prezentare, dacă există; altfel se ia primul */
-  job: JobWithKpis | undefined
   patchEntity: (patch: EntityPatch) => void
 }) {
-  const [mod, setMod] = useState<'bare' | 'zile'>('bare')
-  // „Pe zile" e a unui job: alegerea se face aici, nu într-o altă filă
-  const [jobId, setJobId] = useState<string | undefined>(job?.id ?? p.jobs[0]?.id)
-  const shown = p.jobs.find((j) => j.id === jobId) ?? job ?? p.jobs[0]
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl
-          value={mod}
-          onChange={setMod}
-          options={[
-            { value: 'bare', label: 'Bare' },
-            { value: 'zile', label: 'Pe zile' },
-          ]}
-        />
-        {mod === 'zile' && p.jobs.length > 0 && (
-          <select
-            value={shown?.id ?? ''}
-            onChange={(e) => setJobId(e.target.value)}
-            aria-label="Jobul afișat pe zile"
-            className="h-10 rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-medium text-ink-1 transition-colors duration-[120ms] ease-std hover:border-line-3 focus:border-accent"
-          >
-            {p.jobs.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      {mod === 'bare' ? (
-        <div style={{ height: 'clamp(420px, calc(100vh - 460px), 760px)' }}>
-          <GanttChart
-            projects={[p]}
-            focusProjectId={p.id}
-            onFocusProject={() => {}}
-            patchEntity={patchEntity}
-            today={todayIso()}
-            embedded
-          />
-        </div>
-      ) : shown ? (
-        <CronologicJob key={shown.id} job={shown} />
-      ) : (
-        <Card className="!p-0">
-          <EmptyState title="Proiectul nu are încă joburi">
-            Adaugă un job în fila Prezentare și vederea pe zile apare aici.
-          </EmptyState>
-        </Card>
-      )}
+    <div style={{ height: 'clamp(420px, calc(100vh - 420px), 760px)' }}>
+      <GanttChart
+        projects={[p]}
+        focusProjectId={p.id}
+        onFocusProject={() => {}}
+        patchEntity={patchEntity}
+        today={todayIso()}
+        embedded
+      />
     </div>
   )
 }

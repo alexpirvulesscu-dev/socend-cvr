@@ -8,13 +8,12 @@ import { COST_CATEGORIES, COST_CATEGORY_LABELS, type CostCategory } from '../dat
 import { createProject, type NewProject } from '../data/mutations'
 // toNum e parserul UNIC de numere românești (înlocuiește vechiul toNumber local,
 // care citea „2.500" ca 2,5 — bug de introducere de date în wizard)
-import { lei, num, toNum as toNumber } from '../lib/format'
+import { lei, toNum as toNumber } from '../lib/format'
 import {
   BackLink,
   Card,
   ErrorStrip,
   GhostButton,
-  Pill,
   PrimaryButton,
 } from '../components/ui'
 import { PageHeader } from '../components/Shell'
@@ -25,22 +24,9 @@ interface WJob {
   name: string
   startDate: string
   endDate: string
-  budgets: Record<CostCategory, string>
-}
-interface WTask {
-  key: number
-  jobKey: number
-  name: string
+  /** valoarea contractată a jobului, lei (0039 — jobul e frunza) */
   value: string
-}
-interface WDeliverable {
-  key: number
-  taskKey: number
-  name: string
-  um: string
-  qtyTotal: string
-  weight: string
-  manDays: string
+  budgets: Record<CostCategory, string>
 }
 
 const EMPTY_BUDGETS: Record<CostCategory, string> = {
@@ -52,7 +38,7 @@ const EMPTY_BUDGETS: Record<CostCategory, string> = {
   organizare: '',
 }
 
-const STEPS = ['Informații proiect', 'Joburi și bugete', 'Taskuri', 'Livrabile']
+const STEPS = ['Informații proiect', 'Joburi și bugete']
 
 // Câmpurile: contur line-2 în repaus, line-3 la hover, accent la focus.
 // Fără `outline-none` — inelul global de :focus-visible rămâne vizibil.
@@ -85,33 +71,18 @@ export function ConfigurareView({
 
   // pașii 2–4
   const [jobs, setJobs] = useState<WJob[]>([])
-  const [tasks, setTasks] = useState<WTask[]>([])
-  const [delivs, setDelivs] = useState<WDeliverable[]>([])
   const keyRef = useRef(1)
 
   function newKey(): number {
     return keyRef.current++
   }
 
-  // ── Sumar: valoarea totală a contractului = suma valorilor taskurilor ──
-  const totalValue = useMemo(() => tasks.reduce((s, t) => s + toNumber(t.value), 0), [tasks])
+  // ── Sumar: valoarea totală a contractului = suma valorilor joburilor ──
+  const totalValue = useMemo(() => jobs.reduce((s, j) => s + toNumber(j.value), 0), [jobs])
 
-  // ── Verificarea live a ponderilor pe task ──
-  const weightIssues = useMemo(() => {
-    const issues: { taskKey: number; sum: number }[] = []
-    for (const t of tasks) {
-      const rows = delivs.filter((d) => d.taskKey === t.key)
-      if (rows.length === 0) continue
-      const sum = rows.reduce((s, d) => s + toNumber(d.weight), 0)
-      if (Math.abs(sum - 100) > 0.01) issues.push({ taskKey: t.key, sum })
-    }
-    return issues
-  }, [tasks, delivs])
-
-  // Obligatorii sunt DOAR numele proiectului și clientul. Joburile, taskurile
-  // și livrabilele sunt opționale: se pot adăuga și mai târziu, din pagina
-  // proiectului (tabul Structură). La crearea proiectului de multe ori nu se
-  // știu încă toate detaliile.
+  // Obligatorii sunt DOAR numele proiectului și clientul. Joburile sunt
+  // opționale: se pot adăuga și mai târziu, din pagina proiectului. La crearea
+  // proiectului de multe ori nu se știu încă toate detaliile.
   const basicsValid = name.trim().length > 0 && client.trim().length > 0
 
   // Ce s-a ADĂUGAT dar e incomplet, deci nu se poate salva. Un rând gol
@@ -125,13 +96,8 @@ export function ConfigurareView({
       issues.push('Un job adăugat nu are nume sau date. Completează-l sau elimină-l.')
     if (jobs.some((j) => j.startDate && j.endDate && j.endDate < j.startDate))
       issues.push('Un job se termină înainte să înceapă.')
-    if (tasks.some((t) => !t.name.trim()))
-      issues.push('Un task adăugat nu are nume. Completează-l sau elimină-l.')
-    if (delivs.some((d) => !d.name.trim()))
-      issues.push('Un livrabil adăugat nu are nume. Completează-l sau elimină-l.')
-    if (weightIssues.length > 0) issues.push('Ponderile dintr-un task trebuie să însumeze 100%.')
     return issues
-  }, [name, client, jobs, tasks, delivs, weightIssues])
+  }, [name, client, jobs])
 
   const canSave = saveIssues.length === 0
 
@@ -149,24 +115,10 @@ export function ConfigurareView({
         name: j.name.trim(),
         startDate: j.startDate,
         endDate: j.endDate,
+        value: toNumber(j.value),
         budgets: Object.fromEntries(
           COST_CATEGORIES.map((c) => [c, toNumber(j.budgets[c])])
         ) as Record<CostCategory, number>,
-        tasks: tasks
-          .filter((t) => t.jobKey === j.key)
-          .map((t) => ({
-            name: t.name.trim(),
-            value: toNumber(t.value),
-            deliverables: delivs
-              .filter((d) => d.taskKey === t.key)
-              .map((d) => ({
-                name: d.name.trim(),
-                um: d.um.trim() || 'buc',
-                qtyTotal: toNumber(d.qtyTotal),
-                weight: toNumber(d.weight),
-                plannedManDays: d.manDays.trim() === '' ? null : toNumber(d.manDays),
-              })),
-          })),
       })),
     }
     try {
@@ -274,7 +226,7 @@ export function ConfigurareView({
                       Elimină
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
                       <label className={labelCls}>Nume job</label>
                       <input
@@ -305,6 +257,18 @@ export function ConfigurareView({
                         value={j.endDate}
                         onChange={(e) =>
                           setJobs((old) => old.map((x) => (x.key === j.key ? { ...x, endDate: e.target.value } : x)))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Valoare (lei)</label>
+                      <input
+                        className={inputCls}
+                        inputMode="decimal"
+                        value={j.value}
+                        placeholder="0"
+                        onChange={(e) =>
+                          setJobs((old) => old.map((x) => (x.key === j.key ? { ...x, value: e.target.value } : x)))
                         }
                       />
                     </div>
@@ -340,189 +304,19 @@ export function ConfigurareView({
                 onClick={() =>
                   setJobs((old) => [
                     ...old,
-                    { key: newKey(), name: '', startDate: '', endDate: '', budgets: { ...EMPTY_BUDGETS } },
+                    {
+                      key: newKey(),
+                      name: '',
+                      startDate: '',
+                      endDate: '',
+                      value: '',
+                      budgets: { ...EMPTY_BUDGETS },
+                    },
                   ])
                 }
               >
                 + Adaugă job
               </GhostButton>
-            </>
-          )}
-
-          {/* ── Pasul 3: Taskuri pe joburi ── */}
-          {step === 2 && (
-            <>
-              {jobs.length === 0 && (
-                <p className="text-row text-ink-3">
-                  Nu ai adăugat niciun job, deci nu ai unde pune taskuri. Poți salva proiectul așa.
-                </p>
-              )}
-              {jobs.map((j) => (
-                <Card key={j.key} className="space-y-3">
-                  <h3 className="text-card font-semibold text-ink-1">{j.name || 'Job fără nume'}</h3>
-                  {tasks
-                    .filter((t) => t.jobKey === j.key)
-                    .map((t) => (
-                      <div key={t.key} className="flex items-end gap-3">
-                        <div className="flex-1">
-                          <label className={labelCls}>Task</label>
-                          <input
-                            className={inputCls}
-                            value={t.name}
-                            placeholder="ex. Înlocuire conductă"
-                            onChange={(e) =>
-                              setTasks((old) => old.map((x) => (x.key === t.key ? { ...x, name: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <div className="w-36">
-                          <label className={labelCls}>Valoare (lei)</label>
-                          <input
-                            className={inputCls}
-                            inputMode="decimal"
-                            value={t.value}
-                            placeholder="0"
-                            onChange={(e) =>
-                              setTasks((old) => old.map((x) => (x.key === t.key ? { ...x, value: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <button
-                          className={`${removeBtnCls} mb-1`}
-                          onClick={() => {
-                            setTasks((old) => old.filter((x) => x.key !== t.key))
-                            setDelivs((old) => old.filter((d) => d.taskKey !== t.key))
-                          }}
-                        >
-                          Elimină
-                        </button>
-                      </div>
-                    ))}
-                  <GhostButton
-                    onClick={() => setTasks((old) => [...old, { key: newKey(), jobKey: j.key, name: '', value: '' }])}
-                  >
-                    + Adaugă task
-                  </GhostButton>
-                </Card>
-              ))}
-            </>
-          )}
-
-          {/* ── Pasul 4: Livrabile cu UM / cantitate / pondere ── */}
-          {step === 3 && (
-            <>
-              {tasks.length === 0 && (
-                <p className="text-row text-ink-3">
-                  Nu ai adăugat niciun task, deci nu ai unde pune livrabile. Poți salva proiectul așa.
-                </p>
-              )}
-              {tasks.map((t) => {
-                const rows = delivs.filter((d) => d.taskKey === t.key)
-                const wsum = rows.reduce((s, d) => s + toNumber(d.weight), 0)
-                const bad = rows.length > 0 && Math.abs(wsum - 100) > 0.01
-                return (
-                  <Card key={t.key} className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-card font-semibold text-ink-1">{t.name || 'Task fără nume'}</h3>
-                      <Pill tone={rows.length === 0 ? 'warn' : bad ? 'neg' : 'pos'}>
-                        ponderi: {num(wsum, 1)}%
-                      </Pill>
-                    </div>
-                    {rows.map((d) => (
-                      <div key={d.key} className="flex items-end gap-2">
-                        <div className="flex-1">
-                          <label className={labelCls}>Livrabil</label>
-                          <input
-                            className={inputCls}
-                            value={d.name}
-                            placeholder="ex. Țeavă montată"
-                            onChange={(e) =>
-                              setDelivs((old) => old.map((x) => (x.key === d.key ? { ...x, name: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <div className="w-20">
-                          <label className={labelCls}>UM</label>
-                          <input
-                            className={inputCls}
-                            value={d.um}
-                            placeholder="m"
-                            onChange={(e) =>
-                              setDelivs((old) => old.map((x) => (x.key === d.key ? { ...x, um: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <div className="w-24">
-                          <label className={labelCls}>Cantitate</label>
-                          <input
-                            className={inputCls}
-                            inputMode="decimal"
-                            value={d.qtyTotal}
-                            placeholder="0"
-                            onChange={(e) =>
-                              setDelivs((old) =>
-                                old.map((x) => (x.key === d.key ? { ...x, qtyTotal: e.target.value } : x))
-                              )
-                            }
-                          />
-                        </div>
-                        <div className="w-24">
-                          <label className={labelCls}>Pondere %</label>
-                          <input
-                            className={inputCls}
-                            inputMode="decimal"
-                            value={d.weight}
-                            placeholder="100"
-                            onChange={(e) =>
-                              setDelivs((old) => old.map((x) => (x.key === d.key ? { ...x, weight: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <div className="w-24">
-                          <label className={labelCls}>Oameni-zile</label>
-                          <input
-                            className={inputCls}
-                            inputMode="decimal"
-                            value={d.manDays}
-                            placeholder="ex. 12"
-                            onChange={(e) =>
-                              setDelivs((old) => old.map((x) => (x.key === d.key ? { ...x, manDays: e.target.value } : x)))
-                            }
-                          />
-                        </div>
-                        <button
-                          className={`${removeBtnCls} mb-1`}
-                          onClick={() => setDelivs((old) => old.filter((x) => x.key !== d.key))}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                    {bad && (
-                      <p className="text-row font-medium text-neg-pill">
-                        Ponderile dintr-un task trebuie să însumeze 100%.
-                      </p>
-                    )}
-                    <GhostButton
-                      onClick={() =>
-                        setDelivs((old) => {
-                          // ponderea nouă se precompletează cu restul până la 100%
-                          const used = old
-                            .filter((d) => d.taskKey === t.key)
-                            .reduce((s, d) => s + toNumber(d.weight), 0)
-                          const rest = Math.max(0, 100 - used)
-                          return [
-                            ...old,
-                            { key: newKey(), taskKey: t.key, name: '', um: '', qtyTotal: '', weight: String(rest), manDays: '' },
-                          ]
-                        })
-                      }
-                    >
-                      + Adaugă livrabil
-                    </GhostButton>
-                  </Card>
-                )
-              })}
             </>
           )}
 
@@ -541,7 +335,7 @@ export function ConfigurareView({
               {step === 0 ? 'Renunță' : '← Înapoi'}
             </GhostButton>
             <div className="flex items-center gap-2">
-              {step < 3 && (
+              {step < 1 && (
                 <GhostButton disabled={!basicsValid} onClick={() => setStep((s) => s + 1)}>
                   Continuă →
                 </GhostButton>
@@ -561,16 +355,7 @@ export function ConfigurareView({
             </p>
             <div className="mt-3 space-y-1 border-t border-line-1 pt-3 text-row text-ink-3">
               <p>{jobs.length === 1 ? 'un job' : `${jobs.length} joburi`}</p>
-              <p>{tasks.length === 1 ? 'un task' : `${tasks.length} taskuri`}</p>
-              <p>{delivs.length === 1 ? 'un livrabil' : `${delivs.length} livrabile`}</p>
             </div>
-            {weightIssues.length > 0 && (
-              <p className="mt-3 border-t border-line-1 pt-3 text-sub font-medium text-neg-pill">
-                {weightIssues.length === 1
-                  ? 'Un task are ponderi care nu însumează 100%.'
-                  : `${weightIssues.length} taskuri au ponderi care nu însumează 100%.`}
-              </p>
-            )}
           </Card>
         </div>
       </div>
