@@ -1,7 +1,7 @@
 # Socend CVR · CLAUDE.md
 
 ## Purpose
-Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Joburi → Taskuri → Livrabile. Office (Alex, finance) sets up projects and watches 5 KPIs. Site foreman (Mihai) reports daily quantities from his phone. UI is 100% Romanian with diacritics (comma-below ș, ț). Numbers in Romanian format: 2.482.395 lei · 35,4%.
+Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Joburi (migration 0039 removed the task and deliverable levels). Office (Alex, finance) sets up projects and watches 5 KPIs. There is no site app: Șantier and the `site` role's phone screen were removed on 2026-12-08. UI is 100% Romanian with diacritics (comma-below ș, ț). Numbers in Romanian format: 2.482.395 lei · 35,4%.
 
 ## Loop protocol (how to work)
 - Work `BRIEF.md` top to bottom. One task = one commit. Check off each task with its commit hash.
@@ -26,6 +26,7 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - All schema changes via migration files, additive only. New tables prefixed `cvr_` except the shared skeleton: `projects`, `jobs`, `tasks`, `deliverables` (create only if they do not exist; if they exist, extend additively).
 - RLS ON for every table this project creates. Roles via auth user metadata: `admin` (all), `finance` (all except settings), `site` (read skeleton, insert/update daily entries only). No anonymous access.
 - Labour-today comes from a view `labour_today(project_id, task_id, workers)`. For now it reads a stub table `cvr_labour_stub`; later it will be repointed to real Pontaj tables. Never build Pontaj logic here.
+- `jobs.value` and `jobs.done_pct` are the leaf numbers (0039). A human types them on the job card. Nothing computes them.
 - Seed data lives in one clearly named migration (`seed_demo_termoficare`) so it can be removed in one step.
 
 ## Design source
@@ -35,14 +36,11 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 
 ## Domain rules
 - No people, crews or names in this app. Labour is Pontaj's job. CVR only shows read-only worker counts from `labour_today`.
-- Site day-close asks ONLY about tasks that have labour today. Tasks in progress with no labour today are never asked about.
-- Statuses: `neinceput`, `in_lucru`, `finalizat`. Saving daily quantities on a `neinceput` task flips it to `in_lucru`.
 - Billing pipeline per project: Depus → Certificat → Facturat → Încasat.
 
 ## KPI formulas (exact, do not improvise)
-- deliverable_pct = min(done / total, 1)
-- task_pct = Σ(weight_i × deliverable_pct_i) / Σ(weight_i)   · weights per task sum to 100
-- EV (lucrări executate, lei) = task_value × task_pct, summed up the tree
+- job done_pct = `jobs.done_pct`, clamped to [0, 1] · typed by a human, not derived
+- EV (lucrări executate, lei) = job_value × job_done_pct, summed up the tree
 - plan_pct = clamp((today − start) / (end − start), 0, 1) per job; project plan = value-weighted
 - behind_days = (plan_pct − done_pct) × job_duration_days; project = value-weighted; positive = behind
 - cost_var = (job_budget_total × done_pct) − actual_cost; positive = under budget
