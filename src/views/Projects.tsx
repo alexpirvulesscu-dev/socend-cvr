@@ -70,7 +70,8 @@ function MiniStat({
  */
 function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) {
   const k = p.kpis
-  const valoare = Number(p.contract_value)
+  // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
+  const valoare = k.value
   const titlu = p.client ? `${p.client} - ${p.name}` : p.name
 
   return (
@@ -94,11 +95,7 @@ function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) 
       )}
 
       <div className="mt-4 flex items-center gap-3">
-        <ProgressBar
-          donePct={k.donePct}
-          planPct={valoare > 0 ? k.planPct : undefined}
-          className="flex-1"
-        />
+        <ProgressBar donePct={k.donePct} className="flex-1" />
         <span className="w-11 shrink-0 text-right text-row font-bold tabular-nums text-ink-1">
           {pct(k.donePct)}
         </span>
