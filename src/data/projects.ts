@@ -404,26 +404,6 @@ function patchProject(p: ProjectWithKpis, a: EntityPatch): ProjectWithKpis | nul
       if (!p.jobs.some((j) => j.id === a.id)) return null
       return { ...p, jobs: p.jobs.map((j) => (j.id === a.id ? { ...j, ...a.patch } : j)) }
     }
-    case 'billing': {
-      // situația de lucrări a UNUI job; totalul proiectului se recalculează în redecorate
-      if (!p.jobs.some((j) => j.id === a.id)) return null
-      return {
-        ...p,
-        jobs: p.jobs.map((j) => {
-          if (j.id !== a.id) return j
-          const raw = Array.isArray(j.cvr_job_billing) ? j.cvr_job_billing[0] : j.cvr_job_billing
-          // pornim de la rândul BRUT, ca `data_facturii` să nu se piardă la patch
-          return {
-            ...j,
-            cvr_job_billing: { ...raw, ...billingOf(j.cvr_job_billing), ...a.patch },
-          }
-        }),
-      }
-    }
-    case 'job': {
-      if (!p.jobs.some((j) => j.id === a.id)) return null
-      return { ...p, jobs: p.jobs.map((j) => (j.id === a.id ? { ...j, ...a.patch } : j)) }
-    }
   }
 }
 

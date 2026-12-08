@@ -1,7 +1,6 @@
-// Ecranul de start al biroului: banii sus, ce e de făcut lângă ei, apoi lista
-// de proiecte. Un card pe proiect, cu cifrele care contează dintr-o privire;
-// click pe card → intri în proiect (ProjectPage). Nicio coloană de proiecte nu
-// te mai urmărește înăuntru: acolo ai joburile, taskurile și livrabilele lui.
+// Ecranul de start al biroului: banii sus, ce e de făcut lângă ei, apoi
+// proiectele. Un card pe proiect, cu joburile lui înăuntru; click pe card →
+// intri în proiect (ProjectPage).
 import { useMemo, useState } from 'react'
 import type { ProjectWithKpis } from '../data/projects'
 import { jobTargetInvoiceDate, todayIso } from '../data/projects'
@@ -64,144 +63,52 @@ function MiniStat({
   )
 }
 
-/** Verdictul de sus-dreapta al cardului — un singur cuvânt despre sănătatea proiectului. */
-function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
-  if (!p.active) return { label: 'Finalizat', tone: 'neutral' }
-  if (p.kpis.ev <= 0) return { label: 'Nu a început', tone: 'neutral' }
-  if (p.kpis.margin < 0) return { label: 'Pierde bani', tone: 'neg' }
-  if (p.kpis.behindDays >= 7 || p.kpis.margin < 0.08 || p.kpis.costVariance < 0)
-    return { label: 'De urmărit', tone: 'warn' }
-  return { label: 'Conform planului', tone: 'pos' }
-}
-
-/** Cel mult două pastile de context, alese în ordinea urgenței. */
-function contextPills(p: ProjectWithKpis, pending: VariationRow[]): { text: string; tone: Tone }[] {
-  const out: { text: string; tone: Tone }[] = []
-  if (p.active && p.kpis.behindDays >= 2) {
-    out.push({
-      text: `${zile(p.kpis.behindDays)} în urmă`,
-      tone: p.kpis.behindDays > 7 ? 'neg' : 'warn',
-    })
-  }
-  if (pending.length === 1) {
-    out.push({
-      text: `${pending[0].ref} în așteptare · ${pending[0].amount >= 0 ? '+' : ''}${compact(pending[0].amount)} lei`,
-      tone: 'warn',
-    })
-  } else if (pending.length > 1) {
-    const sum = pending.reduce((s, v) => s + v.amount, 0)
-    out.push({
-      text: `${pending.length} variații în așteptare · ${sum >= 0 ? '+' : ''}${compact(sum)} lei`,
-      tone: 'warn',
-    })
-  }
-  if (out.length < 2 && p.kpis.wip > 0) {
-    out.push({ text: `${compact(p.kpis.wip)} lei construiți și neprobați`, tone: 'neutral' })
-  }
-  if (out.length < 2 && p.kpis.billing.facturat > p.kpis.billing.incasat) {
-    out.push({
-      text: `${compact(p.kpis.billing.facturat - p.kpis.billing.incasat)} lei de încasat`,
-      tone: 'neutral',
-    })
-  }
-  return out.slice(0, 2)
-}
-
-function Numar({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: Tone }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-meta font-medium uppercase tracking-[0.07em] text-ink-3">{label}</p>
-      <p
-        className={`mt-0.5 truncate text-row font-bold tabular-nums ${
-          tone === 'pos'
-            ? 'text-pos'
-            : tone === 'warn'
-              ? 'text-warn'
-              : tone === 'neg'
-                ? 'text-neg'
-                : 'text-ink-1'
-        }`}
-      >
-        {value}
-      </p>
-    </div>
-  )
-}
-
-function ProjectCard({
-  p,
-  pending,
-  onOpen,
-}: {
-  p: ProjectWithKpis
-  pending: VariationRow[]
-  onOpen: () => void
-}) {
+/**
+ * Cardul unui proiect. Exact forma pe care Alex a cerut-o: clientul și
+ * proiectul în titlu („EM Grup - CHE Vidraru"), joburile dedesubt cu procentul
+ * fiecăruia, apoi bara proiectului și banii. Nimic altceva.
+ */
+function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) {
   const k = p.kpis
-  const v = verdict(p)
-  const pills = contextPills(p, pending)
-  const planned = plannedMargin(
-    k.ev,
-    p.jobs.reduce((s, j) => s + j.kpis.budgetTotal, 0) * k.donePct
-  )
-  const marginTone = k.ev > 0 ? toneOf(marginColor(k.margin)) : 'neutral'
-  const rezultat = k.ev - k.actualCost
+  const valoare = Number(p.contract_value)
+  const titlu = p.client ? `${p.client} - ${p.name}` : p.name
 
   return (
     <Card onClick={onOpen} className="!p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-card font-semibold text-ink-1">{p.name}</h3>
-          <p className="mt-0.5 truncate text-sub text-ink-3">
-            {[p.client, `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}`]
-              .filter(Boolean)
-              .join(' · ')}
-            {p.end_date ? ` · termen ${dataRo(p.end_date)}` : ''}
-          </p>
-        </div>
-        <Pill tone={v.tone}>{v.label}</Pill>
-      </div>
+      <h3 className="text-card font-semibold text-ink-1">{titlu}</h3>
+      <p className="mt-0.5 text-sub text-ink-3">
+        {p.jobs.length === 0
+          ? 'niciun job încă'
+          : `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}`}
+      </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Numar label="Contract" value={`${compact(Number(p.contract_value))} lei`} />
-        <Numar label="Executat" value={`${compact(k.ev)} lei`} />
-        <Numar label="Cost" value={`${compact(k.actualCost)} lei`} />
-        <Numar
-          label="Rezultat"
-          value={`${rezultat >= 0 ? '+' : ''}${compact(rezultat)} lei`}
-          tone={k.ev > 0 ? (rezultat >= 0 ? 'pos' : 'neg') : 'neutral'}
-        />
-      </div>
+      {p.jobs.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {p.jobs.map((j) => (
+            <li key={j.id} className="flex justify-between gap-3 text-row text-ink-2">
+              <span className="truncate">{j.name}</span>
+              <span className="shrink-0 tabular-nums text-ink-3">{pct(j.kpis.donePct)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-4 flex items-center gap-3">
-        <ProgressBar donePct={k.donePct} planPct={k.planPct} className="flex-1" />
+        <ProgressBar
+          donePct={k.donePct}
+          planPct={valoare > 0 ? k.planPct : undefined}
+          className="flex-1"
+        />
         <span className="w-11 shrink-0 text-right text-row font-bold tabular-nums text-ink-1">
           {pct(k.donePct)}
         </span>
       </div>
 
-      {k.ev > 0 && (
-        <p className="mt-2 text-row text-ink-3">
-          <span
-            className={`font-bold ${
-              marginTone === 'pos' ? 'text-pos' : marginTone === 'warn' ? 'text-warn' : 'text-neg'
-            }`}
-          >
-            {pct(k.margin)} marjă
-          </span>
-          {planned !== null && <> · plan {pct(planned)}</>}
-        </p>
-      )}
-
-      {pills.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {pills.map((x) => (
-            <Pill key={x.text} tone={x.tone}>
-              {x.text}
-            </Pill>
-          ))}
-        </div>
-      )}
+      <p className="mt-0.5 text-sub text-ink-3 tabular-nums">
+        {valoare > 0
+          ? `${compact(k.ev)} din ${compact(valoare)} lei executat`
+          : 'fără valoare încă'}
+      </p>
     </Card>
   )
 }
@@ -239,17 +146,6 @@ export function ProjectsView({
       (p) => p.name.toLowerCase().includes(s) || (p.client ?? '').toLowerCase().includes(s)
     )
   }, [grupe, filtru, q])
-
-  const pendingByProject = useMemo(() => {
-    const m = new Map<string, VariationRow[]>()
-    for (const v of variations) {
-      if (v.status !== 'in_asteptare') continue
-      const arr = m.get(v.project_id) ?? []
-      arr.push(v)
-      m.set(v.project_id, arr)
-    }
-    return m
-  }, [variations])
 
   // pastilele de portofoliu: contractat, cât mai e de executat, variații nedecise
   const active = grupe.active.concat(grupe.mici)
@@ -459,20 +355,30 @@ export function ProjectsView({
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {lista.map((p) => (
-            <ProjectCard
-              key={p.id}
-              p={p}
-              pending={pendingByProject.get(p.id) ?? []}
-              onOpen={() => onOpen({ projectId: p.id })}
-            />
+            <ProjectCard key={p.id} p={p} onOpen={() => onOpen({ projectId: p.id })} />
           ))}
         </div>
       )}
 
       {/* agregatul proiectelor mici: o singură linie, când te uiți la ele */}
       {filtru === 'mici' && grupe.mici.length > 0 && <MiciTotal projects={grupe.mici} />}
+    </div>
+  )
+}
+
+function Numar({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: Tone }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-meta font-medium uppercase tracking-[0.07em] text-ink-3">{label}</p>
+      <p
+        className={`mt-0.5 truncate text-row font-bold tabular-nums ${
+          tone === 'pos' ? 'text-pos' : tone === 'neg' ? 'text-neg' : 'text-ink-1'
+        }`}
+      >
+        {value}
+      </p>
     </div>
   )
 }
