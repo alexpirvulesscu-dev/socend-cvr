@@ -3,30 +3,16 @@
 // fi testate cu vectori exacți în kpi.test.ts.
 
 // ── Tipuri de intrare (arborele proiectului, deja citit din Supabase) ─────
+/** Statusul unei lucrări. Rămâne pentru eticheta din ghidul de stil. */
 export type TaskStatus = 'neinceput' | 'in_lucru' | 'finalizat'
-
-export interface DeliverableInput {
-  qtyTotal: number
-  qtyDone: number
-  weight: number // pondere în task; suma pe task = 100
-}
-
-export interface TaskInput {
-  value: number // valoarea contractată a taskului, lei
-  status: TaskStatus
-  deliverables: DeliverableInput[]
-  // datele de plan ale taskului (v3, pentru Gantt); lipsă/null = taskul
-  // moștenește fereastra jobului părinte — numeric identic cu formula veche
-  startDate?: string | null
-  endDate?: string | null
-}
 
 export interface JobInput {
   startDate: string // ISO yyyy-mm-dd
   endDate: string
   budgetTotal: number // suma bugetelor pe cele 5 categorii
   actualCost: number // suma costurilor reale înregistrate
-  tasks: TaskInput[]
+  value: number // valoarea contractată a jobului, lei (jobs.value)
+  donePct: number // cât e executat din job, 0–1 (jobs.done_pct)
   // planul INIȚIAL (înghețat la creare); lipsă = nu avem cu ce compara
   baselineEndDate?: string | null
   // facturarea jobului (situații de lucrări); lipsă = zero
@@ -42,43 +28,24 @@ export interface BillingInput {
 
 // ── Formule de bază ───────────────────────────────────────────────────────
 
-/** deliverable_pct = min(done / total, 1). Total 0 → 0. */
-export function deliverablePct(done: number, total: number): number {
-  if (total <= 0) return 0
-  return Math.min(done / total, 1)
-}
+/**
+ * Jobul e frunza (migrarea 0039): valoarea și procentul realizat sunt ale lui,
+ * scrise direct de om, nu adunate din taskuri și livrabile.
+ */
 
-/** task_pct = Σ(weight_i × deliverable_pct_i) / Σ(weight_i). Fără livrabile → 0. */
-export function taskPct(deliverables: DeliverableInput[]): number {
-  const weightSum = deliverables.reduce((s, d) => s + d.weight, 0)
-  if (weightSum <= 0) return 0
-  const weighted = deliverables.reduce(
-    (s, d) => s + d.weight * deliverablePct(d.qtyDone, d.qtyTotal),
-    0
-  )
-  return weighted / weightSum
-}
-
-/** EV (lucrări executate, lei) la nivel de task = task_value × task_pct. */
-export function taskEV(task: TaskInput): number {
-  return task.value * taskPct(task.deliverables)
-}
-
-/** EV la nivel de job = suma EV-urilor taskurilor. */
-export function jobEV(job: JobInput): number {
-  return job.tasks.reduce((s, t) => s + taskEV(t), 0)
-}
-
-/** Valoarea contractată a jobului = suma valorilor taskurilor. */
+/** Valoarea contractată a jobului, lei. */
 export function jobValue(job: JobInput): number {
-  return job.tasks.reduce((s, t) => s + t.value, 0)
+  return job.value
 }
 
-/** done_pct al unui job = EV / valoare (0 dacă valoarea e 0). */
+/** done_pct al unui job: cât e executat, 0–1. */
 export function jobDonePct(job: JobInput): number {
-  const value = jobValue(job)
-  if (value <= 0) return 0
-  return jobEV(job) / value
+  return Math.min(Math.max(job.donePct, 0), 1)
+}
+
+/** EV (lucrări executate, lei) = valoare × procent realizat. */
+export function jobEV(job: JobInput): number {
+  return jobValue(job) * jobDonePct(job)
 }
 
 /** Zile calendaristice între două date ISO (end − start). */
@@ -269,23 +236,9 @@ export interface JobKpis {
   wip: number
 }
 
-/**
- * plan_pct al unui job, RAFINAT cu datele taskurilor (v3): media ponderată cu
- * valoarea a plan_pct-urilor taskurilor, fiecare task căzând pe fereastra
- * jobului când nu are date proprii. Fără taskuri (sau valoare 0) → formula
- * veche pe fereastra jobului. Taskurile backfill-uite cu fereastra jobului dau
- * EXACT același număr ca înainte — KPI-urile nu sar la migrare.
- */
+/** plan_pct al unui job: cât ar trebui să fie gata azi, pe fereastra lui. */
 export function jobPlanPct(job: JobInput, today: string): number {
-  const value = jobValue(job)
-  if (value <= 0) return planPct(job.startDate, job.endDate, today)
-  let weighted = 0
-  for (const t of job.tasks) {
-    const start = t.startDate ?? job.startDate
-    const end = t.endDate ?? job.endDate
-    weighted += t.value * planPct(start, end, today)
-  }
-  return weighted / value
+  return planPct(job.startDate, job.endDate, today)
 }
 
 const EMPTY_BILLING: BillingInput = { depus: 0, certificat: 0, facturat: 0, incasat: 0 }

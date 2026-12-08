@@ -1,8 +1,8 @@
 // Gantt-ul interactiv — ecranul „Program". Construit de la zero, fără librării.
-//  - rânduri ierarhice: proiect → joburi → taskuri, pliabile
+//  - rânduri ierarhice: proiect → joburi, pliabile
 //  - barele de JOB și TASK se trag (mutare) și se redimensionează de capete,
 //    cu „snap" pe zi; bara de PROIECT e calculată din joburi (nu se trage)
-//  - mutarea unui job își mută și taskurile; totul optimist + revert la eroare
+//  - mutarea unui job e optimistă, cu revert la eroare
 //  - drag cu Pointer Events + setPointerCapture (nu HTML5 DnD): fără imaginea-
 //    fantomă, funcționează și pe touch; în timpul tragerii nu se scrie nimic —
 //    doar la eliberare
@@ -11,16 +11,10 @@
 // dedesubt, bara e o singură pistă rotunjită din trei segmente (realizat →
 // în urmă → planificat), iar ultima coloană e marja rândului.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { EntityPatch, JobWithKpis, ProjectWithKpis, TaskRow } from '../../data/projects'
-import { jobTargetInvoiceDate, taskTargetInvoiceDate } from '../../data/projects'
-import { shiftJobWithTasks, updateJobDates, updateTaskDates } from '../../data/mutations'
-import {
-  behindDays as behindDaysOf,
-  durationDays,
-  marginColor,
-  planPct as planFraction,
-  taskPct,
-} from '../../domain/kpi'
+import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../../data/projects'
+import { jobTargetInvoiceDate } from '../../data/projects'
+import { updateJobDates } from '../../data/mutations'
+import { marginColor } from '../../domain/kpi'
 import { DASH, dataRo, dataScurt, lunaScurt, pct } from '../../lib/format'
 import { lunaCurenta } from '../Shell'
 import { EmptyState, GhostButton, KpiPill, SegmentedControl, scheduleText } from '../ui'
@@ -53,7 +47,7 @@ const ZOOM_OPTIONS: { value: ZoomLevel; label: string }[] = [
 // ── Modelul de rând ──────────────────────────────────────────────────────
 interface GRow {
   key: string
-  kind: 'project' | 'job' | 'task'
+  kind: 'project' | 'job'
   id: string
   label: string
   depth: 0 | 1 | 2
@@ -77,20 +71,10 @@ interface GRow {
   invoiceDate?: string | null
   projectId: string
   jobId?: string
-  /** pentru comiterea mutării unui job (cu taskurile lui) */
+  /** pentru comiterea mutării unui job */
   job?: JobWithKpis
-  task?: TaskRow
 }
 
-function taskDone(t: TaskRow): number {
-  return taskPct(
-    t.deliverables.map((d) => ({
-      qtyTotal: Number(d.qty_total),
-      qtyDone: Number(d.qty_done),
-      weight: Number(d.weight),
-    }))
-  )
-}
 
 function clamp01(n: number): number {
   return Math.min(Math.max(n, 0), 1)
@@ -114,49 +98,12 @@ function metaLine(r: GRow): string {
   return `${window} · ${pct(clamp01(r.donePct))} realizat · ${scheduleText(r.behindDays)}`
 }
 
-function taskRowOf(
-  p: ProjectWithKpis,
-  j: JobWithKpis,
-  t: TaskRow,
-  depth: 0 | 1 | 2,
-  today: string
-): GRow {
-  const start = t.start_date ?? j.start_date
-  const end = t.end_date ?? j.end_date
-  const outside =
-    (t.start_date !== null && t.start_date < j.start_date) ||
-    (t.end_date !== null && t.end_date > j.end_date)
-  const done = taskDone(t)
-  const plan = planFraction(start, end, today)
-  return {
-    key: `t:${t.id}`,
-    kind: 'task',
-    id: t.id,
-    label: t.name,
-    depth,
-    start,
-    end,
-    donePct: done,
-    planPct: plan,
-    behindDays: behindDaysOf(plan, done, durationDays(start, end)),
-    // costul nu se ține pe task, deci taskul nu are marjă proprie
-    margin: null,
-    editable: true,
-    ghost: t.start_date === null && t.end_date === null,
-    outside,
-    invoiceDate: taskTargetInvoiceDate(t, j),
-    projectId: p.id,
-    jobId: j.id,
-    task: t,
-  }
-}
 
 /** Construiește rândurile vizibile după proiectul focalizat + starea de pliere. */
 function buildRows(
   projects: ProjectWithKpis[],
   focusProjectId: string | undefined,
-  collapsed: Set<string>,
-  today: string
+  collapsed: Set<string>
 ): GRow[] {
   const rows: GRow[] = []
   const jobRow = (p: ProjectWithKpis, j: JobWithKpis, depth: 0 | 1 | 2): GRow => ({
@@ -172,26 +119,22 @@ function buildRows(
     behindDays: j.kpis.behindDays,
     margin: j.kpis.ev > 0 ? j.kpis.margin : null,
     editable: true,
-    caret: j.tasks.length > 0,
-    collapsed: collapsed.has(`j:${j.id}`),
+    caret: false,
+    collapsed: false,
     invoiceDate: jobTargetInvoiceDate(j),
     projectId: p.id,
     job: j,
   })
 
   if (focusProjectId) {
-    // un proiect: joburile lui, pliabile la nivel de task
+    // un proiect: joburile lui
     const p = projects.find((x) => x.id === focusProjectId)
     if (!p) return rows
-    for (const j of p.jobs) {
-      const r = jobRow(p, j, 0)
-      rows.push(r)
-      if (!r.collapsed) for (const t of j.tasks) rows.push(taskRowOf(p, j, t, 1, today))
-    }
+    for (const j of p.jobs) rows.push(jobRow(p, j, 0))
     return rows
   }
 
-  // portofoliu: toate proiectele active, pliabile pe joburi și taskuri
+  // portofoliu: toate proiectele active, pliabile pe joburi
   for (const p of projects.filter((x) => x.active)) {
     const w = projectWindow(p)
     const pCollapsed = collapsed.has(`p:${p.id}`)
@@ -213,11 +156,7 @@ function buildRows(
       projectId: p.id,
     })
     if (!pCollapsed) {
-      for (const j of p.jobs) {
-        const r = jobRow(p, j, 1)
-        rows.push(r)
-        if (!r.collapsed) for (const t of j.tasks) rows.push(taskRowOf(p, j, t, 2, today))
-      }
+      for (const j of p.jobs) rows.push(jobRow(p, j, 1))
     }
   }
   return rows
@@ -519,8 +458,8 @@ export function GanttChart({
   }, [scopeKey])
 
   const allRows = useMemo(
-    () => buildRows(projects, focusProjectId, collapsed, today),
-    [projects, focusProjectId, collapsed, today]
+    () => buildRows(projects, focusProjectId, collapsed),
+    [projects, focusProjectId, collapsed]
   )
 
   // filtrul „următoarele 2 săptămâni": doar rândurile care ating fereastra
@@ -603,57 +542,9 @@ export function GanttChart({
     const newEnd = addDays(rangeStart, d.endIdx + (d.mode !== 'resize-l' ? d.deltaDays : 0))
     const r = d.row
 
-    if (r.kind === 'task' && r.task) {
-      const t = r.task
-      patchEntity({ kind: 'task', id: t.id, patch: { start_date: newStart, end_date: newEnd } })
-      updateTaskDates(t.id, newStart, newEnd).catch((e: Error) => {
-        patchEntity({
-          kind: 'task',
-          id: t.id,
-          patch: { start_date: t.start_date, end_date: t.end_date },
-        })
-        toast(`Nu s-a salvat: ${e.message}`)
-      })
-      return
-    }
-
     if (r.kind === 'job' && r.job) {
       const j = r.job
-      if (d.mode === 'move') {
-        // jobul se mută cu tot cu taskurile lui. Se deplasează DOAR datele pe
-        // care taskul le are cu adevărat: o latură null („ca jobul") rămâne null.
-        const delta = d.deltaDays
-        const shifted = j.tasks
-          .filter((t) => t.start_date !== null || t.end_date !== null)
-          .map((t) => ({
-            id: t.id,
-            startDate: t.start_date ? addDays(t.start_date, delta) : null,
-            endDate: t.end_date ? addDays(t.end_date, delta) : null,
-          }))
-        patchEntity({ kind: 'job', id: j.id, patch: { start_date: newStart, end_date: newEnd } })
-        for (const s of shifted)
-          patchEntity({
-            kind: 'task',
-            id: s.id,
-            patch: { start_date: s.startDate, end_date: s.endDate },
-          })
-        shiftJobWithTasks(j.id, { startDate: newStart, endDate: newEnd }, shifted).catch(
-          (e: Error) => {
-            patchEntity({
-              kind: 'job',
-              id: j.id,
-              patch: { start_date: j.start_date, end_date: j.end_date },
-            })
-            for (const t of j.tasks)
-              patchEntity({
-                kind: 'task',
-                id: t.id,
-                patch: { start_date: t.start_date, end_date: t.end_date },
-              })
-            toast(`Nu s-a salvat: ${e.message}`)
-          }
-        )
-      } else {
+      {
         patchEntity({ kind: 'job', id: j.id, patch: { start_date: newStart, end_date: newEnd } })
         updateJobDates(j.id, newStart, newEnd).catch((e: Error) => {
           patchEntity({
@@ -788,7 +679,7 @@ export function GanttChart({
                   style={{ width: LABEL_W, height: HEAD_H }}
                 >
                   <span className="text-th font-semibold uppercase tracking-[0.07em] text-ink-3">
-                    Proiect · Job · Task
+                    Proiect · Job
                   </span>
                 </div>
                 <div className="relative shrink-0" style={{ width: trackW, height: HEAD_H }}>

@@ -4,27 +4,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { signOut } from '../lib/auth'
 
-export type Nav =
-  | 'dashboard'
-  | 'clienti'
-  | 'proiecte'
-  | 'gantt'
-  | 'urmeaza'
-  | 'variatii'
-  | 'santier'
-  | 'sugestii'
-  | 'comercial'
-  | 'styleguide'
+export type Nav = 'proiecte' | 'comercial' | 'sugestii' | 'styleguide'
 
-const NAV_ITEMS: { key: Nav; label: string }[] = [
-  { key: 'dashboard', label: 'Dashboard' },
-  { key: 'clienti', label: 'Clienți' },
-  { key: 'proiecte', label: 'Proiecte' },
-  { key: 'gantt', label: 'Program' },
-  { key: 'urmeaza', label: 'Ce urmează' },
-  { key: 'variatii', label: 'Variații' },
-  { key: 'santier', label: 'Șantier' },
-]
+// O singură intrare: Proiecte. Tot ce ține de un proiect stă în filele lui
+// (Program, Variații, Costuri), nu în meniu. „Comercial" se adaugă ca a doua
+// doar pentru cine are acces: e un loc de lucru, nu o privire rară.
+const NAV_ITEMS: { key: Nav; label: string }[] = [{ key: 'proiecte', label: 'Proiecte' }]
 
 /** Serif — DOAR pentru titluri de pagină și pentru wordmark. */
 export const SERIF = 'var(--font-serif)'

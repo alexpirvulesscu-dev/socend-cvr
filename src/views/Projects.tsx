@@ -1,12 +1,20 @@
-// Lista de proiecte — ecranul de intrare în zona Proiecte.
-// Un card pe proiect, cu cifrele care contează dintr-o privire; click pe card →
-// intri în proiect (ProjectPage). Nicio coloană de proiecte nu te mai urmărește
-// înăuntru: acolo ai doar joburile, taskurile și livrabilele proiectului.
+// Ecranul de start al biroului: banii sus, ce e de făcut lângă ei, apoi
+// proiectele. Un card pe proiect, cu joburile lui înăuntru; click pe card →
+// intri în proiect (ProjectPage).
 import { useMemo, useState } from 'react'
-import type { ProjectWithKpis } from '../data/projects'
+import type { EntityPatch, ProjectWithKpis } from '../data/projects'
+import { jobTargetInvoiceDate, todayIso } from '../data/projects'
 import type { VariationRow } from '../data/variations'
-import { marginColor, plannedMargin } from '../domain/kpi'
-import { compact, dataRo, num, pct, zile } from '../lib/format'
+import {
+  marginColor,
+  marginPointsVsPlan,
+  outstandingAgeDays,
+  plannedMargin,
+  retentionHeld,
+  weightedOutstandingAge,
+} from '../domain/kpi'
+import { buildAlerts, type AlertTab, type AlertTone } from '../domain/alerts'
+import { DASH, compact, compactLei, dataRo, num, pct, puncte, zile } from '../lib/format'
 import {
   Card,
   EmptyState,
@@ -15,151 +23,91 @@ import {
   PrimaryButton,
   ProgressBar,
   SegmentedControl,
+  StatCard,
   toneOf,
   type Tone,
 } from '../components/ui'
-import { PageHeader } from '../components/Shell'
+import { PageHeader, lunaCurenta } from '../components/Shell'
+import type { Selection } from '../lib/selection'
+import { SortableGrid } from '../components/SortableGrid'
+import { setProjectsOrder } from '../data/mutations'
 
 type Filtru = 'active' | 'mici' | 'finalizate'
 
-/** Verdictul de sus-dreapta al cardului — un singur cuvânt despre sănătatea proiectului. */
-function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
-  if (!p.active) return { label: 'Finalizat', tone: 'neutral' }
-  if (p.kpis.ev <= 0) return { label: 'Nu a început', tone: 'neutral' }
-  if (p.kpis.margin < 0) return { label: 'Pierde bani', tone: 'neg' }
-  if (p.kpis.behindDays >= 7 || p.kpis.margin < 0.08 || p.kpis.costVariance < 0)
-    return { label: 'De urmărit', tone: 'warn' }
-  return { label: 'Conform planului', tone: 'pos' }
+/** Punctul pătrat din fața alertei — culoarea e verdictul, nu decor. */
+const DOT: Record<AlertTone, string> = {
+  red: 'bg-neg-fill',
+  amber: 'bg-warn-fill',
+  blue: 'bg-info-fill',
 }
 
-/** Cel mult două pastile de context, alese în ordinea urgenței. */
-function contextPills(p: ProjectWithKpis, pending: VariationRow[]): { text: string; tone: Tone }[] {
-  const out: { text: string; tone: Tone }[] = []
-  if (p.active && p.kpis.behindDays >= 2) {
-    out.push({
-      text: `${zile(p.kpis.behindDays)} în urmă`,
-      tone: p.kpis.behindDays > 7 ? 'neg' : 'warn',
-    })
-  }
-  if (pending.length === 1) {
-    out.push({
-      text: `${pending[0].ref} în așteptare · ${pending[0].amount >= 0 ? '+' : ''}${compact(pending[0].amount)} lei`,
-      tone: 'warn',
-    })
-  } else if (pending.length > 1) {
-    const sum = pending.reduce((s, v) => s + v.amount, 0)
-    out.push({
-      text: `${pending.length} variații în așteptare · ${sum >= 0 ? '+' : ''}${compact(sum)} lei`,
-      tone: 'warn',
-    })
-  }
-  if (out.length < 2 && p.kpis.wip > 0) {
-    out.push({ text: `${compact(p.kpis.wip)} lei construiți și neprobați`, tone: 'neutral' })
-  }
-  if (out.length < 2 && p.kpis.billing.facturat > p.kpis.billing.incasat) {
-    out.push({
-      text: `${compact(p.kpis.billing.facturat - p.kpis.billing.incasat)} lei de încasat`,
-      tone: 'neutral',
-    })
-  }
-  return out.slice(0, 2)
-}
-
-function Numar({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: Tone }) {
+/**
+ * Cifra de detaliu dintr-un card cu trei coloane: etichetă → cifră → o notă.
+ * Nu e un StatCard (acela e el însuși un card); e o celulă dintr-unul.
+ */
+function MiniStat({
+  label,
+  value,
+  note,
+}: {
+  label: string
+  value: string
+  note: string
+}) {
   return (
     <div className="min-w-0">
-      <p className="text-meta font-medium uppercase tracking-[0.07em] text-ink-3">{label}</p>
-      <p
-        className={`mt-0.5 truncate text-row font-bold tabular-nums ${
-          tone === 'pos'
-            ? 'text-pos'
-            : tone === 'warn'
-              ? 'text-warn'
-              : tone === 'neg'
-                ? 'text-neg'
-                : 'text-ink-1'
-        }`}
-      >
+      <p className="text-sub font-medium text-ink-3">{label}</p>
+      <p className="mt-1 text-stat-sm font-bold tracking-[-0.02em] tabular-nums text-ink-1">
         {value}
       </p>
+      <p className="mt-0.5 truncate text-sub text-ink-3">{note}</p>
     </div>
   )
 }
 
-function ProjectCard({
-  p,
-  pending,
-  onOpen,
-}: {
-  p: ProjectWithKpis
-  pending: VariationRow[]
-  onOpen: () => void
-}) {
+/**
+ * Cardul unui proiect. Exact forma pe care Alex a cerut-o: clientul și
+ * proiectul în titlu („EM Grup - CHE Vidraru"), joburile dedesubt cu procentul
+ * fiecăruia, apoi bara proiectului și banii. Nimic altceva.
+ */
+function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) {
   const k = p.kpis
-  const v = verdict(p)
-  const pills = contextPills(p, pending)
-  const planned = plannedMargin(
-    k.ev,
-    p.jobs.reduce((s, j) => s + j.kpis.budgetTotal, 0) * k.donePct
-  )
-  const marginTone = k.ev > 0 ? toneOf(marginColor(k.margin)) : 'neutral'
-  const rezultat = k.ev - k.actualCost
+  // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
+  const valoare = k.value
+  const titlu = p.client ? `${p.client} - ${p.name}` : p.name
 
   return (
     <Card onClick={onOpen} className="!p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-card font-semibold text-ink-1">{p.name}</h3>
-          <p className="mt-0.5 truncate text-sub text-ink-3">
-            {[p.client, `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}`]
-              .filter(Boolean)
-              .join(' · ')}
-            {p.end_date ? ` · termen ${dataRo(p.end_date)}` : ''}
-          </p>
-        </div>
-        <Pill tone={v.tone}>{v.label}</Pill>
-      </div>
+      <h3 className="text-card font-semibold text-ink-1">{titlu}</h3>
+      <p className="mt-0.5 text-sub text-ink-3">
+        {p.jobs.length === 0
+          ? 'niciun job încă'
+          : `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}`}
+      </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Numar label="Contract" value={`${compact(Number(p.contract_value))} lei`} />
-        <Numar label="Executat" value={`${compact(k.ev)} lei`} />
-        <Numar label="Cost" value={`${compact(k.actualCost)} lei`} />
-        <Numar
-          label="Rezultat"
-          value={`${rezultat >= 0 ? '+' : ''}${compact(rezultat)} lei`}
-          tone={k.ev > 0 ? (rezultat >= 0 ? 'pos' : 'neg') : 'neutral'}
-        />
-      </div>
+      {p.jobs.length > 0 && (
+        <ul className="mt-3 space-y-1">
+          {p.jobs.map((j) => (
+            <li key={j.id} className="flex justify-between gap-3 text-row text-ink-2">
+              <span className="truncate">{j.name}</span>
+              <span className="shrink-0 tabular-nums text-ink-3">{pct(j.kpis.donePct)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="mt-4 flex items-center gap-3">
-        <ProgressBar donePct={k.donePct} planPct={k.planPct} className="flex-1" />
+        <ProgressBar donePct={k.donePct} className="flex-1" />
         <span className="w-11 shrink-0 text-right text-row font-bold tabular-nums text-ink-1">
           {pct(k.donePct)}
         </span>
       </div>
 
-      {k.ev > 0 && (
-        <p className="mt-2 text-row text-ink-3">
-          <span
-            className={`font-bold ${
-              marginTone === 'pos' ? 'text-pos' : marginTone === 'warn' ? 'text-warn' : 'text-neg'
-            }`}
-          >
-            {pct(k.margin)} marjă
-          </span>
-          {planned !== null && <> · plan {pct(planned)}</>}
-        </p>
-      )}
-
-      {pills.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {pills.map((x) => (
-            <Pill key={x.text} tone={x.tone}>
-              {x.text}
-            </Pill>
-          ))}
-        </div>
-      )}
+      <p className="mt-0.5 text-sub text-ink-3 tabular-nums">
+        {valoare > 0
+          ? `${compact(k.ev)} din ${compact(valoare)} lei executat`
+          : 'fără valoare încă'}
+      </p>
     </Card>
   )
 }
@@ -169,23 +117,52 @@ export function ProjectsView({
   variations,
   onOpen,
   onNew,
+  patchEntity,
 }: {
   projects: ProjectWithKpis[]
   variations: VariationRow[]
-  onOpen: (projectId: string) => void
+  /** ordinea nouă a cardurilor intră în listă fără reîncărcare */
+  patchEntity: (p: EntityPatch) => void
+  /** deschide un proiect, opțional direct pe o filă anume */
+  onOpen: (sel: Selection, tab?: AlertTab) => void
   onNew: () => void
 }) {
   const [filtru, setFiltru] = useState<Filtru>('active')
   const [q, setQ] = useState('')
+  const today = todayIso()
 
-  const grupe = useMemo(
-    () => ({
-      active: projects.filter((p) => p.active && !p.is_small),
-      mici: projects.filter((p) => p.active && p.is_small),
-      finalizate: projects.filter((p) => !p.active),
-    }),
+  // ordinea cardurilor e cea pe care o alegi tu prin tragere (projects.sort_order)
+  const ordonate = useMemo(
+    () => projects.slice().sort((a, b) => a.sort_order - b.sort_order),
     [projects]
   )
+  const grupe = useMemo(
+    () => ({
+      active: ordonate.filter((p) => p.active && !p.is_small),
+      mici: ordonate.filter((p) => p.active && p.is_small),
+      finalizate: ordonate.filter((p) => !p.active),
+    }),
+    [ordonate]
+  )
+  const [eroareOrdine, setEroareOrdine] = useState<string | null>(null)
+
+  /** Ai mutat un card: noua ordine a filei intră pe locurile ei din lista întreagă. */
+  function reordoneaza(idsFila: string[]) {
+    const toate = ordonate.map((p) => p.id)
+    const dinFila = new Set(idsFila)
+    let i = 0
+    const nou = toate.map((id) => (dinFila.has(id) ? idsFila[i++] : id))
+    const vechi = new Map(ordonate.map((p) => [p.id, p.sort_order]))
+    nou.forEach((id, k) => {
+      if (vechi.get(id) !== k + 1) patchEntity({ kind: 'project', id, patch: { sort_order: k + 1 } })
+    })
+    setEroareOrdine(null)
+    setProjectsOrder(nou).catch(() => {
+      // înapoi la ordinea de dinainte
+      ordonate.forEach((p) => patchEntity({ kind: 'project', id: p.id, patch: { sort_order: p.sort_order } }))
+      setEroareOrdine('Ordinea nu s-a salvat. Încearcă din nou.')
+    })
+  }
 
   const lista = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -196,17 +173,6 @@ export function ProjectsView({
     )
   }, [grupe, filtru, q])
 
-  const pendingByProject = useMemo(() => {
-    const m = new Map<string, VariationRow[]>()
-    for (const v of variations) {
-      if (v.status !== 'in_asteptare') continue
-      const arr = m.get(v.project_id) ?? []
-      arr.push(v)
-      m.set(v.project_id, arr)
-    }
-    return m
-  }, [variations])
-
   // pastilele de portofoliu: contractat, cât mai e de executat, variații nedecise
   const active = grupe.active.concat(grupe.mici)
   const contractat = active.reduce((s, p) => s + Number(p.contract_value), 0)
@@ -215,14 +181,161 @@ export function ProjectsView({
     .filter((v) => v.status === 'in_asteptare')
     .reduce((s, v) => s + v.amount, 0)
 
+  // ── banii întregului portofoliu: cele trei cifre mari de sus ──
+  const cost = active.reduce((s, p) => s + p.kpis.actualCost, 0)
+  const marginLei = executat - cost
+  const marginPct = executat > 0 ? marginLei / executat : 0
+  const budgetTotal = active.reduce(
+    (s, p) => s + p.jobs.reduce((js, j) => js + j.kpis.budgetTotal, 0),
+    0
+  )
+  const pointsVsPlan = marginPointsVsPlan(marginPct, plannedMargin(contractat, budgetTotal))
+  const certificat = active.reduce((s, p) => s + p.billing.certificat, 0)
+  const certifiedPct = contractat > 0 ? certificat / contractat : 0
+
+  // ── banii care circulă: facturat și neîncasat, garanții, următoarea țintă ──
+  const facturat = active.reduce((s, p) => s + p.billing.facturat, 0)
+  const incasat = active.reduce((s, p) => s + p.billing.incasat, 0)
+  const outstanding = Math.max(0, facturat - incasat)
+  const avgAge = weightedOutstandingAge(
+    active.flatMap((p) =>
+      p.jobs.map((j) => {
+        const b = j.kpis.billing
+        const bill = Array.isArray(j.cvr_job_billing) ? j.cvr_job_billing[0] : j.cvr_job_billing
+        return {
+          outstanding: Math.max(0, b.facturat - b.incasat),
+          ageDays: outstandingAgeDays(bill?.data_facturii ?? null, today),
+        }
+      })
+    )
+  )
+  const retentions = active.reduce(
+    (s, p) => s + retentionHeld(p.billing.facturat, Number(p.retentie_pct)),
+    0
+  )
+  const retentionProjects = active.filter((p) => Number(p.retentie_pct) > 0).length
+  const nextInvoice = active
+    .flatMap((p) =>
+      p.jobs.flatMap((j) => {
+        const target = jobTargetInvoiceDate(j)
+        return target && target >= today ? [{ date: target, label: j.name }] : []
+      })
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+  const alerts = useMemo(
+    () => buildAlerts(projects, variations, today),
+    [projects, variations, today]
+  )
+
   return (
-    <div className="mx-auto max-w-[1500px] px-8 py-6">
+    <div className="mx-auto max-w-[1500px] px-5 py-6 md:px-8">
       <PageHeader
         title="Proiecte"
+        pill={lunaCurenta(today)}
         action={<PrimaryButton onClick={onNew}>Proiect nou</PrimaryButton>}
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* cele trei cifre mari — cifra e singurul moment de culoare din card */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <StatCard
+          hero
+          label="Marjă la zi"
+          value={compactLei(Math.round(marginLei))}
+          tone={executat > 0 ? toneOf(marginColor(marginPct)) : 'neutral'}
+          pills={[
+            { text: `${pct(marginPct)} din valoare` },
+            ...(pointsVsPlan !== null ? [{ text: `${puncte(pointsVsPlan)} față de plan` }] : []),
+          ]}
+        />
+        <StatCard
+          hero
+          label="Valoare certificată"
+          value={compactLei(Math.round(certificat))}
+          pills={[{ text: `${pct(certifiedPct)} din contracte` }]}
+        />
+        <StatCard
+          hero
+          label="Cost la zi"
+          value={compactLei(Math.round(cost))}
+          pills={
+            pendingSum !== 0
+              ? [{ text: `${compactLei(pendingSum)} variații în așteptare`, tone: 'warn' }]
+              : [{ text: 'nicio variație în așteptare' }]
+          }
+        />
+      </div>
+
+      {/* ce e de făcut + unde sunt banii */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card
+          title="Necesită atenție"
+          subtitle={
+            alerts.length === 0
+              ? 'nimic urgent'
+              : `${alerts.length} ${alerts.length === 1 ? 'lucru' : 'lucruri'} săptămâna asta`
+          }
+        >
+          {alerts.length === 0 ? (
+            <EmptyState title="Nimic urgent">
+              Niciun proiect nu pierde bani, nicio variație nu așteaptă și nicio țintă de facturare
+              nu e depășită.
+            </EmptyState>
+          ) : (
+            <div className="-mx-5">
+              {alerts.map((a, i) => (
+                <div
+                  key={i}
+                  className="flex gap-2.5 border-b border-line-1 px-5 py-3 last:border-b-0"
+                >
+                  <span
+                    aria-hidden
+                    className={`mt-[5px] h-[7px] w-[7px] shrink-0 rounded-[2px] ${DOT[a.tone]}`}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-row leading-snug text-ink-2">{a.text}</p>
+                    <button
+                      onClick={() => onOpen(a.sel, a.tab)}
+                      className="mt-1 rounded-chip text-row font-semibold text-accent-ink transition-colors duration-[120ms] ease-std hover:text-accent-hover hover:underline"
+                    >
+                      {a.action}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Bani și situații"
+          subtitle="Ce e facturat și neîncasat, ce e reținut și ce urmează"
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <MiniStat
+              label="Facturat, neîncasat"
+              value={compact(outstanding)}
+              note={avgAge !== null ? `în medie de ${zile(avgAge)}` : 'fără date de facturare'}
+            />
+            <MiniStat
+              label="Garanții reținute"
+              value={compact(retentions)}
+              note={
+                retentionProjects > 0
+                  ? `pe ${retentionProjects} ${retentionProjects === 1 ? 'proiect' : 'proiecte'}`
+                  : 'niciun procent setat'
+              }
+            />
+            <MiniStat
+              label="Următoarea facturare"
+              value={nextInvoice ? dataRo(nextInvoice.date) : DASH}
+              note={nextInvoice ? nextInvoice.label : 'nicio țintă planificată'}
+            />
+          </div>
+        </Card>
+      </div>
+
+      <div className="mb-4 mt-6 flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           value={filtru}
           onChange={setFiltru}
@@ -268,20 +381,36 @@ export function ProjectsView({
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {lista.map((p) => (
-            <ProjectCard
-              key={p.id}
-              p={p}
-              pending={pendingByProject.get(p.id) ?? []}
-              onOpen={() => onOpen(p.id)}
-            />
-          ))}
-        </div>
+        <>
+          {eroareOrdine && <p className="mb-3 text-row text-neg">{eroareOrdine}</p>}
+          <SortableGrid
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+            items={lista}
+            getId={(p) => p.id}
+            disabled={q.trim() !== ''}
+            onReorder={reordoneaza}
+            render={(p) => <ProjectCard p={p} onOpen={() => onOpen({ projectId: p.id })} />}
+          />
+        </>
       )}
 
       {/* agregatul proiectelor mici: o singură linie, când te uiți la ele */}
       {filtru === 'mici' && grupe.mici.length > 0 && <MiciTotal projects={grupe.mici} />}
+    </div>
+  )
+}
+
+function Numar({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: Tone }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-meta font-medium uppercase tracking-[0.07em] text-ink-3">{label}</p>
+      <p
+        className={`mt-0.5 truncate text-row font-bold tabular-nums ${
+          tone === 'pos' ? 'text-pos' : tone === 'neg' ? 'text-neg' : 'text-ink-1'
+        }`}
+      >
+        {value}
+      </p>
     </div>
   )
 }

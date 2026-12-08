@@ -1,12 +1,12 @@
 // Pagina unui proiect. Intri din lista de proiecte și ai TOT proiectul aici:
-// cifrele lui sus, apoi sub-taburile Prezentare · Costuri · Variații · Program ·
-// Documente. Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
-import { useMemo, useState } from 'react'
+// cifrele lui sus, apoi filele Prezentare · Costuri · Variații · Program.
+// Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
+import { useMemo } from 'react'
 import type { EntityPatch, ProjectWithKpis } from '../data/projects'
 import { todayIso } from '../data/projects'
 import type { VariationRow } from '../data/variations'
 import { makeSave } from '../data/save'
-import { hoursOf, manDaysToHours, useLabourHours } from '../data/labour'
+import { hoursOf, useLabourHours } from '../data/labour'
 import {
   cashColor,
   costColor,
@@ -16,8 +16,6 @@ import {
 import { labourVerdict, plannedHours } from '../domain/labour'
 import { compact, dataRo, num, pct } from '../lib/format'
 import {
-  Card,
-  EmptyState,
   Pill,
   SegmentedControl,
   StatCard,
@@ -33,9 +31,14 @@ import { VariatiiView } from './Variatii'
 import { CosturiProiect } from './project/Costuri'
 import { ManoperaProiect } from './project/Manopera'
 import { StructuraProiect } from './project/Structura'
-import { TrackerProiect } from './project/Tracker'
+import { TrackerV2 } from './project/tracker/TrackerV2'
 
-type SubTab = 'prezentare' | 'tracker' | 'manopera' | 'costuri' | 'variatii' | 'program' | 'documente'
+/**
+ * Filele proiectului. Cinci, nu șapte: manopera stă în Costuri (orele sunt un
+ * cost), iar programul e singurul loc în care se vede timpul. Trackerul apare
+ * doar la proiectele care au unul.
+ */
+export type SubTab = 'prezentare' | 'tracker' | 'costuri' | 'variatii' | 'program'
 
 /** Verdictul proiectului — aceeași regulă ca pe cardul din listă. */
 function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
@@ -65,12 +68,7 @@ function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
   // planul de ore: numărul proiectului, altfel suma joburilor (0023)
   const orePlan = plannedHours({
     declared: p.planned_hours === null ? null : Number(p.planned_hours),
-    children: p.jobs.map((j) =>
-      plannedHours({
-        declared: j.planned_hours === null ? null : Number(j.planned_hours),
-        children: j.tasks.map((t) => manDaysToHours(t.planned_man_days)),
-      })
-    ),
+    children: p.jobs.map((j) => Number(j.planned_hours ?? 0)),
   })
   const k = p.kpis
   const shouldCost = k.costVariance + k.actualCost
@@ -135,8 +133,8 @@ function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
         pills={[{ text: orePlan > 0 ? `din ${num(orePlan)} planificate` : 'fără plan de ore' }]}
         footnote={
           orePlan > 0
-            ? `${pct(ore / orePlan)} din orele alocate · detaliul în fila Manoperă`
-            : 'orele vin din Pontaj · pune un plan în fila Manoperă'
+            ? `${pct(ore / orePlan)} din orele alocate · detaliul în fila Costuri`
+            : 'orele vin din Pontaj · pune un plan în fila Costuri'
         }
       />
     </div>
@@ -146,6 +144,8 @@ function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
 export function ProjectPageView({
   p,
   sel,
+  tab,
+  onTab,
   onSelect,
   onBack,
   onRefetch,
@@ -153,12 +153,14 @@ export function ProjectPageView({
   variations,
   patchVariation,
   addLocal,
-  onOpenCronologic,
   trackers = [],
   backLabel = 'Proiecte',
 }: {
   p: ProjectWithKpis
   sel: Selection
+  /** fila deschisă — ținută în App, ca alertele să poată deschide direct una */
+  tab: SubTab
+  onTab: (t: SubTab) => void
   onSelect: (sel: Selection) => void
   onBack: () => void
   onRefetch: () => void
@@ -166,14 +168,12 @@ export function ProjectPageView({
   variations: VariationRow[]
   patchVariation: (id: string, next: Partial<VariationRow> | null) => void
   addLocal: (v: VariationRow) => void
-  onOpenCronologic: (projectId: string, jobId: string) => void
   /** trackerele proiectului; cel al jobului selectat are întâietate */
   trackers?: { id: string; project_id: string; job_id: string | null }[]
   backLabel?: string
 }) {
-  const [tab, setTab] = useState<SubTab>('prezentare')
   const own = trackers.filter((t) => t.project_id === p.id)
-  const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own.find((t) => !t.job_id)
+  const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own[0]
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   // orele reale din Pontaj (deocamdată doar pe proiect)
   const { hours } = useLabourHours()
@@ -200,18 +200,16 @@ export function ProjectPageView({
       <div className="mb-5 overflow-x-auto">
         <SegmentedControl
           value={tab}
-          onChange={setTab}
+          onChange={onTab}
           options={[
             { value: 'prezentare', label: 'Prezentare' },
             ...(tracker ? [{ value: 'tracker' as const, label: 'Tracker' }] : []),
-            { value: 'manopera', label: 'Manoperă' },
             { value: 'costuri', label: 'Costuri' },
             {
               value: 'variatii',
               label: inAsteptare > 0 ? `Variații · ${inAsteptare}` : 'Variații',
             },
             { value: 'program', label: 'Program' },
-            { value: 'documente', label: 'Documente' },
           ]}
         />
       </div>
@@ -232,17 +230,18 @@ export function ProjectPageView({
           save={save}
           onRefetch={onRefetch}
           patchEntity={patchEntity}
-          onOpenCronologic={onOpenCronologic}
           hours={hours}
         />
       )}
 
-      {tab === 'tracker' && tracker && <TrackerProiect key={tracker.id} trackerId={tracker.id} />}
+      {tab === 'tracker' && tracker && <TrackerV2 key={tracker.id} trackerId={tracker.id} />}
 
-      {tab === 'manopera' && <ManoperaProiect p={p} save={save} hours={hours} />}
-
+      {/* Costuri ține și manopera: orele sunt un cost, nu o filă separată. */}
       {tab === 'costuri' && (
-        <CosturiProiect p={p} save={save} hours={hoursOf(hours, p.id).total || null} />
+        <div className="space-y-4">
+          <CosturiProiect p={p} save={save} hours={hoursOf(hours, p.id).total || null} />
+          <ManoperaProiect p={p} save={save} hours={hours} />
+        </div>
       )}
 
       {tab === 'variatii' && (
@@ -256,27 +255,29 @@ export function ProjectPageView({
         />
       )}
 
-      {tab === 'program' && (
-        <div style={{ height: 'clamp(420px, calc(100vh - 420px), 760px)' }}>
-          <GanttChart
-            projects={[p]}
-            focusProjectId={p.id}
-            onFocusProject={() => {}}
-            patchEntity={patchEntity}
-            today={todayIso()}
-            embedded
-          />
-        </div>
-      )}
+      {tab === 'program' && <ProgramProiect p={p} patchEntity={patchEntity} />}
+    </div>
+  )
+}
 
-      {tab === 'documente' && (
-        <Card className="!p-0">
-          <EmptyState title="Documentele vin mai târziu">
-            Aici vor sta contractul, situațiile semnate și dispozițiile de șantier ale
-            proiectului. Deocamdată nu se încarcă fișiere în CVR.
-          </EmptyState>
-        </Card>
-      )}
+/** Fila Program: barele proiectului pe o axă de timp. */
+function ProgramProiect({
+  p,
+  patchEntity,
+}: {
+  p: ProjectWithKpis
+  patchEntity: (patch: EntityPatch) => void
+}) {
+  return (
+    <div style={{ height: 'clamp(420px, calc(100vh - 420px), 760px)' }}>
+      <GanttChart
+        projects={[p]}
+        focusProjectId={p.id}
+        onFocusProject={() => {}}
+        patchEntity={patchEntity}
+        today={todayIso()}
+        embedded
+      />
     </div>
   )
 }

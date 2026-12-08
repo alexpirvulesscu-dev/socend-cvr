@@ -2,7 +2,6 @@
 // Ștergerile de aici sunt permise: ating DOAR rânduri create de acest proiect
 // (curățenia unui proiect abia creat, la eșec de salvare).
 import { supabase } from '../lib/supabase'
-import type { TaskStatus } from '../domain/kpi'
 import type { CostCategory, CostRow } from './projects'
 import { parseUsage, type ProjectUsage } from '../domain/projectUsage'
 
@@ -29,12 +28,6 @@ export async function addCostEntry(
     .single()
   if (error) throw error
   return data as CostRow
-}
-
-/** Schimbă statusul unui task (Pornește / Marchează finalizat / Redeschide). */
-export async function setTaskStatus(taskId: string, status: TaskStatus): Promise<void> {
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', taskId)
-  if (error) throw error
 }
 
 /** Șterge un cost înregistrat greșit. */
@@ -106,11 +99,6 @@ export async function setProjectsOrder(idsInOrder: string[]): Promise<void> {
 /** Persistă ordinea joburilor în cadrul unui proiect (drag & drop în coloană). */
 export async function setJobsOrder(idsInOrder: string[]): Promise<void> {
   await setOrder('jobs', idsInOrder)
-}
-
-/** Persistă ordinea taskurilor în cadrul unui job (drag & drop în coloană). */
-export async function setTasksOrder(idsInOrder: string[]): Promise<void> {
-  await setOrder('tasks', idsInOrder)
 }
 
 /** O singură celulă de buget a unui job (editare inline în „Buget vs cost"). */
@@ -258,40 +246,21 @@ export async function addJob(
   return data.id as string
 }
 
-/** Adaugă un task nou (cu livrabilele lui) pe un job EXISTENT. Întoarce id-ul. */
-export async function addTask(
-  jobId: string,
-  t: { name: string; value: number },
-  deliverables: DeliverablePatch[],
-  sortOrder: number
-): Promise<string> {
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert({ job_id: jobId, name: t.name, value: t.value, sort_order: sortOrder })
-    .select('id')
-    .single()
-  if (error) throw error
-  if (deliverables.length > 0) {
-    const { error: dErr } = await supabase.from('deliverables').insert(
-      deliverables.map((d, i) => ({
-        task_id: data.id as string,
-        name: d.name,
-        um: d.um,
-        qty_total: d.qtyTotal,
-        qty_done: d.qtyDone,
-        weight: d.weight,
-        planned_man_days: d.plannedManDays,
-        sort_order: i + 1,
-      }))
-    )
-    if (dErr) throw dErr
-  }
-  return data.id as string
-}
-
 // ── Mutații ÎNGUSTE de date (Gantt + editare inline) ─────────────────────
-// Separate deliberat de updateJob/updateTask: barele din Gantt scriu DOAR
-// datele, fără să tragă după ele bugetele sau alte câmpuri.
+// Separate deliberat de updateJob: barele din Gantt scriu DOAR datele, fără
+// să tragă după ele bugetele sau alte câmpuri.
+
+/** Valoarea contractată a jobului și cât e executat din el (0039). */
+export async function updateJobValue(
+  id: string,
+  patch: { value?: number; donePct?: number }
+): Promise<void> {
+  const row: Record<string, number> = {}
+  if (patch.value !== undefined) row.value = patch.value
+  if (patch.donePct !== undefined) row.done_pct = Math.min(Math.max(patch.donePct, 0), 1)
+  const { error } = await supabase.from('jobs').update(row).eq('id', id)
+  if (error) throw error
+}
 
 /** Doar fereastra de plan a unui job. NU atinge bugetele (spre deosebire de updateJob). */
 export async function updateJobDates(id: string, startDate: string, endDate: string): Promise<void> {
@@ -302,152 +271,9 @@ export async function updateJobDates(id: string, startDate: string, endDate: str
   if (error) throw error
 }
 
-/** Doar fereastra de plan a unui task (bara lui din Gantt). null = fără plan propriu. */
-export async function updateTaskDates(
-  id: string,
-  startDate: string | null,
-  endDate: string | null
-): Promise<void> {
-  const { error } = await supabase
-    .from('tasks')
-    .update({ start_date: startDate, end_date: endDate })
-    .eq('id', id)
-  if (error) throw error
-}
 
-/** Data-țintă de facturare a taskului (0016). null = neplanificat. */
-export async function updateTaskInvoiceDate(id: string, date: string | null): Promise<void> {
-  const { error } = await supabase
-    .from('tasks')
-    .update({ target_invoice_date: date })
-    .eq('id', id)
-  if (error) throw error
-}
-
-/**
- * Mutarea unui job cu tot cu taskurile lui (drag pe bara de job în Gantt).
- * Apelantul calculează noile date; aici doar se persistă tot lotul.
- */
-export async function shiftJobWithTasks(
-  jobId: string,
-  jobDates: { startDate: string; endDate: string },
-  // null = latura respectivă rămâne „ca jobul" (nu se scrie o dată concretă)
-  taskDates: { id: string; startDate: string | null; endDate: string | null }[]
-): Promise<void> {
-  await updateJobDates(jobId, jobDates.startDate, jobDates.endDate)
-  await Promise.all(taskDates.map((t) => updateTaskDates(t.id, t.startDate, t.endDate)))
-}
-
-// ── Editarea taskurilor și livrabilelor ──────────────────────────────────
-export async function updateTask(id: string, t: { name: string; value: number }): Promise<void> {
-  const { error } = await supabase.from('tasks').update({ name: t.name, value: t.value }).eq('id', id)
-  if (error) throw error
-}
-
-export async function deleteTask(id: string): Promise<void> {
-  const { error } = await supabase.from('tasks').delete().eq('id', id)
-  if (error) throw error
-}
-
-export interface DeliverablePatch {
-  name: string
-  um: string
-  qtyTotal: number
-  qtyDone: number
-  weight: number
-  plannedManDays: number | null
-}
-
-export async function updateDeliverable(id: string, d: DeliverablePatch): Promise<void> {
-  const { error } = await supabase
-    .from('deliverables')
-    .update({
-      name: d.name,
-      um: d.um,
-      qty_total: d.qtyTotal,
-      qty_done: d.qtyDone,
-      weight: d.weight,
-      planned_man_days: d.plannedManDays,
-    })
-    .eq('id', id)
-  if (error) throw error
-}
-
-export async function addDeliverable(taskId: string, d: DeliverablePatch, sortOrder: number): Promise<void> {
-  const { error } = await supabase.from('deliverables').insert({
-    task_id: taskId,
-    name: d.name,
-    um: d.um,
-    qty_total: d.qtyTotal,
-    qty_done: d.qtyDone,
-    weight: d.weight,
-    planned_man_days: d.plannedManDays,
-    sort_order: sortOrder,
-  })
-  if (error) throw error
-}
-
-export async function deleteDeliverable(id: string): Promise<void> {
-  const { error } = await supabase.from('deliverables').delete().eq('id', id)
-  if (error) throw error
-}
-
-// ── Duplicare (taskurile și joburile similare se copiază, nu se rescriu) ──
-// Copia pornește de la zero: status neînceput, cantități realizate 0.
-
-interface TaskLike {
-  name: string
-  value: number
-  planned_man_days?: number | null
-  start_date?: string | null
-  end_date?: string | null
-  deliverables: {
-    name: string
-    um: string
-    qty_total: number
-    weight: number
-    sort_order: number
-    planned_man_days?: number | null
-  }[]
-}
-
-async function insertTaskCopy(jobId: string, t: TaskLike, name: string, sortOrder: number) {
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert({
-      job_id: jobId,
-      name,
-      value: t.value,
-      planned_man_days: t.planned_man_days ?? null,
-      // copia păstrează planul de timp al originalului (șablon de planificare)
-      start_date: t.start_date ?? null,
-      end_date: t.end_date ?? null,
-      status: 'neinceput',
-      sort_order: sortOrder,
-    })
-    .select('id')
-    .single()
-  if (error) throw error
-  if (t.deliverables.length > 0) {
-    const { error: dErr } = await supabase.from('deliverables').insert(
-      t.deliverables.map((d) => ({
-        task_id: data.id as string,
-        name: d.name,
-        um: d.um,
-        qty_total: d.qty_total,
-        qty_done: 0,
-        weight: d.weight,
-        planned_man_days: d.planned_man_days ?? null,
-        sort_order: d.sort_order,
-      }))
-    )
-    if (dErr) throw dErr
-  }
-}
-
-export async function duplicateTask(jobId: string, t: TaskLike, sortOrder: number): Promise<void> {
-  await insertTaskCopy(jobId, t, `${t.name} (copie)`, sortOrder)
-}
+// ── Duplicare (joburile similare se copiază, nu se rescriu) ──────────────
+// Copia pornește de la zero: 0% realizat.
 
 export async function duplicateJob(
   projectId: string,
@@ -455,7 +281,8 @@ export async function duplicateJob(
     name: string
     start_date: string
     end_date: string
-    tasks: TaskLike[]
+    value: number
+    donePct: number
     budgets: Record<CostCategory, number>
   },
   sortOrder: number
@@ -467,6 +294,9 @@ export async function duplicateJob(
       name: `${job.name} (copie)`,
       start_date: job.start_date,
       end_date: job.end_date,
+      value: job.value,
+      // copia pornește de la zero: valoarea se păstrează, progresul nu
+      done_pct: 0,
       sort_order: sortOrder,
     })
     .select('id')
@@ -482,32 +312,16 @@ export async function duplicateJob(
     if (bErr) throw bErr
   }
 
-  for (const [i, t] of job.tasks.entries()) {
-    await insertTaskCopy(jobId, t, t.name, i + 1)
-  }
 }
 
 // ── Crearea unui proiect nou (wizard-ul Configurare) ─────────────────────
-export interface NewDeliverable {
-  name: string
-  um: string
-  qtyTotal: number
-  weight: number
-  plannedManDays: number | null
-}
-
-export interface NewTask {
-  name: string
-  value: number
-  deliverables: NewDeliverable[]
-}
-
 export interface NewJob {
   name: string
   startDate: string
   endDate: string
+  /** valoarea contractată a jobului, lei (0039 — jobul e frunza) */
+  value: number
   budgets: Record<CostCategory, number>
-  tasks: NewTask[]
 }
 
 export interface NewProject {
@@ -522,15 +336,12 @@ export interface NewProject {
 
 /**
  * Salvează întregul arbore al proiectului nou.
- * Inserările sunt secvențiale (proiect → joburi → bugete → taskuri → livrabile);
- * dacă un pas eșuează, proiectul deja creat se șterge (cascade), ca să nu
- * rămână un proiect pe jumătate configurat.
+ * Inserările sunt secvențiale (proiect → joburi → bugete); dacă un pas eșuează,
+ * proiectul deja creat se șterge (cascade), ca să nu rămână un proiect pe
+ * jumătate configurat.
  */
 export async function createProject(p: NewProject): Promise<string> {
-  const contractValue = p.jobs.reduce(
-    (s, j) => s + j.tasks.reduce((ts, t) => ts + t.value, 0),
-    0
-  )
+  const contractValue = p.jobs.reduce((s, j) => s + j.value, 0)
 
   const { data: proj, error: projErr } = await supabase
     .from('projects')
@@ -557,6 +368,7 @@ export async function createProject(p: NewProject): Promise<string> {
           name: job.name,
           start_date: job.startDate,
           end_date: job.endDate,
+          value: job.value,
           sort_order: ji + 1,
         })
         .select('id')
@@ -572,28 +384,6 @@ export async function createProject(p: NewProject): Promise<string> {
         if (budErr) throw budErr
       }
 
-      for (const [ti, task] of job.tasks.entries()) {
-        const { data: taskRow, error: taskErr } = await supabase
-          .from('tasks')
-          .insert({ job_id: jobId, name: task.name, value: task.value, sort_order: ti + 1 })
-          .select('id')
-          .single()
-        if (taskErr) throw taskErr
-
-        const delivRows = task.deliverables.map((d, di) => ({
-          task_id: taskRow.id as string,
-          name: d.name,
-          um: d.um,
-          qty_total: d.qtyTotal,
-          weight: d.weight,
-          planned_man_days: d.plannedManDays,
-          sort_order: di + 1,
-        }))
-        if (delivRows.length > 0) {
-          const { error: delErr } = await supabase.from('deliverables').insert(delivRows)
-          if (delErr) throw delErr
-        }
-      }
     }
 
     // facturarea stă pe joburi (0017) și se creează la prima editare (upsert),

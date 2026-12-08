@@ -157,26 +157,16 @@ export function manDaysToHours(manDays: number | null | undefined): number {
 // ── Planul de ore, într-un singur loc ────────────────────────────────────
 // Regula (0023): numărul declarat pe nivel bate suma nivelului de dedesubt.
 
-/** Planul de ore al unui task: din oamenii-zile plănuiți. */
-export function planOfTask(task: { planned_man_days: number | null }): number {
-  return manDaysToHours(task.planned_man_days)
-}
 
 /** Planul unui job: numărul lui, altfel suma orelor taskurilor. */
-export function planOfJob(job: {
-  planned_hours: number | null
-  tasks: { planned_man_days: number | null }[]
-}): number {
-  return plannedHours({
-    declared: job.planned_hours === null ? null : Number(job.planned_hours),
-    children: job.tasks.map(planOfTask),
-  })
+export function planOfJob(job: { planned_hours: number | null }): number {
+  return Number(job.planned_hours ?? 0)
 }
 
 /** Planul unui proiect: numărul lui, altfel suma joburilor. */
 export function planOfProject(p: {
   planned_hours: number | null
-  jobs: { planned_hours: number | null; tasks: { planned_man_days: number | null }[] }[]
+  jobs: { planned_hours: number | null }[]
 }): number {
   return plannedHours({
     declared: p.planned_hours === null ? null : Number(p.planned_hours),

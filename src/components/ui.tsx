@@ -119,7 +119,7 @@ export function StatCard({
   className = '',
 }: {
   label: string
-  /** de obicei text; poate fi și un câmp editabil (vezi fila Manoperă) */
+  /** de obicei text; poate fi și un câmp editabil (vezi secțiunea de manoperă) */
   value: ReactNode
   tone?: Tone
   pills?: { text: string; tone?: Tone }[]
@@ -252,6 +252,29 @@ export function GhostButton({
  * Ștergere cu confirmare prin dublă apăsare: prima apăsare îl transformă în
  * „Sigur? Apasă din nou", a doua execută. Fără dialoguri de browser.
  */
+/**
+ * Confirmarea în doi pași: primul click armează, al doilea execută, iar după
+ * 4 secunde fără al doilea click se dezarmează singur. Folosită și de
+ * `DangerButton`, și de intrările periculoase din `MenuActions`.
+ */
+function useArmed(onConfirmed: () => void) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 4000)
+    return () => clearTimeout(t)
+  }, [armed])
+  function press() {
+    if (armed) {
+      setArmed(false)
+      onConfirmed()
+    } else {
+      setArmed(true)
+    }
+  }
+  return { armed, press }
+}
+
 export function DangerButton({
   label,
   onConfirmed,
@@ -263,23 +286,11 @@ export function DangerButton({
   className?: string
   armedLabel?: string
 }) {
-  const [armed, setArmed] = useState(false)
-  useEffect(() => {
-    if (!armed) return
-    const t = setTimeout(() => setArmed(false), 4000)
-    return () => clearTimeout(t)
-  }, [armed])
+  const { armed, press } = useArmed(onConfirmed)
   return (
     <button
       type="button"
-      onClick={() => {
-        if (armed) {
-          setArmed(false)
-          onConfirmed()
-        } else {
-          setArmed(true)
-        }
-      }}
+      onClick={press}
       // în repaus e discret (un buton roșu neapăsat = alarmă falsă);
       // roșul apare la hover și, plin, doar când e armat
       className={`rounded-btn px-3 py-2 text-row font-semibold transition-colors duration-[120ms] ease-std ${
@@ -288,6 +299,118 @@ export function DangerButton({
     >
       {armed ? armedLabel : label}
     </button>
+  )
+}
+
+// ── Meniul „…" de pe cardurile de detaliu ────────────────────────────────
+
+export interface MenuAction {
+  label: string
+  onClick: () => void
+  /** cere confirmare în doi pași, ca `DangerButton` */
+  danger?: boolean
+  disabled?: boolean
+}
+
+/** O intrare din meniu; cele periculoase se armează la primul click. */
+function MenuItem({ a, onDone }: { a: MenuAction; onDone: () => void }) {
+  const { armed, press } = useArmed(() => {
+    a.onClick()
+    onDone()
+  })
+  const danger = a.danger === true
+  return (
+    <button
+      type="button"
+      disabled={a.disabled}
+      onClick={() => {
+        if (danger) {
+          press()
+        } else {
+          a.onClick()
+          onDone()
+        }
+      }}
+      className={`block w-full px-3.5 py-2.5 text-left text-row font-medium transition-colors duration-[120ms] ease-std disabled:cursor-not-allowed disabled:text-ink-4 ${
+        armed
+          ? 'bg-neg text-paper-0'
+          : danger
+            ? 'text-ink-2 hover:bg-neg-bg hover:text-neg-pill'
+            : 'text-ink-2 hover:bg-paper-1'
+      }`}
+    >
+      {armed ? 'Sigur? Apasă din nou' : a.label}
+    </button>
+  )
+}
+
+/**
+ * Butonul „…" cu acțiunile rare ale unui card. Pe card rămâne vizibilă doar
+ * acțiunea principală; duplicarea, ștergerea și închiderea stau aici, ca să nu
+ * fie trei butoane deodată sub fiecare lucru.
+ */
+export function MenuActions({
+  actions,
+  label = 'Alte acțiuni',
+  className = '',
+}: {
+  actions: MenuAction[]
+  label?: string
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  // Escape închide meniul: altfel folia de „clic în afară" rămâne peste pagină
+  useEffect(() => {
+    if (!open) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  const visible = actions.filter((a) => a.label !== '')
+  if (visible.length === 0) return null
+
+  return (
+    <div className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        title={label}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex h-9 w-9 items-center justify-center gap-[3px] rounded-btn transition-colors duration-[120ms] ease-std ${
+          open ? 'bg-paper-2' : 'hover:bg-paper-1'
+        }`}
+      >
+        {/* trei puncte desenate, nu un caracter: se văd la fel pe orice font */}
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            aria-hidden
+            className={`h-[3px] w-[3px] rounded-full ${open ? 'bg-ink-1' : 'bg-ink-3'}`}
+          />
+        ))}
+      </button>
+
+      {open && (
+        <>
+          {/* clic în afară = închide; stă sub meniu, deci nu fură clicurile lui */}
+          <button
+            type="button"
+            aria-hidden
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-20 cursor-default"
+          />
+          <div className="absolute right-0 top-full z-30 mt-1 min-w-52 overflow-hidden rounded-btn border border-line-2 bg-paper-0 py-1 shadow-e2">
+            {visible.map((a) => (
+              <MenuItem key={a.label} a={a} onDone={() => setOpen(false)} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
