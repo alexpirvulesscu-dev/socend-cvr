@@ -2,7 +2,7 @@
 // proiectele. Un card pe proiect, cu joburile lui înăuntru; click pe card →
 // intri în proiect (ProjectPage).
 import { useMemo, useState } from 'react'
-import type { ProjectWithKpis } from '../data/projects'
+import type { EntityPatch, ProjectWithKpis } from '../data/projects'
 import { jobTargetInvoiceDate, todayIso } from '../data/projects'
 import type { VariationRow } from '../data/variations'
 import {
@@ -29,6 +29,8 @@ import {
 } from '../components/ui'
 import { PageHeader, lunaCurenta } from '../components/Shell'
 import type { Selection } from '../lib/selection'
+import { SortableGrid } from '../components/SortableGrid'
+import { setProjectsOrder } from '../data/mutations'
 
 type Filtru = 'active' | 'mici' | 'finalizate'
 
@@ -115,9 +117,12 @@ export function ProjectsView({
   variations,
   onOpen,
   onNew,
+  patchEntity,
 }: {
   projects: ProjectWithKpis[]
   variations: VariationRow[]
+  /** ordinea nouă a cardurilor intră în listă fără reîncărcare */
+  patchEntity: (p: EntityPatch) => void
   /** deschide un proiect, opțional direct pe o filă anume */
   onOpen: (sel: Selection, tab?: AlertTab) => void
   onNew: () => void
@@ -126,14 +131,38 @@ export function ProjectsView({
   const [q, setQ] = useState('')
   const today = todayIso()
 
-  const grupe = useMemo(
-    () => ({
-      active: projects.filter((p) => p.active && !p.is_small),
-      mici: projects.filter((p) => p.active && p.is_small),
-      finalizate: projects.filter((p) => !p.active),
-    }),
+  // ordinea cardurilor e cea pe care o alegi tu prin tragere (projects.sort_order)
+  const ordonate = useMemo(
+    () => projects.slice().sort((a, b) => a.sort_order - b.sort_order),
     [projects]
   )
+  const grupe = useMemo(
+    () => ({
+      active: ordonate.filter((p) => p.active && !p.is_small),
+      mici: ordonate.filter((p) => p.active && p.is_small),
+      finalizate: ordonate.filter((p) => !p.active),
+    }),
+    [ordonate]
+  )
+  const [eroareOrdine, setEroareOrdine] = useState<string | null>(null)
+
+  /** Ai mutat un card: noua ordine a filei intră pe locurile ei din lista întreagă. */
+  function reordoneaza(idsFila: string[]) {
+    const toate = ordonate.map((p) => p.id)
+    const dinFila = new Set(idsFila)
+    let i = 0
+    const nou = toate.map((id) => (dinFila.has(id) ? idsFila[i++] : id))
+    const vechi = new Map(ordonate.map((p) => [p.id, p.sort_order]))
+    nou.forEach((id, k) => {
+      if (vechi.get(id) !== k + 1) patchEntity({ kind: 'project', id, patch: { sort_order: k + 1 } })
+    })
+    setEroareOrdine(null)
+    setProjectsOrder(nou).catch(() => {
+      // înapoi la ordinea de dinainte
+      ordonate.forEach((p) => patchEntity({ kind: 'project', id: p.id, patch: { sort_order: p.sort_order } }))
+      setEroareOrdine('Ordinea nu s-a salvat. Încearcă din nou.')
+    })
+  }
 
   const lista = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -352,11 +381,17 @@ export function ProjectsView({
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {lista.map((p) => (
-            <ProjectCard key={p.id} p={p} onOpen={() => onOpen({ projectId: p.id })} />
-          ))}
-        </div>
+        <>
+          {eroareOrdine && <p className="mb-3 text-row text-neg">{eroareOrdine}</p>}
+          <SortableGrid
+            className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+            items={lista}
+            getId={(p) => p.id}
+            disabled={q.trim() !== ''}
+            onReorder={reordoneaza}
+            render={(p) => <ProjectCard p={p} onOpen={() => onOpen({ projectId: p.id })} />}
+          />
+        </>
       )}
 
       {/* agregatul proiectelor mici: o singură linie, când te uiți la ele */}
