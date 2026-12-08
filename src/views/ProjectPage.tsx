@@ -31,7 +31,7 @@ import { VariatiiView } from './Variatii'
 import { CosturiProiect } from './project/Costuri'
 import { ManoperaProiect } from './project/Manopera'
 import { StructuraProiect } from './project/Structura'
-import { TrackerProiect } from './project/Tracker'
+import { TrackerV2 } from './project/tracker/TrackerV2'
 
 /**
  * Filele proiectului. Cinci, nu șapte: manopera stă în Costuri (orele sunt un
@@ -173,7 +173,7 @@ export function ProjectPageView({
   backLabel?: string
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
-  const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own.find((t) => !t.job_id)
+  const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own[0]
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   // orele reale din Pontaj (deocamdată doar pe proiect)
   const { hours } = useLabourHours()
@@ -234,7 +234,7 @@ export function ProjectPageView({
         />
       )}
 
-      {tab === 'tracker' && tracker && <TrackerProiect key={tracker.id} trackerId={tracker.id} />}
+      {tab === 'tracker' && tracker && <TrackerV2 key={tracker.id} trackerId={tracker.id} />}
 
       {/* Costuri ține și manopera: orele sunt un cost, nu o filă separată. */}
       {tab === 'costuri' && (

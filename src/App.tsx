@@ -124,6 +124,7 @@ function OfficeApp({ email }: { email: string }) {
             variations={variations}
             onOpen={(s, tab) => openInProject(s, tab ?? 'prezentare')}
             onNew={() => setScreen('config')}
+            patchEntity={patchEntity}
           />
         ))}
 
