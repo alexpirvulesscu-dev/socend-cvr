@@ -6,10 +6,8 @@ import { resolveSelection, type Selection } from './lib/selection'
 import { Sidebar, type Nav } from './components/Shell'
 import { ErrorStrip, Skeleton, StatCardSkeleton } from './components/ui'
 import { ProjectsView } from './views/Projects'
-import { AlteleView } from './views/Altele'
 import { useTrackerList } from './data/tracker'
 import { ProjectPageView, type SubTab } from './views/ProjectPage'
-import { SantierView } from './views/Santier'
 import { ConfigurareView } from './views/Configurare'
 import { StyleguideView } from './views/Styleguide'
 import { LoginView } from './views/Login'
@@ -18,10 +16,9 @@ import { ComercialView } from './views/Comercial'
 import { useComercialAccess } from './data/comercial'
 import { Toasts } from './components/Toast'
 
-// Biroul are bară laterală cu trei intrări (Proiecte · Șantier · Altele), plus
-// „Comercial" pentru cine are acces, becul „Sugestii" jos + două ecrane fără
-// intrare proprie în meniu: wizardul de proiect nou și ghidul de stil
-// (#styleguide).
+// Biroul are o singură intrare în bara laterală (Proiecte), plus „Comercial"
+// pentru cine are acces, becul „Sugestii" jos și două ecrane fără intrare
+// proprie în meniu: wizardul de proiect nou și ghidul de stil (#styleguide).
 // Navigarea rămâne prin stare, fără router.
 type Screen = Nav | 'config'
 
@@ -52,9 +49,6 @@ function OfficeApp({ email }: { email: string }) {
   const trackers = useTrackerList()
   // fila Comercial: doar pentru lista de acces; baza de date refuză oricum pe ceilalți
   const comercial = useComercialAccess() === true
-  // de unde s-a deschis proiectul: „Înapoi" duce la Altele sau la Proiecte
-  const [fromClienti, setFromClienti] = useState(false)
-  const [clientId, setClientId] = useState<string | null>(null)
 
   // Ghidul de stil nu are loc în meniu: se deschide cu #styleguide în adresă.
   useEffect(() => {
@@ -72,13 +66,9 @@ function OfficeApp({ email }: { email: string }) {
   const shell = (content: React.ReactNode) => (
     <>
       <Sidebar
-        active={navActive === 'proiecte' && fromClienti ? 'altele' : navActive}
+        active={navActive}
         onNav={(n) => {
-          if (n === 'proiecte') {
-            setFromClienti(false)
-            setSel({})
-          }
-          if (n === 'altele') setClientId(null)
+          if (n === 'proiecte') setSel({})
           setScreen(n)
         }}
         email={email}
@@ -104,9 +94,8 @@ function OfficeApp({ email }: { email: string }) {
   const project = resolved.projectId ? projects.find((p) => p.id === resolved.projectId) : undefined
   const effScreen: Screen = screen
 
-  function openInProject(s: Selection, fromClients = false, tab: SubTab = 'prezentare') {
+  function openInProject(s: Selection, tab: SubTab = 'prezentare') {
     setSel(s)
-    setFromClienti(fromClients)
     setProjectTab(tab)
     setScreen('proiecte')
   }
@@ -121,11 +110,7 @@ function OfficeApp({ email }: { email: string }) {
             tab={projectTab}
             onTab={setProjectTab}
             onSelect={setSel}
-            onBack={() => {
-              setSel({})
-              if (fromClienti) setScreen('altele')
-            }}
-            backLabel={fromClienti ? 'Altele' : 'Proiecte'}
+            onBack={() => setSel({})}
             trackers={trackers}
             onRefetch={refetch}
             patchEntity={patchEntity}
@@ -137,22 +122,11 @@ function OfficeApp({ email }: { email: string }) {
           <ProjectsView
             projects={projects}
             variations={variations}
-            onOpen={(s, tab) => openInProject(s, false, tab ?? 'prezentare')}
+            onOpen={(s, tab) => openInProject(s, tab ?? 'prezentare')}
             onNew={() => setScreen('config')}
           />
         ))}
 
-      {effScreen === 'altele' && (
-        <AlteleView
-          projects={projects}
-          trackerKeys={new Set(trackers.map((t) => (t.job_id ? `${t.project_id}/${t.job_id}` : t.project_id)))}
-          onOpen={(s, fromClients = false) => openInProject(s, fromClients)}
-          clientId={clientId}
-          setClientId={setClientId}
-        />
-      )}
-
-      {effScreen === 'santier' && <SantierView onDataChanged={refetch} />}
       {effScreen === 'sugestii' && <SugestiiView />}
       {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
@@ -165,27 +139,6 @@ function OfficeApp({ email }: { email: string }) {
           onCancel={() => setScreen('proiecte')}
         />
       )}
-    </>
-  )
-}
-
-/** Aplicația de șantier (rolul site): DOAR ziua de raportare, fără bară laterală. */
-function SiteApp({ email }: { email: string }) {
-  return (
-    <>
-      <header className="sticky top-0 z-10 border-b border-line-1 bg-paper-0">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-2.5">
-          <img src="/logo-socend.png" alt="Socend Construct" className="h-9 w-auto" />
-          <button
-            onClick={() => void signOut()}
-            title={email}
-            className="rounded-btn px-3 py-2 text-row font-semibold text-ink-3 hover:text-ink-1"
-          >
-            Ieși
-          </button>
-        </div>
-      </header>
-      <SantierView />
     </>
   )
 }
@@ -206,14 +159,6 @@ function App() {
   }
 
   const email = session.user.email ?? ''
-  if (role === 'site') {
-    return (
-      <>
-        <SiteApp email={email} />
-        <Toasts />
-      </>
-    )
-  }
   if (role === 'admin' || role === 'finance') {
     return (
       <>
@@ -222,7 +167,8 @@ function App() {
       </>
     )
   }
-  // utilizator autentificat dar fără rol CVR atribuit
+  // Utilizator autentificat dar fără loc în CVR. Aici ajunge și rolul „site":
+  // raportarea de pe șantier a fost scoasă din aplicație (8 dec. 2026).
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
       <p className="text-card font-semibold">Contul tău nu are încă un rol în CVR.</p>
