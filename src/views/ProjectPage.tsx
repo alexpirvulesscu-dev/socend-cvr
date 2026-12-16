@@ -1,283 +1,89 @@
-// Pagina unui proiect. Intri din lista de proiecte și ai TOT proiectul aici:
-// cifrele lui sus, apoi filele Prezentare · Costuri · Variații · Program.
+// Pagina unui proiect: numele lui sus, joburile ca file, iar sub ele trackerul
+// jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Nimic altceva.
 // Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
-import { useMemo } from 'react'
-import type { EntityPatch, ProjectWithKpis } from '../data/projects'
-import { todayIso } from '../data/projects'
-import type { VariationRow } from '../data/variations'
-import { makeSave } from '../data/save'
-import { hoursOf, useLabourHours } from '../data/labour'
+import type { ProjectWithKpis } from '../data/projects'
+import { dataRo } from '../lib/format'
 import {
-  cashColor,
-  costColor,
-  marginColor,
-  scheduleColor,
-} from '../domain/kpi'
-import { labourVerdict, plannedHours } from '../domain/labour'
-import { compact, dataRo, num, pct } from '../lib/format'
-import {
-  Pill,
-  SegmentedControl,
-  StatCard,
   BackLink,
-  scheduleText,
-  toneOf,
-  type Tone,
+  Card,
+  CheckMark,
+  EmptyState,
+  SegmentedControl,
 } from '../components/ui'
 import { PageHeader } from '../components/Shell'
 import type { Selection } from '../lib/selection'
-import { GanttChart } from '../components/gantt/GanttChart'
-import { VariatiiView } from './Variatii'
-import { CosturiProiect } from './project/Costuri'
-import { ManoperaProiect } from './project/Manopera'
-import { StructuraProiect } from './project/Structura'
 import { TrackerV2 } from './project/tracker/TrackerV2'
-
-/**
- * Filele proiectului. Cinci, nu șapte: manopera stă în Costuri (orele sunt un
- * cost), iar programul e singurul loc în care se vede timpul. Trackerul apare
- * doar la proiectele care au unul.
- */
-export type SubTab = 'prezentare' | 'tracker' | 'costuri' | 'variatii' | 'program'
-
-/** Verdictul proiectului — aceeași regulă ca pe cardul din listă. */
-function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
-  if (!p.active) return { label: 'Finalizat', tone: 'neutral' }
-  if (p.kpis.ev <= 0) return { label: 'Nu a început', tone: 'neutral' }
-  if (p.kpis.margin < 0) return { label: 'Pierde bani', tone: 'neg' }
-  if (p.kpis.behindDays >= 7 || p.kpis.margin < 0.08 || p.kpis.costVariance < 0)
-    return { label: 'De urmărit', tone: 'warn' }
-  return { label: 'Conform planului', tone: 'pos' }
-}
-
-/** Verdictul orelor, în tonurile aplicației: peste plan = roșu, aproape = ambru. */
-function oreTone(v: ReturnType<typeof labourVerdict>): Tone {
-  if (v === 'peste_plan') return 'neg'
-  if (v === 'aproape') return 'warn'
-  if (v === 'sub_plan') return 'pos'
-  return 'neutral'
-}
-
-/** „PT2" din „Punct Termic 2 (PT2)" — eticheta scurtă pentru note. */
-function shortJobName(name: string): string {
-  return name.match(/\(([^)]+)\)/)?.[1] ?? name
-}
-
-/** Cele cinci întrebări la care răspunde proiectul. */
-function CifreProiect({ p, ore }: { p: ProjectWithKpis; ore: number }) {
-  // planul de ore: numărul proiectului, altfel suma joburilor (0023)
-  const orePlan = plannedHours({
-    declared: p.planned_hours === null ? null : Number(p.planned_hours),
-    children: p.jobs.map((j) => Number(j.planned_hours ?? 0)),
-  })
-  const k = p.kpis
-  const shouldCost = k.costVariance + k.actualCost
-  const worst = [...p.jobs].sort((a, b) => b.kpis.behindDays - a.kpis.behindDays)[0]
-  const behindCount = p.jobs.filter((j) => j.kpis.behindDays >= 2).length
-  const lateLei = Math.round(k.scheduleVarianceLei)
-
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      <StatCard
-        label="Cât s-a construit?"
-        value={pct(k.donePct)}
-        pills={[{ text: `${compact(k.ev)} din ${compact(Number(p.contract_value))} lei` }]}
-      />
-      <StatCard
-        label="În avans sau în urmă?"
-        value={scheduleText(k.behindDays)}
-        tone={toneOf(scheduleColor(k.behindDays))}
-        pills={[
-          {
-            text:
-              !worst || worst.kpis.behindDays < 2
-                ? 'toate joburile conform planului'
-                : `cel mai în urmă: ${shortJobName(worst.name)}`,
-          },
-          ...(behindCount > 1 ? [{ text: `${behindCount} joburi în urmă` }] : []),
-        ]}
-        footnote={
-          lateLei > 0 ? `muncă de ${compact(lateLei)} lei trebuia executată până azi` : undefined
-        }
-      />
-      <StatCard
-        label="A costat cât am planificat?"
-        value={`${k.costVariance >= 0 ? '+' : ''}${compact(k.costVariance)}`}
-        tone={toneOf(costColor(k.costVariance))}
-        pills={[
-          { text: `trebuia ${compact(shouldCost)}` },
-          { text: `a costat ${compact(k.actualCost)}` },
-        ]}
-        footnote={k.eacCost !== null ? `la final estimăm ~${compact(k.eacCost)} lei` : undefined}
-      />
-      <StatCard
-        label="Câștigăm bani?"
-        value={pct(k.margin)}
-        tone={k.ev > 0 ? toneOf(marginColor(k.margin)) : 'neutral'}
-        pills={[{ text: 'din fiecare leu executat' }]}
-        footnote={
-          k.forecastMargin !== null ? `la final ~${pct(k.forecastMargin)} în ritmul actual` : undefined
-        }
-      />
-      <StatCard
-        label="Unde sunt banii?"
-        value={`${pct(k.cashPct)} încasat`}
-        tone={toneOf(cashColor(k.cashPct))}
-        pills={[{ text: `${compact(k.billing.incasat)} din ${compact(k.billing.facturat)}` }]}
-        footnote={k.wip > 0 ? `${compact(k.wip)} lei construiți și neprobați` : undefined}
-      />
-      <StatCard
-        label="Cât am muncit?"
-        value={`${num(ore)} ore`}
-        tone={orePlan > 0 ? oreTone(labourVerdict(orePlan, ore)) : 'neutral'}
-        pills={[{ text: orePlan > 0 ? `din ${num(orePlan)} planificate` : 'fără plan de ore' }]}
-        footnote={
-          orePlan > 0
-            ? `${pct(ore / orePlan)} din orele alocate · detaliul în fila Costuri`
-            : 'orele vin din Pontaj · pune un plan în fila Costuri'
-        }
-      />
-    </div>
-  )
-}
+import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
+import { hoursOf, useLabourHours } from '../data/labour'
 
 export function ProjectPageView({
   p,
   sel,
-  tab,
-  onTab,
   onSelect,
   onBack,
-  onRefetch,
-  patchEntity,
-  variations,
-  patchVariation,
-  addLocal,
   trackers = [],
   backLabel = 'Proiecte',
 }: {
   p: ProjectWithKpis
   sel: Selection
-  /** fila deschisă — ținută în App, ca alertele să poată deschide direct una */
-  tab: SubTab
-  onTab: (t: SubTab) => void
   onSelect: (sel: Selection) => void
   onBack: () => void
-  onRefetch: () => void
-  patchEntity: (patch: EntityPatch) => void
-  variations: VariationRow[]
-  patchVariation: (id: string, next: Partial<VariationRow> | null) => void
-  addLocal: (v: VariationRow) => void
-  /** trackerele proiectului; cel al jobului selectat are întâietate */
-  trackers?: { id: string; project_id: string; job_id: string | null }[]
+  /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
+  trackers?: { id: string; project_id: string; job_id: string | null; kind: string }[]
   backLabel?: string
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
-  const tracker = own.find((t) => t.job_id && t.job_id === sel.jobId) ?? own[0]
-  const save = useMemo(() => makeSave(patchEntity), [patchEntity])
-  // orele reale din Pontaj (deocamdată doar pe proiect)
+  const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
+  // jobul deschis: cel ales, altfel primul cu tracker, altfel primul
+  const job =
+    p.jobs.find((j) => j.id === sel.jobId) ??
+    p.jobs.find((j) => trackerOf(j.id)) ??
+    p.jobs[0]
+  const tracker = job ? trackerOf(job.id) : undefined
+  // orele din Pontaj: ale jobului; la un proiect cu un singur job, tot proiectul
+  // (multe pontaje nu au jobul completat)
   const { hours } = useLabourHours()
-  const v = verdict(p)
-
-  const variatiiProiect = variations.filter((x) => x.project_id === p.id)
-  const inAsteptare = variatiiProiect.filter((x) => x.status === 'in_asteptare').length
+  const ore = !job ? null : p.jobs.length === 1 ? hoursOf(hours, p.id).total : (hours.byJob[job.id] ?? null)
 
   const perioada =
     p.start_date && p.end_date ? `${dataRo(p.start_date)} – ${dataRo(p.end_date)}` : null
 
   return (
-    <div className="mx-auto max-w-[1600px] px-8 py-6">
+    <div className="mx-auto max-w-[1600px] px-8 py-6 max-sm:px-4">
       <PageHeader
-        title={p.name}
+        title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
-        pill={<Pill tone={v.tone}>{v.label}</Pill>}
       />
 
-      <p className="-mt-3 mb-4 text-row text-ink-3">
-        {[p.client, perioada, `${pct(p.kpis.donePct)} realizat`].filter(Boolean).join(' · ')}
-      </p>
+      {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
 
-      <div className="mb-5 overflow-x-auto">
-        <SegmentedControl
-          value={tab}
-          onChange={onTab}
-          options={[
-            { value: 'prezentare', label: 'Prezentare' },
-            ...(tracker ? [{ value: 'tracker' as const, label: 'Tracker' }] : []),
-            { value: 'costuri', label: 'Costuri' },
-            {
-              value: 'variatii',
-              label: inAsteptare > 0 ? `Variații · ${inAsteptare}` : 'Variații',
-            },
-            { value: 'program', label: 'Program' },
-          ]}
-        />
-      </div>
-
-      {/* cele cinci cifre stau pe „Prezentare"; celelalte sub-taburi au
-          numerele lor și nu au nevoie să le repete */}
-      {tab === 'prezentare' && (
-        <div className="mb-5">
-          <CifreProiect p={p} ore={hoursOf(hours, p.id).total} />
+      {job && (
+        <div className="mb-5 overflow-x-auto">
+          <SegmentedControl
+            value={job.id}
+            onChange={(jobId) => onSelect({ projectId: p.id, jobId })}
+            options={p.jobs.map((j) => ({
+              value: j.id,
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  {j.name}
+                  {trackerOf(j.id) && <CheckMark />}
+                </span>
+              ),
+            }))}
+          />
         </div>
       )}
 
-      {tab === 'prezentare' && (
-        <StructuraProiect
-          p={p}
-          sel={sel}
-          onSelect={onSelect}
-          save={save}
-          onRefetch={onRefetch}
-          patchEntity={patchEntity}
-          hours={hours}
-        />
+      {tracker?.kind === 'fundatii' ? (
+        <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
+      ) : tracker ? (
+        <TrackerV2 key={tracker.id} trackerId={tracker.id} />
+      ) : (
+        <Card>
+          <EmptyState title={job ? `${job.name}: fără tracker încă` : 'Proiectul nu are joburi'} />
+        </Card>
       )}
-
-      {tab === 'tracker' && tracker && <TrackerV2 key={tracker.id} trackerId={tracker.id} />}
-
-      {/* Costuri ține și manopera: orele sunt un cost, nu o filă separată. */}
-      {tab === 'costuri' && (
-        <div className="space-y-4">
-          <CosturiProiect p={p} save={save} hours={hoursOf(hours, p.id).total || null} />
-          <ManoperaProiect p={p} save={save} hours={hours} />
-        </div>
-      )}
-
-      {tab === 'variatii' && (
-        <VariatiiView
-          projects={[p]}
-          variations={variations}
-          patchVariation={patchVariation}
-          addLocal={addLocal}
-          projectId={p.id}
-          embedded
-        />
-      )}
-
-      {tab === 'program' && <ProgramProiect p={p} patchEntity={patchEntity} />}
-    </div>
-  )
-}
-
-/** Fila Program: barele proiectului pe o axă de timp. */
-function ProgramProiect({
-  p,
-  patchEntity,
-}: {
-  p: ProjectWithKpis
-  patchEntity: (patch: EntityPatch) => void
-}) {
-  return (
-    <div style={{ height: 'clamp(420px, calc(100vh - 420px), 760px)' }}>
-      <GanttChart
-        projects={[p]}
-        focusProjectId={p.id}
-        onFocusProject={() => {}}
-        patchEntity={patchEntity}
-        today={todayIso()}
-        embedded
-      />
     </div>
   )
 }

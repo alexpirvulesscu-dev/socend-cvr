@@ -1,18 +1,17 @@
-// Trackerul v2 al unui job (primul: Peștișani). Patru file: Sumar, Tracker
-// (grila pe zile), Hartă și Grafic de execuție. Datele: 0043.
+// Trackerul v2 al unui job pe traseu (Peștișani). File: Sumar, Tracker (grila
+// pe zile), Hartă și Situații de lucrări (gri: acest job nu le face aici). Datele: 0043.
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
 import { useLabourHours } from '../../../data/labour'
 import { useTrackerV2, type TrackerV2Data } from '../../../data/trackerV2'
 import { num } from '../../../lib/format'
 import { dt } from './bits'
-import { Grafic } from './Grafic'
 import { Grila } from './Grila'
 import { Harta } from './Harta'
 import { useT2 } from './state'
 import { Sumar } from './Sumar'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'grafic'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
 
 export function TrackerV2({ trackerId }: { trackerId: string }) {
   const { data, error, reload, setData } = useTrackerV2(trackerId)
@@ -41,7 +40,6 @@ function Ecran({ data, setData }: { data: TrackerV2Data; setData: (d: TrackerV2D
           <NeutralPill>{t.model.tasks.length} lucrări</NeutralPill>
           <NeutralPill>Traseu {num(traseu, 1)} m</NeutralPill>
           <NeutralPill>Început {dt(t.start)}</NeutralPill>
-          {t.end && <NeutralPill>Final estimat {dt(t.end)}</NeutralPill>}
         </div>
         <SegmentedControl
           value={fila}
@@ -50,7 +48,7 @@ function Ecran({ data, setData }: { data: TrackerV2Data; setData: (d: TrackerV2D
             { value: 'sumar', label: 'Sumar' },
             { value: 'tracker', label: 'Tracker' },
             { value: 'harta', label: 'Hartă' },
-            { value: 'grafic', label: 'Grafic de execuție' },
+            { value: 'situatii', label: 'Situații de lucrări', disabled: true },
           ]}
         />
       </div>
@@ -58,7 +56,6 @@ function Ecran({ data, setData }: { data: TrackerV2Data; setData: (d: TrackerV2D
       {fila === 'sumar' && <Sumar t={t} hours={ore} />}
       {fila === 'tracker' && <Grila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
-      {fila === 'grafic' && <Grafic t={t} />}
     </div>
   )
 }

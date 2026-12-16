@@ -1,0 +1,136 @@
+// Citirea și scrierea trackerului „Fundații" (0044).
+//  · cvr_trackers.config: tipurile, prețurile, harta (cantitățile se schimbă aici)
+//  · cvr_tracker_cells: câte fundații au terminat o fază într-o zi (f|tip|fază)
+//  · cvr_tracker_rows (grp 'adi'): lucrările adiționale, cu preț
+//  · cvr_measurements: situațiile de lucrări (beneficiar) și de plată (subcontractor)
+//  · cvr_sub_payments: plăți și rețineri către subcontractor
+//  · cvr_tracker_map: starea și numele fundațiilor de pe hartă
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import type { Cell } from '../domain/trackerV2'
+import type { Adit, FConfig, Measurement, Payment, Side } from '../domain/fundatii'
+
+export interface MapItem {
+  item_id: string
+  name: string | null
+  done: string[]
+}
+
+export interface FundatiiData {
+  tracker: { id: string; project_id: string; job_id: string | null; name: string; config: FConfig }
+  cells: Cell[]
+  mas: Measurement[]
+  plati: Payment[]
+  adit: Adit[]
+  map: MapItem[]
+}
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
+const MAS = 'id, party, nr, date_from, date_to, lines, adit, manual'
+const PAY = 'id, kind, reason, pay_date, amount, note'
+
+const toAdit = (r: { id: string; label: string; um: string; cant: number | null; pu: number | null }): Adit => ({
+  id: r.id,
+  label: r.label,
+  um: r.um,
+  cant: Number(r.cant ?? 0),
+  pu: Number(r.pu ?? 0),
+})
+
+async function fetchAll(id: string): Promise<FundatiiData> {
+  const [t, c, m, p, a, h] = await Promise.all([
+    supabase.from('cvr_trackers').select('id, project_id, job_id, name, config').eq('id', id).single(),
+    supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
+    supabase.from('cvr_measurements').select(MAS).eq('tracker_id', id).order('nr'),
+    supabase.from('cvr_sub_payments').select(PAY).eq('tracker_id', id).order('pay_date'),
+    supabase.from('cvr_tracker_rows').select('id, label, um, cant, pu').eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from('cvr_tracker_map').select('item_id, name, done').eq('tracker_id', id),
+  ])
+  for (const r of [t, c, m, p, a, h]) if (r.error) throw r.error
+  return {
+    tracker: t.data as FundatiiData['tracker'],
+    cells: ((c.data ?? []) as Cell[]).map((z) => ({ ...z, qty: Number(z.qty) })),
+    mas: (m.data ?? []) as Measurement[],
+    plati: ((p.data ?? []) as Payment[]).map((z) => ({ ...z, amount: Number(z.amount) })),
+    adit: (a.data ?? []).map(toAdit),
+    map: (h.data ?? []) as MapItem[],
+  }
+}
+
+export function useFundatii(id: string) {
+  const [data, setData] = useState<FundatiiData | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const reload = useCallback(async () => {
+    try {
+      setData(await fetchAll(id))
+      setError(null)
+    } catch (e) {
+      setError(msg(e))
+    }
+  }, [id])
+  useEffect(() => {
+    void reload()
+  }, [reload])
+  return { data, error, reload, setData }
+}
+
+export async function saveConfig(trackerId: string, config: FConfig): Promise<void> {
+  const { error } = await supabase.from('cvr_trackers').update({ config }).eq('id', trackerId)
+  if (error) throw error
+}
+
+export async function addMeasurement(
+  trackerId: string,
+  m: { party: Side; nr: number; date_from: string; date_to: string; lines: Record<string, number>; adit: Record<string, number>; manual: boolean }
+): Promise<Measurement> {
+  const { data, error } = await supabase
+    .from('cvr_measurements')
+    .insert({ tracker_id: trackerId, ...m })
+    .select(MAS)
+    .single()
+  if (error) throw error
+  return data as Measurement
+}
+
+export async function deleteMeasurement(id: string): Promise<void> {
+  const { error } = await supabase.from('cvr_measurements').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function addPayment(
+  trackerId: string,
+  p: { kind: 'plata' | 'retinere'; reason: string | null; pay_date: string; amount: number; note: string | null }
+): Promise<Payment> {
+  const { data, error } = await supabase
+    .from('cvr_sub_payments')
+    .insert({ tracker_id: trackerId, ...p })
+    .select(PAY)
+    .single()
+  if (error) throw error
+  return { ...(data as Payment), amount: Number(data.amount) }
+}
+
+export async function deletePayment(id: string): Promise<void> {
+  const { error } = await supabase.from('cvr_sub_payments').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function saveMapItem(trackerId: string, it: MapItem): Promise<void> {
+  const { error } = await supabase
+    .from('cvr_tracker_map')
+    .upsert({ tracker_id: trackerId, ...it, updated_at: new Date().toISOString() }, { onConflict: 'tracker_id,item_id' })
+  if (error) throw error
+}
+
+export async function addAdit(
+  trackerId: string,
+  r: { label: string; um: string; cant: number; pu: number; sort_order: number }
+): Promise<Adit> {
+  const { data, error } = await supabase
+    .from('cvr_tracker_rows')
+    .insert({ tracker_id: trackerId, grp: 'adi', custom: true, ...r })
+    .select('id, label, um, cant, pu')
+    .single()
+  if (error) throw error
+  return toAdit(data)
+}

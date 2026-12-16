@@ -1,12 +1,11 @@
-// Starea comună a celor patru file ale trackerului v2: datele, modelul, valorile,
-// planul și graficul, plus scrierile cu actualizare optimistă.
+// Starea comună a filelor trackerului v2: datele, modelul și valorile,
+// plus scrierile cu actualizare optimistă.
 import { useMemo } from 'react'
 import { toast } from '../../../components/Toast'
 import { azi } from '../../../data/tracker'
 import {
   clearRow,
   saveCell,
-  savePlan,
   savePointStatus,
   type TrackerV2Data,
 } from '../../../data/trackerV2'
@@ -15,20 +14,13 @@ import {
   buildModel,
   checkCell,
   isDoneRow,
-  jobEnd,
-  mondayOf,
-  plansOf,
-  schedule,
   tot,
   valOf,
   valuesOf,
   withCell,
   type Cell,
   type Model,
-  type Plan,
-  type PlanRow,
   type Row,
-  type Span,
   type Values,
 } from '../../../domain/trackerV2'
 
@@ -40,11 +32,6 @@ export interface T2 {
   today: string
   /** începutul grilei (config.start) */
   start: string
-  /** lunea de la care se numără zilele lucrătoare */
-  base: number
-  plans: Map<string, Plan>
-  sched: Map<string, Span>
-  end: string | null
   typeColor: (kind: string) => string
   /** scrie o celulă; întoarce mesajul de eroare, dacă e unul */
   setCell: (r: Row, date: string | null, n: number) => Promise<string | null>
@@ -52,7 +39,6 @@ export interface T2 {
   toggleDone: (r: Row) => Promise<void>
   /** comutatorul Neînceput / În lucru / Finalizat al unui cămin */
   setPointState: (r: Row, st: Stare) => Promise<void>
-  setPlan: (key: string, p: Plan) => Promise<void>
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
@@ -70,15 +56,11 @@ export function useT2(data: TrackerV2Data, setData: (d: TrackerV2Data) => void):
   const cfg = data.tracker.config
   const today = azi()
   const start = cfg.start ?? today
-  const base = mondayOf(start)
   const model = useMemo(
     () => buildModel(cfg, data.segments, data.points, data.extras),
     [cfg, data.segments, data.points, data.extras]
   )
   const values = useMemo(() => valuesOf(data.cells), [data.cells])
-  const plans = useMemo(() => plansOf(values, model, data.plan), [values, model, data.plan])
-  const sched = useMemo(() => schedule(values, model, plans, today, base), [values, model, plans, today, base])
-  const end = useMemo(() => jobEnd(values, model, sched, base), [values, model, sched, base])
   const tid = data.tracker.id
 
   const typeColor = (k: string) => cfg.types.find((t) => t.id === k)?.color ?? '#9C9E92'
@@ -138,23 +120,6 @@ export function useT2(data: TrackerV2Data, setData: (d: TrackerV2Data) => void):
     }
   }
 
-  async function setPlan(key: string, p: Plan) {
-    const row: PlanRow = {
-      row_key: key,
-      people: p.people,
-      days: p.days,
-      start_date: p.start || null,
-      after_key: p.after || null,
-    }
-    setData({ ...data, plan: [...data.plan.filter((x) => x.row_key !== key), row] })
-    try {
-      await savePlan(tid, row)
-    } catch (e) {
-      setData(data)
-      toast(`Nu s-a salvat: ${errMsg(e)}`)
-    }
-  }
-
   return {
     data,
     setData,
@@ -162,14 +127,9 @@ export function useT2(data: TrackerV2Data, setData: (d: TrackerV2Data) => void):
     values,
     today,
     start,
-    base,
-    plans,
-    sched,
-    end,
     typeColor,
     setCell,
     toggleDone,
     setPointState,
-    setPlan,
   }
 }

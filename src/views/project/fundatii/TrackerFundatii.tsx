@@ -1,0 +1,67 @@
+// Trackerul „Fundații" (Tracker Tip 3, primul: BESS Potlogi). File: Sumar,
+// Tracker (grila pe zile), Hartă și Situații de lucrări. Datele: 0044.
+import { useState } from 'react'
+import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
+import { useFundatii, type FundatiiData } from '../../../data/fundatii'
+import { totalBuc } from '../../../domain/fundatii'
+import { dt } from '../tracker/bits'
+import { FGrila } from './Grila'
+import { FHarta } from './Harta'
+import { FSituatii } from './Situatii'
+import { FSumar } from './Sumar'
+import { useTF } from './state'
+
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
+
+export function TrackerFundatii({ trackerId, hours }: { trackerId: string; hours: number | null }) {
+  const { data, error, reload, setData } = useFundatii(trackerId)
+  if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
+  if (!data) return <Skeleton className="h-64 w-full" />
+  return <Ecran data={data} setData={setData} hours={hours} />
+}
+
+function Ecran({
+  data,
+  setData,
+  hours,
+}: {
+  data: FundatiiData
+  setData: (d: FundatiiData) => void
+  hours: number | null
+}) {
+  const t = useTF(data, setData)
+  const [fila, setFila] = useState<Fila>('sumar')
+  const cfg = data.tracker.config
+
+  return (
+    <div>
+      <div className="mb-4 space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          <NeutralPill>Beneficiar {cfg.client}</NeutralPill>
+          <NeutralPill>Subcontractor {cfg.sub}</NeutralPill>
+          <NeutralPill>
+            {totalBuc(cfg)} fundații, {cfg.tipuri.length} tipuri
+          </NeutralPill>
+          <NeutralPill>Început {dt(cfg.start)}</NeutralPill>
+        </div>
+        <div className="overflow-x-auto">
+          <SegmentedControl
+            value={fila}
+            onChange={setFila}
+            options={[
+              { value: 'sumar', label: 'Sumar' },
+              { value: 'tracker', label: 'Tracker' },
+              { value: 'harta', label: 'Hartă' },
+              { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
+            ]}
+          />
+        </div>
+      </div>
+
+      {fila === 'sumar' && <FSumar t={t} hours={hours} />}
+      {fila === 'tracker' && <FGrila t={t} />}
+      {fila === 'harta' && <FHarta t={t} />}
+      {fila === 'situatii' && <FSituatii t={t} />}
+    </div>
+  )
+}

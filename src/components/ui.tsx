@@ -434,7 +434,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   className = '',
 }: {
-  options: { value: T; label: string }[]
+  options: { value: T; label: ReactNode; disabled?: boolean }[]
   value: T
   onChange: (v: T) => void
   className?: string
@@ -446,9 +446,11 @@ export function SegmentedControl<T extends string>({
         return (
           <button
             key={o.value}
+            type="button"
             onClick={() => onChange(o.value)}
+            disabled={o.disabled}
             aria-pressed={on}
-            className={`rounded-chip px-3 py-1.5 text-row font-semibold transition-colors duration-[120ms] ease-std ${
+            className={`rounded-chip px-3 py-1.5 text-row font-semibold transition-colors duration-[120ms] ease-std disabled:cursor-not-allowed disabled:text-ink-4 disabled:hover:text-ink-4 ${
               on ? 'bg-paper-0 text-ink-1 shadow-seg' : 'text-ink-3 hover:text-ink-1'
             }`}
           >
@@ -457,6 +459,28 @@ export function SegmentedControl<T extends string>({
         )
       })}
     </div>
+  )
+}
+
+/** Bifa mică de lângă un job care are tracker. */
+export function CheckMark({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      role="img"
+      aria-label="are tracker"
+      className={`inline-block h-4 w-4 shrink-0 text-pos ${className}`}
+    >
+      <circle cx="8" cy="8" r="8" fill="currentColor" opacity="0.14" />
+      <path
+        d="M4.9 8.2l2.1 2.1 4.2-4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 

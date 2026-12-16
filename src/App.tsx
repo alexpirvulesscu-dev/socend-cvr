@@ -7,7 +7,7 @@ import { Sidebar, type Nav } from './components/Shell'
 import { ErrorStrip, Skeleton, StatCardSkeleton } from './components/ui'
 import { ProjectsView } from './views/Projects'
 import { useTrackerList } from './data/tracker'
-import { ProjectPageView, type SubTab } from './views/ProjectPage'
+import { ProjectPageView } from './views/ProjectPage'
 import { ConfigurareView } from './views/Configurare'
 import { StyleguideView } from './views/Styleguide'
 import { LoginView } from './views/Login'
@@ -42,10 +42,8 @@ function PageSkeleton() {
 function OfficeApp({ email }: { email: string }) {
   const [screen, setScreen] = useState<Screen>('proiecte')
   const [sel, setSel] = useState<Selection>({})
-  // fila pe care se deschide proiectul (alertele duc direct la Costuri/Variații)
-  const [projectTab, setProjectTab] = useState<SubTab>('prezentare')
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
-  const { variations, patchVariation, addLocal } = useVariations()
+  const { variations } = useVariations()
   const trackers = useTrackerList()
   // fila Comercial: doar pentru lista de acces; baza de date refuză oricum pe ceilalți
   const comercial = useComercialAccess() === true
@@ -94,9 +92,8 @@ function OfficeApp({ email }: { email: string }) {
   const project = resolved.projectId ? projects.find((p) => p.id === resolved.projectId) : undefined
   const effScreen: Screen = screen
 
-  function openInProject(s: Selection, tab: SubTab = 'prezentare') {
+  function openInProject(s: Selection) {
     setSel(s)
-    setProjectTab(tab)
     setScreen('proiecte')
   }
 
@@ -107,22 +104,16 @@ function OfficeApp({ email }: { email: string }) {
           <ProjectPageView
             p={project}
             sel={resolved}
-            tab={projectTab}
-            onTab={setProjectTab}
             onSelect={setSel}
             onBack={() => setSel({})}
             trackers={trackers}
-            onRefetch={refetch}
-            patchEntity={patchEntity}
-            variations={variations}
-            patchVariation={patchVariation}
-            addLocal={addLocal}
           />
         ) : (
           <ProjectsView
             projects={projects}
             variations={variations}
-            onOpen={(s, tab) => openInProject(s, tab ?? 'prezentare')}
+            onOpen={(s) => openInProject(s)}
+            trackerJobs={new Set(trackers.flatMap((t) => (t.job_id ? [t.job_id] : [])))}
             onNew={() => setScreen('config')}
             patchEntity={patchEntity}
           />

@@ -24,12 +24,12 @@ export interface SegNote {
 
 /** Lista scurtă a trackerelor (fără date), ca pagina proiectului să știe dacă are filă. */
 export function useTrackerList() {
-  const [list, setList] = useState<{ id: string; project_id: string; job_id: string | null }[]>([])
+  const [list, setList] = useState<{ id: string; project_id: string; job_id: string | null; kind: string }[]>([])
   useEffect(() => {
     let live = true
     void supabase
       .from('cvr_trackers')
-      .select('id, project_id, job_id')
+      .select('id, project_id, job_id, kind')
       .then(({ data }) => {
         if (live && data) setList(data)
       })
