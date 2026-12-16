@@ -3,6 +3,7 @@
 // Situații de lucrări. Datele: aceleași tabele ca Fundații (0044, 0046).
 import { useState } from 'react'
 import { Card, ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
+import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
 import { useFundatii } from '../../../data/fundatii'
 import {
   antCap,
@@ -26,19 +27,19 @@ import { Situatii } from '../comun/Situatii'
 import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
 import { useTP, type PData, type TP } from './state'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function TrackerPozitii({ trackerId, hours }: { trackerId: string; hours: number | null }) {
+export function TrackerPozitii({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
   const { data, error, reload, setData } = useFundatii<PConfig>(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} hours={hours} />
+  return <Ecran data={data} setData={setData} hours={hours} x={x} />
 }
 
-function Ecran({ data, setData, hours }: { data: PData; setData: (d: PData) => void; hours: number | null }) {
+function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) => void; x: JobExtras; hours: number | null }) {
   const t = useTP(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const cfg = data.tracker.config
@@ -54,7 +55,7 @@ function Ecran({ data, setData, hours }: { data: PData; setData: (d: PData) => v
           </NeutralPill>
           <NeutralPill>Început {dt(cfg.start)}</NeutralPill>
         </div>
-        <div className="overflow-x-auto">
+        <FileRow x={x}>
           <SegmentedControl
             value={fila}
             onChange={setFila}
@@ -63,11 +64,13 @@ function Ecran({ data, setData, hours }: { data: PData; setData: (d: PData) => v
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă', disabled: true },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
+              remTab(x),
             ]}
           />
-        </div>
+        </FileRow>
       </div>
 
+      {fila === 'remedieri' && x.remedieri}
       {fila === 'sumar' && <Sumar t={t} hours={hours} />}
       {fila === 'tracker' && <PGrila t={t} />}
       {fila === 'situatii' && (

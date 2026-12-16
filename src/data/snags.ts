@@ -1,31 +1,41 @@
-// Lista de remedieri a unui proiect (0045, cvr_snags): ce mai e de reparat,
-// unde, și dacă s-a rezolvat. Scrierile sunt optimiste: lista se schimbă pe
+// Lista de remedieri a unui job (0045, 0047, 0048: cvr_snags): nume (body),
+// descriere, locație și stare. Scrierile sunt optimiste: lista se schimbă pe
 // loc, iar la eroare revine și anunță.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { toast } from '../components/Toast'
 
+export type SnagSt = 'ns' | 'ip' | 'done'
+
 export interface Snag {
   id: string
+  /** numele remedierii */
   body: string
+  description: string | null
   location: string | null
-  done: boolean
+  status: SnagSt
   done_at: string | null
   created_at: string
 }
 
-const COLS = 'id, body, location, done, done_at, created_at'
+const COLS = 'id, body, description, location, status, done_at, created_at'
 
-export function useSnags(projectId: string) {
+export function useSnags(projectId: string, jobId: string | null) {
   const [items, setItems] = useState<Snag[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
+    if (!jobId) {
+      setItems([])
+      setLoading(false)
+      return
+    }
     const { data, error } = await supabase
       .from('cvr_snags')
       .select(COLS)
       .eq('project_id', projectId)
+      .eq('job_id', jobId)
       .order('created_at')
     if (error) setError(error.message)
     else {
@@ -33,17 +43,23 @@ export function useSnags(projectId: string) {
       setItems((data ?? []) as Snag[])
     }
     setLoading(false)
-  }, [projectId])
+  }, [projectId, jobId])
 
   useEffect(() => {
     setLoading(true)
     void load()
   }, [load])
 
-  async function add(body: string, location: string) {
+  async function add(name: string, description: string, location: string) {
     const { data, error } = await supabase
       .from('cvr_snags')
-      .insert({ project_id: projectId, body: body.trim(), location: location.trim() || null })
+      .insert({
+        project_id: projectId,
+        job_id: jobId,
+        body: name.trim(),
+        description: description.trim() || null,
+        location: location.trim() || null,
+      })
       .select(COLS)
       .single()
     if (error) {
@@ -54,9 +70,9 @@ export function useSnags(projectId: string) {
     return true
   }
 
-  function toggle(s: Snag) {
-    const next = { done: !s.done, done_at: s.done ? null : new Date().toISOString() }
-    setItems((xs) => xs.map((x) => (x.id === s.id ? { ...x, ...next } : x)))
+  function setStatus(s: Snag, status: SnagSt) {
+    const next = { status, done: status === 'done', done_at: status === 'done' ? new Date().toISOString() : null }
+    setItems((xs) => xs.map((x) => (x.id === s.id ? { ...x, status, done_at: next.done_at } : x)))
     void supabase
       .from('cvr_snags')
       .update(next)
@@ -81,10 +97,10 @@ export function useSnags(projectId: string) {
       })
   }
 
-  return { items, loading, error, add, toggle, remove, reload: load }
+  return { items, loading, error, add, setStatus, remove, reload: load }
 }
 
-/** Câte remedieri deschise are fiecare proiect (pentru butonul din pagină). */
+/** Câte remedieri nefinalizate are jobul (pe fila „Listă de remedieri"). */
 export function openCount(items: Snag[]): number {
-  return items.filter((s) => !s.done).length
+  return items.filter((s) => s.status !== 'done').length
 }

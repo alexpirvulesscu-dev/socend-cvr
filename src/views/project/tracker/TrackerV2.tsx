@@ -2,6 +2,7 @@
 // pe zile), Hartă și Situații de lucrări (gri: acest job nu le face aici). Datele: 0043.
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
+import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
 import { useLabourHours } from '../../../data/labour'
 import { useTrackerV2, type TrackerV2Data } from '../../../data/trackerV2'
 import { num } from '../../../lib/format'
@@ -11,16 +12,16 @@ import { Harta } from './Harta'
 import { useT2 } from './state'
 import { Sumar } from './Sumar'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
-export function TrackerV2({ trackerId }: { trackerId: string }) {
+export function TrackerV2({ trackerId, x }: { trackerId: string; x: JobExtras }) {
   const { data, error, reload, setData } = useTrackerV2(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} />
+  return <Ecran data={data} setData={setData} x={x} />
 }
 
-function Ecran({ data, setData }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void }) {
+function Ecran({ data, setData, x }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void; x: JobExtras }) {
   const t = useT2(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const { hours } = useLabourHours()
@@ -41,18 +42,22 @@ function Ecran({ data, setData }: { data: TrackerV2Data; setData: (d: TrackerV2D
           <NeutralPill>Traseu {num(traseu, 1)} m</NeutralPill>
           <NeutralPill>Început {dt(t.start)}</NeutralPill>
         </div>
-        <SegmentedControl
-          value={fila}
-          onChange={setFila}
-          options={[
-            { value: 'sumar', label: 'Sumar' },
-            { value: 'tracker', label: 'Tracker' },
-            { value: 'harta', label: 'Hartă' },
-            { value: 'situatii', label: 'Situații de lucrări', disabled: true },
-          ]}
-        />
+        <FileRow x={x}>
+          <SegmentedControl
+            value={fila}
+            onChange={setFila}
+            options={[
+              { value: 'sumar', label: 'Sumar' },
+              { value: 'tracker', label: 'Tracker' },
+              { value: 'harta', label: 'Hartă' },
+              { value: 'situatii', label: 'Situații de lucrări', disabled: true },
+              remTab(x),
+            ]}
+          />
+        </FileRow>
       </div>
 
+      {fila === 'remedieri' && x.remedieri}
       {fila === 'sumar' && <Sumar t={t} hours={ore} />}
       {fila === 'tracker' && <Grila t={t} />}
       {fila === 'harta' && <Harta t={t} />}

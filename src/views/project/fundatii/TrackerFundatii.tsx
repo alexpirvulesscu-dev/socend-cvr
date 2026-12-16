@@ -2,6 +2,7 @@
 // Tracker (grila pe zile), Hartă și Situații de lucrări. Datele: 0044.
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
+import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
 import { useFundatii, type FundatiiData } from '../../../data/fundatii'
 import { sitOf, totalBuc } from '../../../domain/fundatii'
 import { dt } from '../tracker/bits'
@@ -11,23 +12,25 @@ import { Situatii } from '../comun/Situatii'
 import { FSumar } from './Sumar'
 import { useTF } from './state'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
-export function TrackerFundatii({ trackerId, hours }: { trackerId: string; hours: number | null }) {
+export function TrackerFundatii({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
   const { data, error, reload, setData } = useFundatii(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} hours={hours} />
+  return <Ecran data={data} setData={setData} hours={hours} x={x} />
 }
 
 function Ecran({
   data,
   setData,
   hours,
+  x,
 }: {
   data: FundatiiData
   setData: (d: FundatiiData) => void
   hours: number | null
+  x: JobExtras
 }) {
   const t = useTF(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
@@ -44,7 +47,7 @@ function Ecran({
           </NeutralPill>
           <NeutralPill>Început {dt(cfg.start)}</NeutralPill>
         </div>
-        <div className="overflow-x-auto">
+        <FileRow x={x}>
           <SegmentedControl
             value={fila}
             onChange={setFila}
@@ -53,11 +56,13 @@ function Ecran({
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă' },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
+              remTab(x),
             ]}
           />
-        </div>
+        </FileRow>
       </div>
 
+      {fila === 'remedieri' && x.remedieri}
       {fila === 'sumar' && <FSumar t={t} hours={hours} />}
       {fila === 'tracker' && <FGrila t={t} />}
       {fila === 'harta' && <FHarta t={t} />}
