@@ -1,10 +1,11 @@
-// Pagina unui proiect: numele lui sus, joburile ca file, iar sub ele trackerul
-// jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Lângă joburi,
-// butonul de job nou și lista de remedieri a jobului ales; în colțul de sus,
-// butonul discret care trece proiectul la Finalizate. Lista de proiecte rămâne în urmă (butonul „Proiecte").
+// Pagina unui proiect: numele lui sus, joburile în lucru ca file, iar sub ele
+// trackerul jobului ales (Sumar · Tracker · Hartă · Situații de lucrări · Listă
+// de remedieri) și, în dreapta filelor, butonul discret care finalizează jobul.
+// Jobul finalizat dispare din file și trece la „Finalizate". Când toate joburile
+// sunt finalizate, proiectul trece și el la Finalizate. Lângă joburi: „+ Job".
 import { useEffect, useMemo, useState } from 'react'
-import type { EntityPatch, ProjectWithKpis } from '../data/projects'
-import { addProjectJob, setProjectActive } from '../data/mutations'
+import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../data/projects'
+import { addProjectJob, setJobCompleted, setProjectActive } from '../data/mutations'
 import { makeSave } from '../data/save'
 import { openCount, useSnags } from '../data/snags'
 import { dataRo, toNum } from '../lib/format'
@@ -26,10 +27,11 @@ import { TrackerV2 } from './project/tracker/TrackerV2'
 import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
 import { TrackerPozitii } from './project/pozitii/TrackerPozitii'
 import { TrackerZone } from './project/zone/TrackerZone'
+import { FileRow, remTab, type JobExtras } from './project/comun/JobFile'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 
-/** Trece proiectul la Finalizate (sau înapoi). Discret, cu confirmare în doi pași. */
+/** Finalizează jobul (sau îl redeschide). Discret, cu confirmare în doi pași. */
 function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolean) => void }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -46,7 +48,7 @@ function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolea
     <button
       type="button"
       onClick={press}
-      className={`rounded-btn px-3 py-1.5 text-row font-semibold transition-colors duration-[120ms] ease-std ${
+      className={`shrink-0 rounded-btn px-3 py-1.5 text-row font-semibold whitespace-nowrap transition-colors duration-[120ms] ease-std ${
         armed ? 'bg-pos-bg text-pos-pill' : 'text-ink-3 hover:bg-paper-1 hover:text-ink-1'
       }`}
     >
@@ -78,16 +80,16 @@ export function ProjectPageView({
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
   const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
-  // jobul deschis: cel ales, altfel primul cu tracker, altfel primul
+  const inLucru = p.jobs.filter((j) => !j.completed_at)
+  const finalizate = p.jobs.filter((j) => j.completed_at)
+  // jobul deschis: cel ales, altfel primul cu tracker, altfel primul (doar cele în lucru)
   const job =
-    p.jobs.find((j) => j.id === sel.jobId) ??
-    p.jobs.find((j) => trackerOf(j.id)) ??
-    p.jobs[0]
+    inLucru.find((j) => j.id === sel.jobId) ?? inLucru.find((j) => trackerOf(j.id)) ?? inLucru[0]
   const tracker = job ? trackerOf(job.id) : undefined
-  // orele din Pontaj: ale jobului; la un proiect cu un singur job, tot proiectul
-  // (multe pontaje nu au jobul completat)
-  const { hours } = useLabourHours()
+  const [arhiva, setArhiva] = useState(false)
+  const veziArhiva = arhiva || (!job && finalizate.length > 0)
   // orele de pe tot proiectul: aproape toate pontajele stau pe proiect, nu pe job
+  const { hours } = useLabourHours()
   const ore = job ? hoursOf(hours, p.id).total : null
 
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
@@ -97,11 +99,32 @@ export function ProjectPageView({
       { kind: 'project', id: p.id, patch: { active: p.active } },
       () => setProjectActive(p.id, active),
     )
-  // lista de remedieri a jobului: încărcată mereu, pentru numărul de pe buton
+  /** Finalizează sau redeschide un job; proiectul urmează joburile. */
+  function setJobDone(j: JobWithKpis, done: boolean) {
+    const at = done ? new Date().toISOString() : null
+    save(
+      { kind: 'job', id: j.id, patch: { completed_at: at } },
+      { kind: 'job', id: j.id, patch: { completed_at: j.completed_at } },
+      () => setJobCompleted(j.id, at),
+    )
+    const rest = p.jobs.filter((x) => x.id !== j.id && !x.completed_at).length
+    if (done && rest === 0 && p.active) setActive(false)
+    if (!done && !p.active) setActive(true)
+    if (!done) {
+      setArhiva(false)
+      onSelect({ projectId: p.id, jobId: j.id })
+    }
+  }
+
   const snags = useSnags(p.id, job?.id ?? null)
-  const deschise = openCount(snags.items)
-  const [remedieri, setRemedieri] = useState(false)
   const [jobNou, setJobNou] = useState(false)
+  const x: JobExtras | null = job
+    ? {
+        remedieri: <Remedieri {...snags} />,
+        deschise: openCount(snags.items),
+        finalizare: <Finalizare key={job.id} active onSet={() => setJobDone(job, true)} />,
+      }
+    : null
 
   const perioada =
     p.start_date && p.end_date ? `${dataRo(p.start_date)} – ${dataRo(p.end_date)}` : null
@@ -112,25 +135,30 @@ export function ProjectPageView({
         title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
         pill={p.active ? undefined : <NeutralPill>Finalizat</NeutralPill>}
-        action={<Finalizare active={p.active} onSet={setActive} />}
       />
 
       {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
 
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
-        {job && (
+        {(job || finalizate.length > 0) && (
           <SegmentedControl
-            value={job.id}
-            onChange={(jobId) => onSelect({ projectId: p.id, jobId })}
-            options={p.jobs.map((j) => ({
-              value: j.id,
-              label: (
-                <span className="inline-flex items-center gap-1.5">
-                  {j.name}
-                  {trackerOf(j.id) && <CheckMark />}
-                </span>
-              ),
-            }))}
+            value={veziArhiva ? '__fin' : (job?.id ?? '')}
+            onChange={(v) => {
+              setArhiva(v === '__fin')
+              if (v !== '__fin') onSelect({ projectId: p.id, jobId: v })
+            }}
+            options={[
+              ...inLucru.map((j) => ({
+                value: j.id,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    {j.name}
+                    {trackerOf(j.id) && <CheckMark />}
+                  </span>
+                ),
+              })),
+              ...(finalizate.length ? [{ value: '__fin', label: `Finalizate · ${finalizate.length}` }] : []),
+            ]}
           />
         )}
         <button
@@ -140,20 +168,6 @@ export function ProjectPageView({
         >
           + Job
         </button>
-        {job && (
-          <div className="inline-flex shrink-0 rounded-[11px] bg-segment p-[3px]">
-            <button
-              type="button"
-              onClick={() => setRemedieri((x) => !x)}
-              aria-pressed={remedieri}
-              className={`rounded-chip px-3 py-1.5 text-row font-semibold whitespace-nowrap transition-colors duration-[120ms] ease-std ${
-                remedieri ? 'bg-paper-0 text-ink-1 shadow-seg' : 'text-ink-3 hover:text-ink-1'
-              }`}
-            >
-              Listă de remedieri{deschise > 0 ? ` · ${deschise}` : ''}
-            </button>
-          </div>
-        )}
       </div>
 
       {jobNou && (
@@ -162,28 +176,73 @@ export function ProjectPageView({
           onClose={() => setJobNou(false)}
           onDone={(id) => {
             setJobNou(false)
-            setRemedieri(false)
+            setArhiva(false)
+            if (!p.active) setActive(true)
             onJobAdded(id)
           }}
         />
       )}
 
-      {remedieri && job ? (
-        <Remedieri {...snags} />
+      {veziArhiva ? (
+        <JoburiFinalizate jobs={finalizate} onReopen={(j) => setJobDone(j, false)} />
+      ) : !job || !x ? (
+        <Card>
+          <EmptyState title="Proiectul nu are joburi" />
+        </Card>
       ) : tracker?.kind === 'fundatii' ? (
-        <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
+        <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'pozitii' ? (
-        <TrackerPozitii key={tracker.id} trackerId={tracker.id} hours={ore} />
+        <TrackerPozitii key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'zone' ? (
-        <TrackerZone key={tracker.id} trackerId={tracker.id} hours={ore} />
+        <TrackerZone key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
-        <TrackerV2 key={tracker.id} trackerId={tracker.id} />
+        <TrackerV2 key={tracker.id} trackerId={tracker.id} x={x} />
+      ) : (
+        <FaraTracker key={job.id} name={job.name} x={x} />
+      )}
+    </div>
+  )
+}
+
+/** Job fără tracker: fila Tracker (goală) și lista de remedieri. */
+function FaraTracker({ name, x }: { name: string; x: JobExtras }) {
+  const [fila, setFila] = useState<'tracker' | 'remedieri'>('tracker')
+  return (
+    <div>
+      <div className="mb-4">
+        <FileRow x={x}>
+          <SegmentedControl value={fila} onChange={setFila} options={[{ value: 'tracker', label: 'Tracker' }, remTab(x)]} />
+        </FileRow>
+      </div>
+      {fila === 'remedieri' ? (
+        x.remedieri
       ) : (
         <Card>
-          <EmptyState title={job ? `${job.name}: fără tracker încă` : 'Proiectul nu are joburi'} />
+          <EmptyState title={`${name}: fără tracker încă`} />
         </Card>
       )}
     </div>
+  )
+}
+
+/** Joburile finalizate ale proiectului, cu data și „Redeschide". */
+function JoburiFinalizate({ jobs, onReopen }: { jobs: JobWithKpis[]; onReopen: (j: JobWithKpis) => void }) {
+  return (
+    <Card title="Joburi finalizate">
+      <ul className="divide-y divide-line-1">
+        {jobs.map((j) => (
+          <li key={j.id} className="flex items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-row font-semibold text-ink-1">{j.name}</p>
+              <p className="text-sub text-ink-3">
+                finalizat {dataRo(new Date(j.completed_at!).toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' }))}
+              </p>
+            </div>
+            <Finalizare active={false} onSet={() => onReopen(j)} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 

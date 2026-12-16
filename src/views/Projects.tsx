@@ -84,6 +84,10 @@ function ProjectCard({
   // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
   const valoare = k.value
   const titlu = p.client ? `${p.client} - ${p.name}` : p.name
+  // joburile finalizate nu mai apar pe card (doar numărul lor), afară de proiectele finalizate
+  const gata = p.jobs.filter((j) => j.completed_at).length
+  const inLucru = p.jobs.filter((j) => !j.completed_at)
+  const lista = inLucru.length ? inLucru : p.jobs
 
   return (
     <Card onClick={onOpen} className="!p-5">
@@ -91,12 +95,12 @@ function ProjectCard({
       <p className="mt-0.5 text-sub text-ink-3">
         {p.jobs.length === 0
           ? 'niciun job încă'
-          : `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}`}
+          : `${p.jobs.length} ${p.jobs.length === 1 ? 'job' : 'joburi'}${gata ? ` · ${gata} ${gata === 1 ? 'finalizat' : 'finalizate'}` : ''}`}
       </p>
 
-      {p.jobs.length > 0 && (
+      {lista.length > 0 && (
         <ul className="mt-3 space-y-1">
-          {p.jobs.map((j) => (
+          {lista.map((j) => (
             <li key={j.id} className="flex justify-between gap-3 text-row text-ink-2">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate">{j.name}</span>

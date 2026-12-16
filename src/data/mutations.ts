@@ -467,3 +467,9 @@ export async function addProjectJob(
   }
   return data.id as string
 }
+
+/** Jobul finalizat (data de acum) sau redeschis (null). */
+export async function setJobCompleted(id: string, completedAt: string | null): Promise<void> {
+  const { error } = await supabase.from('jobs').update({ completed_at: completedAt }).eq('id', id)
+  if (error) throw error
+}
