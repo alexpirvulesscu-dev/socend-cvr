@@ -17,6 +17,7 @@ import { buildAlerts, type AlertTab, type AlertTone } from '../domain/alerts'
 import { DASH, compact, compactLei, dataRo, num, pct, puncte, zile } from '../lib/format'
 import {
   Card,
+  CheckMark,
   EmptyState,
   MarginRail,
   Pill,
@@ -70,7 +71,15 @@ function MiniStat({
  * proiectul în titlu („EM Grup - CHE Vidraru"), joburile dedesubt cu procentul
  * fiecăruia, apoi bara proiectului și banii. Nimic altceva.
  */
-function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) {
+function ProjectCard({
+  p,
+  onOpen,
+  trackerJobs,
+}: {
+  p: ProjectWithKpis
+  onOpen: () => void
+  trackerJobs: Set<string>
+}) {
   const k = p.kpis
   // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
   const valoare = k.value
@@ -89,7 +98,10 @@ function ProjectCard({ p, onOpen }: { p: ProjectWithKpis; onOpen: () => void }) 
         <ul className="mt-3 space-y-1">
           {p.jobs.map((j) => (
             <li key={j.id} className="flex justify-between gap-3 text-row text-ink-2">
-              <span className="truncate">{j.name}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{j.name}</span>
+                {trackerJobs.has(j.id) && <CheckMark />}
+              </span>
               <span className="shrink-0 tabular-nums text-ink-3">{pct(j.kpis.donePct)}</span>
             </li>
           ))}
@@ -118,8 +130,11 @@ export function ProjectsView({
   onOpen,
   onNew,
   patchEntity,
+  trackerJobs,
 }: {
   projects: ProjectWithKpis[]
+  /** joburile care au tracker: primesc o bifă pe card */
+  trackerJobs: Set<string>
   variations: VariationRow[]
   /** ordinea nouă a cardurilor intră în listă fără reîncărcare */
   patchEntity: (p: EntityPatch) => void
@@ -389,7 +404,7 @@ export function ProjectsView({
             getId={(p) => p.id}
             disabled={q.trim() !== ''}
             onReorder={reordoneaza}
-            render={(p) => <ProjectCard p={p} onOpen={() => onOpen({ projectId: p.id })} />}
+            render={(p) => <ProjectCard p={p} trackerJobs={trackerJobs} onOpen={() => onOpen({ projectId: p.id })} />}
           />
         </>
       )}
