@@ -1,32 +1,43 @@
-// Fila „Situații de lucrări": două butoane, beneficiar și subcontractor, cu
-// aceeași pagină. Sus cifrele, apoi tabelul cu măsurătorile (M1, M2...), iar
-// M1 deschide documentul, care se poate printa. La subcontractor, dedesubt,
-// plățile și reținerile.
+// Fila „Situații de lucrări", comună trackerelor cu bani: două butoane,
+// beneficiar și subcontractor, cu aceeași pagină. Sus cifrele, apoi tabelul cu
+// măsurătorile (M1, M2...), iar M1 deschide documentul, care se poate printa.
+// La subcontractor, dedesubt, plățile și reținerile. Trackerul își dă
+// rândurile prin `SitModel` (domain/situatii).
 import { useRef, useState } from 'react'
 import { Card, SegmentedControl } from '../../../components/ui'
 import { addMeasurement, addPayment, deleteMeasurement, deletePayment } from '../../../data/fundatii'
 import {
-  aditExec,
-  cifreComune,
+  bani,
   contract,
-  denLunga,
-  earned,
+  contracteIn,
   masAditCum,
   masCum,
   masOf,
-  pret,
   propunere,
   r2,
   valEarned,
   valMas,
   valMasCum,
   type Measurement,
+  type Payment,
   type Side,
-} from '../../../domain/fundatii'
+  type SitModel,
+} from '../../../domain/situatii'
 import { DASH, num, toNum } from '../../../lib/format'
 import { dt, nr } from '../tracker/bits'
-import { lei2 } from './Sumar'
-import { errMsg, type TF } from './state'
+
+const lei2 = (n: number) => `${num(n, 2)} lei`
+const errMsg = (e: unknown) =>
+  e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e))
+
+/** Ce primește fila: modelul și scrierile pentru măsurători și plăți. */
+export interface SitProps {
+  s: SitModel
+  trackerId: string
+  today: string
+  setMas: (mas: Measurement[]) => void
+  setPlati: (plati: Payment[]) => void
+}
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
@@ -48,8 +59,8 @@ interface Draft {
   manual: boolean
 }
 
-export function FSituatii({ t }: { t: TF }) {
-  const cfg = t.m.cfg
+export function Situatii(t: SitProps) {
+  const cfg = t.s.head
   const [side, setSide] = useState<Side>('client')
   return (
     <div className="space-y-4">
@@ -66,12 +77,12 @@ export function FSituatii({ t }: { t: TF }) {
   )
 }
 
-function Parte({ t, side }: { t: TF; side: Side }) {
-  const { m, data, today } = t
-  const cfg = m.cfg
+function Parte({ t, side }: { t: SitProps; side: Side }) {
+  const { s: m, today } = t
+  const cfg = m.head
   const sub = side === 'sub'
   const M = masOf(m, side)
-  const c = cifreComune(m)
+  const c = bani(m)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [docNr, setDocNr] = useState<number | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -110,7 +121,7 @@ function Parte({ t, side }: { t: TF; side: Side }) {
     const nrNou = (M[M.length - 1]?.nr ?? 0) + 1
     setBusy(true)
     try {
-      const row = await addMeasurement(data.tracker.id, {
+      const row = await addMeasurement(t.trackerId, {
         party: side,
         nr: nrNou,
         date_from: draft.de,
@@ -119,7 +130,7 @@ function Parte({ t, side }: { t: TF; side: Side }) {
         adit: sub ? {} : clean(draft.adit),
         manual: draft.manual,
       })
-      t.setData({ ...data, mas: [...data.mas, row] })
+      t.setMas([...m.mas, row])
       setDraft(null)
       setDocNr(nrNou)
       setErr(null)
@@ -134,7 +145,7 @@ function Parte({ t, side }: { t: TF; side: Side }) {
     setBusy(true)
     try {
       await deleteMeasurement(x.id)
-      t.setData({ ...data, mas: data.mas.filter((y) => y.id !== x.id) })
+      t.setMas(m.mas.filter((y) => y.id !== x.id))
       setDocNr(null)
     } catch (e) {
       setErr(`Nu s-a șters: ${errMsg(e)}`)
@@ -184,7 +195,7 @@ function Parte({ t, side }: { t: TF; side: Side }) {
           <table className="w-full text-row">
             <thead>
               <tr>
-                <th className={th}>Tip fundație</th>
+                <th className={th}>{m.colLabel}</th>
                 <th className={`${th} !text-right`}>Preț (lei)</th>
                 <th className={`${th} !text-right`}>Contract</th>
                 {M.map((x) => (
@@ -206,24 +217,24 @@ function Parte({ t, side }: { t: TF; side: Side }) {
               </tr>
             </thead>
             <tbody>
-              {cfg.tipuri.map((x) => {
+              {m.lines.map((x) => {
                 const k = masCum(m, side, x.id)
-                const e = earned(m, side, x.id)
+                const e = m.earned(side, x.id)
                 return (
                   <tr key={x.id}>
                     <td className={td}>
-                      <span className="font-semibold text-ink-1">{x.eticheta ?? x.id}</span>
-                      {!x.eticheta && <span className="text-ink-2 max-sm:hidden"> · {x.nume}</span>}
+                      <span className="font-semibold text-ink-1">{x.short}</span>
+                      {x.sub && <span className="text-ink-2 max-sm:hidden"> · {x.sub}</span>}
                     </td>
-                    <td className={`${td} text-right tabular-nums`}>{num(pret(cfg, side, x.id), 2)}</td>
-                    <td className={`${td} text-right tabular-nums`}>{x.buc}</td>
+                    <td className={`${td} text-right tabular-nums`}>{num(x.pret[side], 2)}</td>
+                    <td className={`${td} text-right tabular-nums`}>{nr(x.cant)}</td>
                     {M.map((y) => (
                       <td key={y.id} className={`${td} text-right tabular-nums`}>
                         {y.lines[x.id] ? nr(y.lines[x.id]) : <span className="text-ink-4">·</span>}
                       </td>
                     ))}
                     <td className={`${td} text-right font-semibold tabular-nums`}>{nr(k)}</td>
-                    <td className={`${td} text-right tabular-nums`}>{nr(r2(x.buc - k))}</td>
+                    <td className={`${td} text-right tabular-nums`}>{nr(m.rq(x.cant - k))}</td>
                     <td className={`${td} text-right tabular-nums`}>
                       {nr(e)}
                       {k > e && <span className="ml-1.5 rounded-pill bg-warn-bg px-1.5 py-0.5 text-meta font-semibold text-warn-pill">avans</span>}
@@ -249,7 +260,7 @@ function Parte({ t, side }: { t: TF; side: Side }) {
                       ))}
                       <td className={`${td} text-right font-semibold tabular-nums`}>{nr(k)}</td>
                       <td className={`${td} text-right tabular-nums`}>{nr(r2(x.cant - k))}</td>
-                      <td className={`${td} text-right tabular-nums`}>{nr(aditExec(m, x.id))}</td>
+                      <td className={`${td} text-right tabular-nums`}>{nr(m.aditExec(x.id))}</td>
                     </tr>
                   )
                 })}
@@ -300,7 +311,7 @@ function DraftCard({
   busy,
   onSave,
 }: {
-  t: TF
+  t: SitProps
   side: Side
   nrNou: number
   draft: Draft
@@ -308,17 +319,17 @@ function DraftCard({
   busy: boolean
   onSave: () => void
 }) {
-  const { m, today } = t
-  const cfg = m.cfg
+  const { s: m, today } = t
+  const cfg = m.head
   const edit = side === 'sub'
   let total = 0
   let cantTot = 0
-  const rows = cfg.tipuri.map((x) => {
+  const rows = m.lines.map((x) => {
     const v = draft.lines[x.id] ?? 0
-    const val = r2(v * pret(cfg, side, x.id))
+    const val = r2(v * x.pret[side])
     total += val
     cantTot += Math.abs(v)
-    return { x, v, val, e: earned(m, side, x.id, draft.pana), c: masCum(m, side, x.id) }
+    return { x, v, val, e: m.earned(side, x.id, draft.pana), c: masCum(m, side, x.id) }
   })
   const arows =
     side === 'client'
@@ -357,7 +368,7 @@ function DraftCard({
         <table className="w-full text-row">
           <thead>
             <tr>
-              <th className={th}>Tip fundație</th>
+              <th className={th}>{m.colLabel}</th>
               <th className={`${th} !text-right`}>Executat la {dt(draft.pana)}</th>
               <th className={`${th} !text-right`}>Măsurat anterior</th>
               <th className={`${th} !text-right`}>Acum</th>
@@ -368,8 +379,8 @@ function DraftCard({
             {rows.map(({ x, v, val, e, c }) => (
               <tr key={x.id}>
                 <td className={td}>
-                  <span className="font-semibold text-ink-1">{x.eticheta ?? x.id}</span>
-                  {!x.eticheta && <span className="text-ink-2 max-sm:hidden"> · {x.nume}</span>}
+                  <span className="font-semibold text-ink-1">{x.short}</span>
+                  {x.sub && <span className="text-ink-2 max-sm:hidden"> · {x.sub}</span>}
                 </td>
                 <td className={`${td} text-right tabular-nums`}>{nr(e)}</td>
                 <td className={`${td} text-right tabular-nums`}>{nr(c)}</td>
@@ -381,11 +392,11 @@ function DraftCard({
                       )}
                       <input
                         type="number"
-                        step={0.5}
+                        step={m.step}
                         value={v}
                         aria-label={`Cantitate acum ${x.id}`}
                         onChange={(ev) =>
-                          setDraft({ ...draft, lines: { ...draft.lines, [x.id]: r2(toNum(ev.target.value)) }, manual: true })
+                          setDraft({ ...draft, lines: { ...draft.lines, [x.id]: m.rq(toNum(ev.target.value)) }, manual: true })
                         }
                         className="h-9 w-24 rounded-btn border border-line-2 bg-paper-0 px-2 text-right tabular-nums focus:border-accent"
                       />
@@ -403,7 +414,7 @@ function DraftCard({
                   <span className="font-semibold text-ink-1">Adițional</span>
                   <span className="text-ink-2"> · {x.label}</span>
                 </td>
-                <td className={`${td} text-right tabular-nums`}>{nr(aditExec(m, x.id, draft.pana))}</td>
+                <td className={`${td} text-right tabular-nums`}>{nr(m.aditExec(x.id, draft.pana))}</td>
                 <td className={`${td} text-right tabular-nums`}>{nr(masAditCum(m, x.id))}</td>
                 <td className={`${td} text-right font-semibold tabular-nums`}>{nr(v)}</td>
                 <td className={`${td} text-right tabular-nums`}>{num(val, 2)}</td>
@@ -421,7 +432,7 @@ function DraftCard({
         </table>
       </div>
       {cantTot === 0 && (
-        <p className="mt-3 text-row text-ink-3">{side === 'client' ? 'Nicio fundație completă de măsurat.' : 'Nimic nou de măsurat.'}</p>
+        <p className="mt-3 text-row text-ink-3">{side === 'client' ? m.nimicClient : 'Nimic nou de măsurat.'}</p>
       )}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" className={btn} onClick={() => setDraft(null)}>
@@ -445,7 +456,7 @@ function Doc({
   onDelete,
   onClose,
 }: {
-  t: TF
+  t: SitProps
   side: Side
   x: Measurement
   last: boolean
@@ -453,12 +464,12 @@ function Doc({
   onDelete: () => void
   onClose: () => void
 }) {
-  const { m } = t
-  const cfg = m.cfg
+  const m = t.s
+  const cfg = m.head
   const sub = side === 'sub'
   const ref = useRef<HTMLDivElement>(null)
   const [armed, setArmed] = useState(false)
-  const contracte = [...new Set(cfg.tipuri.filter((y) => x.lines[y.id]).map((y) => cfg.contracteSub[y.ctr]))]
+  const contracte = contracteIn(m, x)
   let i = 0
   const cell = 'border border-[#d8d7cc] px-2 py-1.5'
 
@@ -514,7 +525,7 @@ function Doc({
             {sub ? 'SITUAȚIE DE PLATĂ' : 'SITUAȚIE DE LUCRĂRI'} - MĂSURĂTOAREA {x.nr}
           </h4>
           <p className="text-center text-ink-3">
-            {sub ? `Conform Contract nr ${contracte.join(' și nr ')}` : 'Prețuri în lei, fără TVA'}
+            {sub && contracte.length ? `Conform Contract nr ${contracte.join(' și nr ')}` : 'Prețuri în lei, fără TVA'}
           </p>
           <div className="meta my-3 flex flex-wrap justify-between gap-2">
             <span>
@@ -543,18 +554,18 @@ function Doc({
               </tr>
             </thead>
             <tbody>
-              {cfg.tipuri.map((y) => {
+              {m.lines.map((y) => {
                 const v = x.lines[y.id] ?? 0
                 i++
                 return (
                   <tr key={y.id}>
                     <td className={cell}>{i}</td>
-                    <td className={cell}>{denLunga(y)}</td>
-                    <td className={cell}>buc</td>
-                    <td className={`${cell} r text-right tabular-nums`}>{y.buc}</td>
+                    <td className={cell}>{y.den}</td>
+                    <td className={cell}>{y.um}</td>
+                    <td className={`${cell} r text-right tabular-nums`}>{nr(y.cant)}</td>
                     <td className={`${cell} r text-right tabular-nums`}>{v ? nr(v) : ''}</td>
-                    <td className={`${cell} r text-right tabular-nums`}>{num(pret(cfg, side, y.id), 2)}</td>
-                    <td className={`${cell} r text-right tabular-nums`}>{v ? num(r2(v * pret(cfg, side, y.id)), 2) : ''}</td>
+                    <td className={`${cell} r text-right tabular-nums`}>{num(y.pret[side], 2)}</td>
+                    <td className={`${cell} r text-right tabular-nums`}>{v ? num(r2(v * y.pret[side]), 2) : ''}</td>
                   </tr>
                 )
               })}
@@ -631,8 +642,9 @@ function Doc({
 }
 
 /** Plăți și rețineri către subcontractor: o listă și un formular. */
-function Plati({ t }: { t: TF }) {
-  const { data, today } = t
+function Plati({ t }: { t: SitProps }) {
+  const { today } = t
+  const plati = t.s.plati
   const [date, setDate] = useState(today)
   const [tip, setTip] = useState('plata')
   const [suma, setSuma] = useState('')
@@ -640,7 +652,7 @@ function Plati({ t }: { t: TF }) {
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [armed, setArmed] = useState<string | null>(null)
-  const list = [...data.plati].sort((a, b) => a.pay_date.localeCompare(b.pay_date))
+  const list = [...plati].sort((a, b) => a.pay_date.localeCompare(b.pay_date))
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -651,14 +663,14 @@ function Plati({ t }: { t: TF }) {
     }
     setBusy(true)
     try {
-      const row = await addPayment(data.tracker.id, {
+      const row = await addPayment(t.trackerId, {
         kind: tip === 'plata' ? 'plata' : 'retinere',
         reason: tip === 'plata' ? null : tip,
         pay_date: date,
         amount: s,
         note: nota.trim() || null,
       })
-      t.setData({ ...data, plati: [...data.plati, row] })
+      t.setPlati([...plati, row])
       setSuma('')
       setNota('')
       setErr(null)
@@ -678,7 +690,7 @@ function Plati({ t }: { t: TF }) {
     setArmed(null)
     try {
       await deletePayment(id)
-      t.setData({ ...data, plati: data.plati.filter((x) => x.id !== id) })
+      t.setPlati(plati.filter((x) => x.id !== id))
     } catch (e) {
       setErr(`Nu s-a șters: ${errMsg(e)}`)
     }

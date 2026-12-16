@@ -3,11 +3,11 @@
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
 import { useFundatii, type FundatiiData } from '../../../data/fundatii'
-import { totalBuc } from '../../../domain/fundatii'
+import { sitOf, totalBuc } from '../../../domain/fundatii'
 import { dt } from '../tracker/bits'
 import { FGrila } from './Grila'
 import { FHarta } from './Harta'
-import { FSituatii } from './Situatii'
+import { Situatii } from '../comun/Situatii'
 import { FSumar } from './Sumar'
 import { useTF } from './state'
 
@@ -61,7 +61,15 @@ function Ecran({
       {fila === 'sumar' && <FSumar t={t} hours={hours} />}
       {fila === 'tracker' && <FGrila t={t} />}
       {fila === 'harta' && <FHarta t={t} />}
-      {fila === 'situatii' && <FSituatii t={t} />}
+      {fila === 'situatii' && (
+        <Situatii
+          s={sitOf(t.m)}
+          trackerId={data.tracker.id}
+          today={t.today}
+          setMas={(mas) => setData({ ...data, mas })}
+          setPlati={(plati) => setData({ ...data, plati })}
+        />
+      )}
     </div>
   )
 }

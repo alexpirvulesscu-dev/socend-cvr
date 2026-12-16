@@ -16,8 +16,9 @@ export interface MapItem {
   done: string[]
 }
 
-export interface FundatiiData {
-  tracker: { id: string; project_id: string; job_id: string | null; name: string; config: FConfig }
+/** Datele unui tracker cu bani (Fundații, Poziții): aceleași tabele, alt `config`. */
+export interface FundatiiData<C = FConfig> {
+  tracker: { id: string; project_id: string; job_id: string | null; name: string; config: C }
   cells: Cell[]
   mas: Measurement[]
   plati: Payment[]
@@ -37,7 +38,7 @@ const toAdit = (r: { id: string; label: string; um: string; cant: number | null;
   pu: Number(r.pu ?? 0),
 })
 
-async function fetchAll(id: string): Promise<FundatiiData> {
+async function fetchAll<C>(id: string): Promise<FundatiiData<C>> {
   const [t, c, m, p, a, h] = await Promise.all([
     supabase.from('cvr_trackers').select('id, project_id, job_id, name, config').eq('id', id).single(),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
@@ -48,7 +49,7 @@ async function fetchAll(id: string): Promise<FundatiiData> {
   ])
   for (const r of [t, c, m, p, a, h]) if (r.error) throw r.error
   return {
-    tracker: t.data as FundatiiData['tracker'],
+    tracker: t.data as FundatiiData<C>['tracker'],
     cells: ((c.data ?? []) as Cell[]).map((z) => ({ ...z, qty: Number(z.qty) })),
     mas: (m.data ?? []) as Measurement[],
     plati: ((p.data ?? []) as Payment[]).map((z) => ({ ...z, amount: Number(z.amount) })),
@@ -57,12 +58,12 @@ async function fetchAll(id: string): Promise<FundatiiData> {
   }
 }
 
-export function useFundatii(id: string) {
-  const [data, setData] = useState<FundatiiData | null>(null)
+export function useFundatii<C = FConfig>(id: string) {
+  const [data, setData] = useState<FundatiiData<C> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const reload = useCallback(async () => {
     try {
-      setData(await fetchAll(id))
+      setData(await fetchAll<C>(id))
       setError(null)
     } catch (e) {
       setError(msg(e))
@@ -74,7 +75,7 @@ export function useFundatii(id: string) {
   return { data, error, reload, setData }
 }
 
-export async function saveConfig(trackerId: string, config: FConfig): Promise<void> {
+export async function saveConfig(trackerId: string, config: object): Promise<void> {
   const { error } = await supabase.from('cvr_trackers').update({ config }).eq('id', trackerId)
   if (error) throw error
 }

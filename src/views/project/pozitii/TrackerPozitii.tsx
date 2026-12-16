@@ -1,0 +1,193 @@
+// Trackerul „Poziții din ofertă" (primul: R09-R18 BESS Potlogi). File: Sumar,
+// Tracker (grila pe zile, pe pozițiile ofertei), Hartă (gri: jobul nu are) și
+// Situații de lucrări. Datele: aceleași tabele ca Fundații (0044, 0046).
+import { useState } from 'react'
+import { Card, ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
+import { useFundatii } from '../../../data/fundatii'
+import {
+  antCap,
+  capTitlu,
+  done,
+  lKey,
+  linii,
+  progCap,
+  progLin,
+  progres,
+  rowDone,
+  sitOf,
+  terminate,
+  type PConfig,
+} from '../../../domain/pozitii'
+import { bani } from '../../../domain/situatii'
+import { DASH, num, pct } from '../../../lib/format'
+import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
+import { Grila } from '../comun/Grila'
+import { Situatii } from '../comun/Situatii'
+import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
+import { useTP, type PData, type TP } from './state'
+
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii'
+
+const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
+const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
+
+export function TrackerPozitii({ trackerId, hours }: { trackerId: string; hours: number | null }) {
+  const { data, error, reload, setData } = useFundatii<PConfig>(trackerId)
+  if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
+  if (!data) return <Skeleton className="h-64 w-full" />
+  return <Ecran data={data} setData={setData} hours={hours} />
+}
+
+function Ecran({ data, setData, hours }: { data: PData; setData: (d: PData) => void; hours: number | null }) {
+  const t = useTP(data, setData)
+  const [fila, setFila] = useState<Fila>('sumar')
+  const cfg = data.tracker.config
+
+  return (
+    <div>
+      <div className="mb-4 space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          <NeutralPill>Beneficiar {cfg.client}</NeutralPill>
+          <NeutralPill>Subcontractor {cfg.sub}</NeutralPill>
+          <NeutralPill>
+            {linii(cfg).length} poziții, {cfg.capitole.length} capitole
+          </NeutralPill>
+          <NeutralPill>Început {dt(cfg.start)}</NeutralPill>
+        </div>
+        <div className="overflow-x-auto">
+          <SegmentedControl
+            value={fila}
+            onChange={setFila}
+            options={[
+              { value: 'sumar', label: 'Sumar' },
+              { value: 'tracker', label: 'Tracker' },
+              { value: 'harta', label: 'Hartă', disabled: true },
+              { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
+            ]}
+          />
+        </div>
+      </div>
+
+      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'tracker' && <PGrila t={t} />}
+      {fila === 'situatii' && (
+        <Situatii
+          s={sitOf(t.m)}
+          trackerId={data.tracker.id}
+          today={t.today}
+          setMas={(mas) => setData({ ...data, mas })}
+          setPlati={(plati) => setData({ ...data, plati })}
+        />
+      )}
+    </div>
+  )
+}
+
+function Sumar({ t, hours }: { t: TP; hours: number | null }) {
+  const { m } = t
+  const cfg = m.cfg
+  const c = bani(sitOf(m))
+  const p = progres(m)
+  const n = terminate(m)
+  const nt = linii(cfg).length
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile label="Progres" value={pct(p)} bar={p} sub={`media celor ${nt} poziții`} />
+        <Tile label="Poziții terminate" value={`${n} / ${nt}`} bar={nt ? n / nt : 0} />
+        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
+        <MarjaTile c={c} client={cfg.client} />
+      </div>
+
+      <BaniCards c={c} client={cfg.client} sub={cfg.sub} />
+
+      <Card title="Progres pe capitole">
+        <div className="-mx-2.5 overflow-x-auto">
+          <table className="w-full text-row">
+            <thead>
+              <tr>
+                <th className={th}>Capitol</th>
+                {cfg.feluri.map(([, nume]) => (
+                  <th key={nume} className={`${th} !text-center`}>
+                    {nume}
+                  </th>
+                ))}
+                <th className={`${th} !text-right`}>Progres</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cfg.capitole.map((k) => (
+                <tr key={k.id}>
+                  <td className={td}>
+                    <span className="font-semibold text-ink-1">{k.nume}</span>
+                    {k.plan && <span className="block text-sub text-ink-3">{k.plan}</span>}
+                  </td>
+                  {cfg.feluri.map(([fel]) => {
+                    const l = k.linii.find((x) => x.fel === fel)
+                    return (
+                      <td key={fel} className={`${td} text-center`}>
+                        {l ? (
+                          <span title={`${nr(done(m, l.id))} din ${nr(l.cant)} ${l.um}`}>
+                            <PctPill p={progLin(m, l.id)} />
+                          </span>
+                        ) : (
+                          <span className="text-ink-4">{DASH}</span>
+                        )}
+                      </td>
+                    )
+                  })}
+                  <td className={`${td} text-right`}>
+                    <DonutPct p={progCap(m, k)} title={`${k.nume}: ${pct(progCap(m, k))}`} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Documente oferte={cfg.oferte} />
+    </div>
+  )
+}
+
+function PGrila({ t }: { t: TP }) {
+  const { m, data } = t
+  const cfg = m.cfg
+  return (
+    <Grila
+      g={{
+        start: cfg.start,
+        today: t.today,
+        cells: data.cells,
+        v: m.v,
+        hint: 'Scrie un număr, de exemplu 2,5.',
+        groups: cfg.capitole.map((k) => ({
+          id: k.id,
+          label: capTitlu(k),
+          title: capTitlu(k),
+          pct: progCap(m, k),
+          ant: antCap(m, k),
+          rows: k.linii.map((l) => ({
+            key: lKey(l.id),
+            label: l.scurt,
+            det: `${num(l.pu, 2)} lei / ${l.um}`,
+            um: l.um,
+            cant: l.cant,
+            full: `${k.nume} · ${l.scurt}`,
+            qty: { id: l.id, value: l.cant },
+          })),
+        })),
+        progress: { n: terminate(m), nt: linii(cfg).length, unit: 'poziții terminate', p: progres(m) },
+        rowDone: (key) => rowDone(m, key),
+        setCell: t.setCell,
+        setQty: t.setQty,
+        adit: {
+          trackerId: data.tracker.id,
+          list: data.adit,
+          set: (adit, cells) => t.setData({ ...data, adit, cells: cells ?? data.cells }),
+        },
+      }}
+    />
+  )
+}

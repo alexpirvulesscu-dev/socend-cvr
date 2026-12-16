@@ -8,6 +8,7 @@
 //  5. Progresul se numără: faze terminate / (fundații x faze). Nu se cântărește în bani.
 //  6. Rest de plată = măsurat - plăți - rețineri.
 import { tot, valOf, type Cell, type Values } from './trackerV2'
+import type { SitModel } from './situatii'
 
 export type Faza = 'armare' | 'cofrare' | 'piese' | 'talpa' | 'cuzinet'
 export type Side = 'client' | 'sub'
@@ -299,3 +300,30 @@ export function cifreComune(m: FModel) {
 }
 
 export type { Cell }
+
+/** Trackerul de fundații văzut de situațiile de lucrări (rânduri = tipuri, în bucăți). */
+export function sitOf(m: FModel): SitModel {
+  const cfg = m.cfg
+  return {
+    head: { proiect: cfg.proiect, job: cfg.job, client: cfg.client, sub: cfg.sub, start: cfg.start, semnaturi: cfg.semnaturi },
+    colLabel: 'Tip fundație',
+    lines: cfg.tipuri.map((t) => ({
+      id: t.id,
+      short: t.eticheta ?? t.id,
+      sub: t.eticheta ? undefined : t.nume,
+      den: denLunga(t),
+      um: 'buc',
+      cant: t.buc,
+      pret: { client: t.pretADC, sub: t.pretSub },
+      ctr: cfg.contracteSub[t.ctr],
+    })),
+    earned: (side, id, asOf) => earned(m, side, id, asOf),
+    adit: m.adit,
+    aditExec: (id, asOf) => aditExec(m, id, asOf),
+    mas: m.mas,
+    plati: m.plati,
+    rq: r2,
+    step: 0.5,
+    nimicClient: 'Nicio fundație completă de măsurat.',
+  }
+}
