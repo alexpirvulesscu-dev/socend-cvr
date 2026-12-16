@@ -1,13 +1,19 @@
 // Pagina unui proiect: numele lui sus, joburile ca file, iar sub ele trackerul
-// jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Nimic altceva.
-// Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
-import type { ProjectWithKpis } from '../data/projects'
+// jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Lângă joburi,
+// lista de remedieri a proiectului; în colțul de sus, butonul discret care îl
+// trece la Finalizate. Lista de proiecte rămâne în urmă (butonul „Proiecte").
+import { useEffect, useMemo, useState } from 'react'
+import type { EntityPatch, ProjectWithKpis } from '../data/projects'
+import { setProjectActive } from '../data/mutations'
+import { makeSave } from '../data/save'
+import { openCount, useSnags } from '../data/snags'
 import { dataRo } from '../lib/format'
 import {
   BackLink,
   Card,
   CheckMark,
   EmptyState,
+  NeutralPill,
   SegmentedControl,
 } from '../components/ui'
 import { PageHeader } from '../components/Shell'
@@ -15,12 +21,40 @@ import type { Selection } from '../lib/selection'
 import { TrackerV2 } from './project/tracker/TrackerV2'
 import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
 import { hoursOf, useLabourHours } from '../data/labour'
+import { Remedieri } from './project/Remedieri'
+
+/** Trece proiectul la Finalizate (sau înapoi). Discret, cu confirmare în doi pași. */
+function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolean) => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 4000)
+    return () => clearTimeout(t)
+  }, [armed])
+  const press = () => {
+    if (!armed) return setArmed(true)
+    setArmed(false)
+    onSet(!active)
+  }
+  return (
+    <button
+      type="button"
+      onClick={press}
+      className={`rounded-btn px-3 py-1.5 text-row font-semibold transition-colors duration-[120ms] ease-std ${
+        armed ? 'bg-pos-bg text-pos-pill' : 'text-ink-3 hover:bg-paper-1 hover:text-ink-1'
+      }`}
+    >
+      {armed ? 'Sigur? Apasă din nou' : active ? 'Marchează finalizat' : 'Redeschide'}
+    </button>
+  )
+}
 
 export function ProjectPageView({
   p,
   sel,
   onSelect,
   onBack,
+  patchEntity,
   trackers = [],
   backLabel = 'Proiecte',
 }: {
@@ -28,6 +62,7 @@ export function ProjectPageView({
   sel: Selection
   onSelect: (sel: Selection) => void
   onBack: () => void
+  patchEntity: (patch: EntityPatch) => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
   trackers?: { id: string; project_id: string; job_id: string | null; kind: string }[]
   backLabel?: string
@@ -45,6 +80,18 @@ export function ProjectPageView({
   const { hours } = useLabourHours()
   const ore = !job ? null : p.jobs.length === 1 ? hoursOf(hours, p.id).total : (hours.byJob[job.id] ?? null)
 
+  const save = useMemo(() => makeSave(patchEntity), [patchEntity])
+  const setActive = (active: boolean) =>
+    save(
+      { kind: 'project', id: p.id, patch: { active } },
+      { kind: 'project', id: p.id, patch: { active: p.active } },
+      () => setProjectActive(p.id, active),
+    )
+  // lista de remedieri: încărcată mereu, pentru numărul de pe buton
+  const snags = useSnags(p.id)
+  const deschise = openCount(snags.items)
+  const [remedieri, setRemedieri] = useState(false)
+
   const perioada =
     p.start_date && p.end_date ? `${dataRo(p.start_date)} – ${dataRo(p.end_date)}` : null
 
@@ -53,15 +100,20 @@ export function ProjectPageView({
       <PageHeader
         title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
+        pill={p.active ? undefined : <NeutralPill>Finalizat</NeutralPill>}
+        action={<Finalizare active={p.active} onSet={setActive} />}
       />
 
       {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
 
-      {job && (
-        <div className="mb-5 overflow-x-auto">
+      <div className="mb-5 flex items-center gap-2 overflow-x-auto">
+        {job && (
           <SegmentedControl
-            value={job.id}
-            onChange={(jobId) => onSelect({ projectId: p.id, jobId })}
+            value={remedieri ? '' : job.id}
+            onChange={(jobId) => {
+              setRemedieri(false)
+              onSelect({ projectId: p.id, jobId })
+            }}
             options={p.jobs.map((j) => ({
               value: j.id,
               label: (
@@ -72,10 +124,24 @@ export function ProjectPageView({
               ),
             }))}
           />
+        )}
+        <div className="inline-flex shrink-0 rounded-[11px] bg-segment p-[3px]">
+          <button
+            type="button"
+            onClick={() => setRemedieri((x) => !x)}
+            aria-pressed={remedieri}
+            className={`rounded-chip px-3 py-1.5 text-row font-semibold whitespace-nowrap transition-colors duration-[120ms] ease-std ${
+              remedieri ? 'bg-paper-0 text-ink-1 shadow-seg' : 'text-ink-3 hover:text-ink-1'
+            }`}
+          >
+            Listă de remedieri{deschise > 0 ? ` · ${deschise}` : ''}
+          </button>
         </div>
-      )}
+      </div>
 
-      {tracker?.kind === 'fundatii' ? (
+      {remedieri ? (
+        <Remedieri {...snags} />
+      ) : tracker?.kind === 'fundatii' ? (
         <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
       ) : tracker ? (
         <TrackerV2 key={tracker.id} trackerId={tracker.id} />
