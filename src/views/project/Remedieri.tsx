@@ -1,4 +1,4 @@
-// Lista de remedieri a proiectului: un rând = un lucru de reparat și locul lui.
+// Lista de remedieri a jobului: un rând = un lucru de reparat și locul lui.
 // Cele deschise sus, cele rezolvate jos, tăiate. Bifa le mută dintr-o parte în alta.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Card, EmptyState, ErrorStrip, Skeleton } from '../../components/ui'

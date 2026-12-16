@@ -1,19 +1,23 @@
 // Pagina unui proiect: numele lui sus, joburile ca file, iar sub ele trackerul
 // jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Lângă joburi,
-// lista de remedieri a proiectului; în colțul de sus, butonul discret care îl
-// trece la Finalizate. Lista de proiecte rămâne în urmă (butonul „Proiecte").
+// butonul de job nou și lista de remedieri a jobului ales; în colțul de sus,
+// butonul discret care trece proiectul la Finalizate. Lista de proiecte rămâne în urmă (butonul „Proiecte").
 import { useEffect, useMemo, useState } from 'react'
 import type { EntityPatch, ProjectWithKpis } from '../data/projects'
-import { setProjectActive } from '../data/mutations'
+import { addProjectJob, setProjectActive } from '../data/mutations'
 import { makeSave } from '../data/save'
 import { openCount, useSnags } from '../data/snags'
-import { dataRo } from '../lib/format'
+import { dataRo, toNum } from '../lib/format'
+import { toast } from '../components/Toast'
 import {
   BackLink,
   Card,
   CheckMark,
   EmptyState,
+  GhostButton,
+  Modal,
   NeutralPill,
+  PrimaryButton,
   SegmentedControl,
 } from '../components/ui'
 import { PageHeader } from '../components/Shell'
@@ -57,6 +61,7 @@ export function ProjectPageView({
   onSelect,
   onBack,
   patchEntity,
+  onJobAdded,
   trackers = [],
   backLabel = 'Proiecte',
 }: {
@@ -65,6 +70,8 @@ export function ProjectPageView({
   onSelect: (sel: Selection) => void
   onBack: () => void
   patchEntity: (patch: EntityPatch) => void
+  /** după un job nou: recitește proiectele și deschide jobul */
+  onJobAdded: (jobId: string) => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
   trackers?: { id: string; project_id: string; job_id: string | null; kind: string }[]
   backLabel?: string
@@ -90,10 +97,11 @@ export function ProjectPageView({
       { kind: 'project', id: p.id, patch: { active: p.active } },
       () => setProjectActive(p.id, active),
     )
-  // lista de remedieri: încărcată mereu, pentru numărul de pe buton
-  const snags = useSnags(p.id)
+  // lista de remedieri a jobului: încărcată mereu, pentru numărul de pe buton
+  const snags = useSnags(p.id, job?.id ?? null)
   const deschise = openCount(snags.items)
   const [remedieri, setRemedieri] = useState(false)
+  const [jobNou, setJobNou] = useState(false)
 
   const perioada =
     p.start_date && p.end_date ? `${dataRo(p.start_date)} – ${dataRo(p.end_date)}` : null
@@ -112,11 +120,8 @@ export function ProjectPageView({
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {job && (
           <SegmentedControl
-            value={remedieri ? '' : job.id}
-            onChange={(jobId) => {
-              setRemedieri(false)
-              onSelect({ projectId: p.id, jobId })
-            }}
+            value={job.id}
+            onChange={(jobId) => onSelect({ projectId: p.id, jobId })}
             options={p.jobs.map((j) => ({
               value: j.id,
               label: (
@@ -128,21 +133,42 @@ export function ProjectPageView({
             }))}
           />
         )}
-        <div className="inline-flex shrink-0 rounded-[11px] bg-segment p-[3px]">
-          <button
-            type="button"
-            onClick={() => setRemedieri((x) => !x)}
-            aria-pressed={remedieri}
-            className={`rounded-chip px-3 py-1.5 text-row font-semibold whitespace-nowrap transition-colors duration-[120ms] ease-std ${
-              remedieri ? 'bg-paper-0 text-ink-1 shadow-seg' : 'text-ink-3 hover:text-ink-1'
-            }`}
-          >
-            Listă de remedieri{deschise > 0 ? ` · ${deschise}` : ''}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setJobNou(true)}
+          className="shrink-0 rounded-btn px-3 py-1.5 text-row font-semibold whitespace-nowrap text-ink-3 transition-colors duration-[120ms] ease-std hover:bg-paper-1 hover:text-ink-1"
+        >
+          + Job
+        </button>
+        {job && (
+          <div className="inline-flex shrink-0 rounded-[11px] bg-segment p-[3px]">
+            <button
+              type="button"
+              onClick={() => setRemedieri((x) => !x)}
+              aria-pressed={remedieri}
+              className={`rounded-chip px-3 py-1.5 text-row font-semibold whitespace-nowrap transition-colors duration-[120ms] ease-std ${
+                remedieri ? 'bg-paper-0 text-ink-1 shadow-seg' : 'text-ink-3 hover:text-ink-1'
+              }`}
+            >
+              Listă de remedieri{deschise > 0 ? ` · ${deschise}` : ''}
+            </button>
+          </div>
+        )}
       </div>
 
-      {remedieri ? (
+      {jobNou && (
+        <JobNou
+          projectId={p.id}
+          onClose={() => setJobNou(false)}
+          onDone={(id) => {
+            setJobNou(false)
+            setRemedieri(false)
+            onJobAdded(id)
+          }}
+        />
+      )}
+
+      {remedieri && job ? (
         <Remedieri {...snags} />
       ) : tracker?.kind === 'fundatii' ? (
         <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
@@ -158,5 +184,60 @@ export function ProjectPageView({
         </Card>
       )}
     </div>
+  )
+}
+
+const azi = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' })
+const field =
+  'mt-1 block h-10 w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-normal text-ink-1 hover:border-line-3 focus:border-accent'
+
+/** Job nou: nume, valoare, început și sfârșit. Trackerul se adaugă după. */
+function JobNou({ projectId, onClose, onDone }: { projectId: string; onClose: () => void; onDone: (id: string) => void }) {
+  const [name, setName] = useState('')
+  const [value, setValue] = useState('')
+  const [start, setStart] = useState(azi())
+  const [end, setEnd] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ok = name.trim() && start && end && end >= start
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ok) return
+    setBusy(true)
+    try {
+      onDone(await addProjectJob(projectId, { name: name.trim(), value: toNum(value) || 0, startDate: start, endDate: end }))
+    } catch (err) {
+      toast(`Nu s-a salvat: ${err instanceof Error ? err.message : ((err as { message?: string })?.message ?? err)}`)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Job nou" onClose={onClose}>
+      <form onSubmit={save} className="space-y-3">
+        <label className="block text-sub font-semibold text-ink-2">
+          Nume job
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} className={field} />
+        </label>
+        <label className="block text-sub font-semibold text-ink-2">
+          Valoare (lei)
+          <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" className={`${field} tabular-nums`} />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sub font-semibold text-ink-2">
+            Început
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={field} />
+          </label>
+          <label className="block text-sub font-semibold text-ink-2">
+            Sfârșit
+            <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} className={field} />
+          </label>
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <GhostButton onClick={onClose}>Renunță</GhostButton>
+          <PrimaryButton type="submit" disabled={!ok || busy}>
+            {busy ? 'Se salvează…' : 'Adaugă jobul'}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Modal>
   )
 }

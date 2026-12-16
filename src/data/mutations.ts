@@ -428,3 +428,42 @@ export async function updateJobPlannedHours(id: string, hours: number | null): P
   const { error } = await supabase.from('jobs').update({ planned_hours: hours }).eq('id', id)
   if (error) throw error
 }
+
+/**
+ * Job nou din pagina proiectului: nume, valoare și perioadă. Valoarea se adaugă
+ * la contractul proiectului (contractul = suma joburilor). Întoarce id-ul jobului.
+ */
+export async function addProjectJob(
+  projectId: string,
+  j: { name: string; value: number; startDate: string; endDate: string },
+): Promise<string> {
+  const { data: last } = await supabase
+    .from('jobs')
+    .select('sort_order')
+    .eq('project_id', projectId)
+    .order('sort_order', { ascending: false })
+    .limit(1)
+  const { data, error } = await supabase
+    .from('jobs')
+    .insert({
+      project_id: projectId,
+      name: j.name,
+      value: j.value,
+      start_date: j.startDate,
+      end_date: j.endDate,
+      sort_order: ((last?.[0]?.sort_order as number | undefined) ?? 0) + 1,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  if (j.value > 0) {
+    const { data: p, error: pErr } = await supabase.from('projects').select('contract_value').eq('id', projectId).single()
+    if (pErr) throw pErr
+    const { error: uErr } = await supabase
+      .from('projects')
+      .update({ contract_value: Math.round((Number(p.contract_value) + j.value) * 100) / 100 })
+      .eq('id', projectId)
+    if (uErr) throw uErr
+  }
+  return data.id as string
+}

@@ -1,4 +1,4 @@
-// Lista de remedieri a unui proiect (0045, cvr_snags): ce mai e de reparat,
+// Lista de remedieri a unui job (0045, 0047: cvr_snags): ce mai e de reparat,
 // unde, și dacă s-a rezolvat. Scrierile sunt optimiste: lista se schimbă pe
 // loc, iar la eroare revine și anunță.
 import { useCallback, useEffect, useState } from 'react'
@@ -16,7 +16,7 @@ export interface Snag {
 
 const COLS = 'id, body, location, done, done_at, created_at'
 
-export function useSnags(projectId: string) {
+export function useSnags(projectId: string, jobId: string | null) {
   const [items, setItems] = useState<Snag[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +26,7 @@ export function useSnags(projectId: string) {
       .from('cvr_snags')
       .select(COLS)
       .eq('project_id', projectId)
+      .eq('job_id', jobId ?? '00000000-0000-0000-0000-000000000000')
       .order('created_at')
     if (error) setError(error.message)
     else {
@@ -33,7 +34,7 @@ export function useSnags(projectId: string) {
       setItems((data ?? []) as Snag[])
     }
     setLoading(false)
-  }, [projectId])
+  }, [projectId, jobId])
 
   useEffect(() => {
     setLoading(true)
@@ -43,7 +44,7 @@ export function useSnags(projectId: string) {
   async function add(body: string, location: string) {
     const { data, error } = await supabase
       .from('cvr_snags')
-      .insert({ project_id: projectId, body: body.trim(), location: location.trim() || null })
+      .insert({ project_id: projectId, job_id: jobId, body: body.trim(), location: location.trim() || null })
       .select(COLS)
       .single()
     if (error) {
@@ -84,7 +85,7 @@ export function useSnags(projectId: string) {
   return { items, loading, error, add, toggle, remove, reload: load }
 }
 
-/** Câte remedieri deschise are fiecare proiect (pentru butonul din pagină). */
+/** Câte remedieri deschise are jobul (pentru butonul din pagină). */
 export function openCount(items: Snag[]): number {
   return items.filter((s) => !s.done).length
 }

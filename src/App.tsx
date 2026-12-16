@@ -108,6 +108,10 @@ function OfficeApp({ email }: { email: string }) {
             onSelect={setSel}
             onBack={() => setSel({})}
             patchEntity={patchEntity}
+            onJobAdded={(jobId) => {
+              refetch()
+              setSel({ projectId: project.id, jobId })
+            }}
             trackers={trackers}
           />
         ) : (
@@ -126,8 +130,9 @@ function OfficeApp({ email }: { email: string }) {
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
       {effScreen === 'config' && (
         <ConfigurareView
-          onDone={() => {
+          onDone={(projectId) => {
             refetch()
+            setSel({ projectId })
             setScreen('proiecte')
           }}
           onCancel={() => setScreen('proiecte')}
