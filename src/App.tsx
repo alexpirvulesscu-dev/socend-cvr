@@ -102,10 +102,12 @@ function OfficeApp({ email }: { email: string }) {
       {effScreen === 'proiecte' &&
         (project ? (
           <ProjectPageView
+            key={project.id}
             p={project}
             sel={resolved}
             onSelect={setSel}
             onBack={() => setSel({})}
+            patchEntity={patchEntity}
             trackers={trackers}
           />
         ) : (
