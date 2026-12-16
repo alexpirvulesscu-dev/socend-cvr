@@ -1,0 +1,922 @@
+{
+ "cfg": {
+  "proiect": "Stație BESS Potlogi",
+  "job": "Fundații echipamente 110 kV, paratrăsnet și CCTV",
+  "client": "ADC",
+  "sub": "ROFCONS S.R.L.",
+  "contracteSub": {
+   "c269": "269 din data 28.08.2026",
+   "c252": "252 din data 25.08.2026"
+  },
+  "start": "2026-10-06",
+  "regulaSub": {
+   "talpa": 0.5,
+   "cuzinet": 0.5
+  },
+  "oferte": [
+   {
+    "fisier": "BESS_Potlogi_Fundatii_Echipamente_110kV.xlsx",
+    "ce": "Fundații echipamente 110 kV (F1-F7)"
+   },
+   {
+    "fisier": "BESS_Potlogi_Fundatii_CCTV_si_Paratrasnet_-_Master_1.xlsx",
+    "ce": "Fundații paratrăsnet și CCTV"
+   }
+  ],
+  "semnaturi": {
+   "sub": "Florin Raducanu",
+   "socend": [
+    "Pirvulescu Alexandru",
+    "Mihai Gorgota"
+   ],
+   "adc": "Alexandru Papuc"
+  },
+  "faze": [
+   "armare",
+   "cofrare",
+   "piese",
+   "talpa",
+   "cuzinet"
+  ],
+  "tipuri": [
+   {
+    "id": "F1",
+    "cap": "II",
+    "nume": "Descărcătoare 110 kV",
+    "buc": 6,
+    "dims": "talpă 1,30 x 1,30 x 1,00 m + stâlp 0,90 x 0,90 x 1,25 m",
+    "ctr": "c269",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.6253,
+    "piese": "carcasă cu 4 buloane de ancoraj M24",
+    "mc": [
+     1.69,
+     1.01
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      110.13,
+      4.62,
+      4
+     ],
+     [
+      "cofrare",
+      "mp",
+      9.7,
+      308.8,
+      269.4
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      341.5
+     ],
+     [
+      "beton",
+      "mc",
+      2.7,
+      256.7,
+      224
+     ]
+    ]
+   },
+   {
+    "id": "F2",
+    "cap": "III",
+    "nume": "Transformatoare de tensiune 110 kV (F2 / F2')",
+    "buc": 5,
+    "dims": "talpă 1,30 x 1,30 x 1,00 m + stâlp 0,90 x 0,90 x 1,25 m",
+    "ctr": "c269",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.6253,
+    "piese": "carcasă cu 4 buloane de ancoraj M24",
+    "mc": [
+     1.69,
+     1.01
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      110.13,
+      4.62,
+      4
+     ],
+     [
+      "cofrare",
+      "mp",
+      9.7,
+      308.8,
+      269.4
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      341.5
+     ],
+     [
+      "beton",
+      "mc",
+      2.7,
+      256.7,
+      224
+     ]
+    ]
+   },
+   {
+    "id": "F3",
+    "cap": "IV",
+    "nume": "Separatoare 110 kV montaj paralel",
+    "buc": 4,
+    "dims": "talpă 1,30 x 1,30 x 1,00 m + stâlp 0,90 x 0,90 x 1,25 m",
+    "ctr": "c269",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.6253,
+    "piese": "carcasă cu 4 buloane de ancoraj M24",
+    "mc": [
+     1.69,
+     1.01
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      110.13,
+      4.62,
+      4
+     ],
+     [
+      "cofrare",
+      "mp",
+      9.7,
+      308.8,
+      269.4
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      341.5
+     ],
+     [
+      "beton",
+      "mc",
+      2.7,
+      256.7,
+      224
+     ]
+    ]
+   },
+   {
+    "id": "F4",
+    "cap": "V",
+    "nume": "Întrerupător 110 kV",
+    "buc": 1,
+    "ctr": "c269",
+    "dims": "talpă 3,73 x 1,20 x 0,75 m + 2 stâlpi 0,80 x 0,80 x 1,50 m",
+    "pretADC": 8000,
+    "pretSub": 3600,
+    "pondTalpa": 0.6362,
+    "piese": "2 carcase cu câte 4 buloane de ancoraj M27",
+    "mc": [
+     3.36,
+     1.92
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      363.94,
+      4.62,
+      4.26
+     ],
+     [
+      "cofrare",
+      "mp",
+      17,
+      308.8,
+      284.81
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      357.76
+     ],
+     [
+      "beton",
+      "mc",
+      5.28,
+      256.7,
+      236.76
+     ]
+    ]
+   },
+   {
+    "id": "F5",
+    "cap": "VI",
+    "nume": "Transformatoare de curent 110 kV",
+    "buc": 3,
+    "dims": "talpă 1,30 x 1,30 x 1,00 m + stâlp 0,90 x 0,90 x 1,25 m",
+    "ctr": "c269",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.6253,
+    "piese": "carcasă cu 4 buloane de ancoraj M24",
+    "mc": [
+     1.69,
+     1.01
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      110.13,
+      4.62,
+      4
+     ],
+     [
+      "cofrare",
+      "mp",
+      9.7,
+      308.8,
+      269.4
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      341.5
+     ],
+     [
+      "beton",
+      "mc",
+      2.7,
+      256.7,
+      224
+     ]
+    ]
+   },
+   {
+    "id": "F6",
+    "cap": "VII",
+    "nume": "Separator borne, descărcătoare și coborâre în cablu",
+    "buc": 2,
+    "dims": "talpă 1,30 x 1,30 x 1,00 m + stâlp 0,90 x 0,90 x 1,25 m",
+    "ctr": "c269",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.6253,
+    "piese": "carcasă cu 4 buloane de ancoraj M24",
+    "mc": [
+     1.69,
+     1.01
+    ],
+    "turn": [
+     "Turnare talpă",
+     "Turnare cuzineți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      110.13,
+      4.62,
+      4
+     ],
+     [
+      "cofrare",
+      "mp",
+      9.7,
+      308.8,
+      269.4
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      341.5
+     ],
+     [
+      "beton",
+      "mc",
+      2.7,
+      256.7,
+      224
+     ]
+    ]
+   },
+   {
+    "id": "F7",
+    "cap": "VIII",
+    "nume": "Cutii de cleme",
+    "buc": 2,
+    "ctr": "c269",
+    "dims": "radier 1,30 x 0,95 x 0,40 m + 2 pereți 0,40 x 0,95 x 1,90 m",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0.2549,
+    "piese": "2 platbande oțel lat 80x5, L = 0,90 m",
+    "mc": [
+     0.49,
+     1.44
+    ],
+    "turn": [
+     "Turnare radier",
+     "Turnare pereți"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      106.4,
+      4.62,
+      3.62
+     ],
+     [
+      "cofrare",
+      "mp",
+      12.06,
+      308.8,
+      242.14
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      387.49,
+      304.1
+     ],
+     [
+      "beton",
+      "mc",
+      1.94,
+      256.7,
+      201.3
+     ]
+    ]
+   },
+   {
+    "id": "PT",
+    "eticheta": "Paratrăsnet",
+    "nume": "Fundații paratrăsnet",
+    "buc": 5,
+    "dims": "bloc 1,70 x 1,70 x 1,60 m",
+    "ctr": "c252",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0,
+    "piese": "bază stâlp paratrăsnet",
+    "mc": [
+     0,
+     4.62
+    ],
+    "turn": [
+     "",
+     "Turnare beton"
+    ],
+    "faze": [
+     "armare",
+     "cofrare",
+     "piese",
+     "cuzinet"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      666,
+      4.27,
+      2.41
+     ],
+     [
+      "cofrare",
+      "mp",
+      10.88,
+      283.75,
+      160.5
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      51.83,
+      32.3
+     ],
+     [
+      "beton",
+      "mc",
+      4.62,
+      235.87,
+      133.42
+     ]
+    ]
+   },
+   {
+    "id": "CCTV",
+    "eticheta": "CCTV",
+    "nume": "Fundații CCTV",
+    "buc": 3,
+    "dims": "bloc 0,80 x 0,80 x 1,20 m",
+    "ctr": "c252",
+    "pretADC": 4000,
+    "pretSub": 1800,
+    "pondTalpa": 0,
+    "piese": "dispozitiv de rezemare stâlp CCTV și țeavă de trecere cabluri",
+    "mc": [
+     0,
+     0.77
+    ],
+    "turn": [
+     "",
+     "Turnare beton"
+    ],
+    "faze": [
+     "armare",
+     "cofrare",
+     "piese",
+     "cuzinet"
+    ],
+    "linii": [
+     [
+      "armare",
+      "kg",
+      25.22,
+      4.27,
+      11.95
+     ],
+     [
+      "cofrare",
+      "mp",
+      3.84,
+      283.75,
+      793.31
+     ],
+     [
+      "piese",
+      "set",
+      1,
+      51.83,
+      144.58
+     ],
+     [
+      "beton",
+      "mc",
+      0.77,
+      235.87,
+      659.39
+     ]
+    ]
+   }
+  ],
+  "situatii": true,
+  "harta": {
+   "w": 810,
+   "h": 500,
+   "grupuri": [
+    [
+     25,
+     160,
+     70,
+     185
+    ],
+    [
+     125,
+     80,
+     70,
+     345
+    ],
+    [
+     225,
+     120,
+     70,
+     265
+    ],
+    [
+     315,
+     120,
+     70,
+     265
+    ],
+    [
+     415,
+     120,
+     70,
+     265
+    ],
+    [
+     525,
+     30,
+     70,
+     460
+    ],
+    [
+     635,
+     120,
+     160,
+     265
+    ]
+   ],
+   "etichete": [
+    [
+     260,
+     112,
+     "Q1"
+    ],
+    [
+     350,
+     112,
+     "Q0"
+    ],
+    [
+     450,
+     112,
+     "T1"
+    ],
+    [
+     670,
+     112,
+     "T5"
+    ]
+   ],
+   "fundatii": [
+    {
+     "id": "F2-4",
+     "tip": "F2",
+     "x": 60,
+     "y": 220
+    },
+    {
+     "id": "F2-5",
+     "tip": "F2",
+     "x": 60,
+     "y": 300
+    },
+    {
+     "id": "F1-1",
+     "tip": "F1",
+     "x": 160,
+     "y": 140
+    },
+    {
+     "id": "F1-2",
+     "tip": "F1",
+     "x": 160,
+     "y": 220
+    },
+    {
+     "id": "F1-3",
+     "tip": "F1",
+     "x": 160,
+     "y": 300
+    },
+    {
+     "id": "F1-7",
+     "tip": "F1",
+     "x": 160,
+     "y": 380
+    },
+    {
+     "id": "F3-1",
+     "tip": "F3",
+     "x": 260,
+     "y": 180
+    },
+    {
+     "id": "F3-2",
+     "tip": "F3",
+     "x": 260,
+     "y": 340
+    },
+    {
+     "id": "F4",
+     "tip": "F4",
+     "x": 350,
+     "y": 260,
+     "forma": "lung"
+    },
+    {
+     "id": "F2-1",
+     "tip": "F2",
+     "x": 450,
+     "y": 180
+    },
+    {
+     "id": "F2-2",
+     "tip": "F2",
+     "x": 450,
+     "y": 260
+    },
+    {
+     "id": "F2-3",
+     "tip": "F2",
+     "x": 450,
+     "y": 340
+    },
+    {
+     "id": "F7-1",
+     "tip": "F7",
+     "x": 560,
+     "y": 80
+    },
+    {
+     "id": "F6-1",
+     "tip": "F6",
+     "x": 560,
+     "y": 200
+    },
+    {
+     "id": "F6-2",
+     "tip": "F6",
+     "x": 560,
+     "y": 320
+    },
+    {
+     "id": "F7-2",
+     "tip": "F7",
+     "x": 560,
+     "y": 440
+    },
+    {
+     "id": "F5-1",
+     "tip": "F5",
+     "x": 670,
+     "y": 180
+    },
+    {
+     "id": "F5-2",
+     "tip": "F5",
+     "x": 670,
+     "y": 260
+    },
+    {
+     "id": "F5-3",
+     "tip": "F5",
+     "x": 670,
+     "y": 340
+    },
+    {
+     "id": "F1-4",
+     "tip": "F1",
+     "x": 760,
+     "y": 180
+    },
+    {
+     "id": "F1-5",
+     "tip": "F1",
+     "x": 760,
+     "y": 260
+    },
+    {
+     "id": "F1-6",
+     "tip": "F1",
+     "x": 760,
+     "y": 340
+    }
+   ]
+  }
+ },
+ "cells": [
+  {
+   "row_key": "f|F1|armare",
+   "work_date": null,
+   "qty": 6
+  },
+  {
+   "row_key": "f|F1|cofrare",
+   "work_date": null,
+   "qty": 6
+  },
+  {
+   "row_key": "f|F2|armare",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|F2|cofrare",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|F3|armare",
+   "work_date": null,
+   "qty": 2
+  },
+  {
+   "row_key": "f|F3|cofrare",
+   "work_date": null,
+   "qty": 4
+  },
+  {
+   "row_key": "f|F4|armare",
+   "work_date": null,
+   "qty": 1
+  },
+  {
+   "row_key": "f|F4|cofrare",
+   "work_date": null,
+   "qty": 1
+  },
+  {
+   "row_key": "f|F5|armare",
+   "work_date": null,
+   "qty": 3
+  },
+  {
+   "row_key": "f|F5|cofrare",
+   "work_date": null,
+   "qty": 3
+  },
+  {
+   "row_key": "f|F6|armare",
+   "work_date": null,
+   "qty": 2
+  },
+  {
+   "row_key": "f|F6|cofrare",
+   "work_date": null,
+   "qty": 2
+  },
+  {
+   "row_key": "f|F7|armare",
+   "work_date": null,
+   "qty": 2
+  },
+  {
+   "row_key": "f|F7|cofrare",
+   "work_date": null,
+   "qty": 2
+  },
+  {
+   "row_key": "f|F1|talpa",
+   "work_date": "2026-10-22",
+   "qty": 3
+  },
+  {
+   "row_key": "f|F5|talpa",
+   "work_date": "2026-10-22",
+   "qty": 3
+  },
+  {
+   "row_key": "f|F6|talpa",
+   "work_date": "2026-10-22",
+   "qty": 2
+  },
+  {
+   "row_key": "f|F2|talpa",
+   "work_date": "2026-10-27",
+   "qty": 3
+  },
+  {
+   "row_key": "f|F4|talpa",
+   "work_date": "2026-10-27",
+   "qty": 1
+  },
+  {
+   "row_key": "f|F7|talpa",
+   "work_date": "2026-10-27",
+   "qty": 2
+  },
+  {
+   "row_key": "f|F3|armare",
+   "work_date": "2026-11-16",
+   "qty": 2
+  },
+  {
+   "row_key": "f|F3|piese",
+   "work_date": "2026-11-16",
+   "qty": 2
+  },
+  {
+   "row_key": "f|F3|talpa",
+   "work_date": "2026-11-16",
+   "qty": 2
+  },
+  {
+   "row_key": "f|PT|armare",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|PT|cofrare",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|PT|piese",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|PT|cuzinet",
+   "work_date": null,
+   "qty": 5
+  },
+  {
+   "row_key": "f|CCTV|armare",
+   "work_date": "2026-11-16",
+   "qty": 3
+  },
+  {
+   "row_key": "f|CCTV|cofrare",
+   "work_date": "2026-11-16",
+   "qty": 3
+  },
+  {
+   "row_key": "f|CCTV|piese",
+   "work_date": "2026-11-16",
+   "qty": 3
+  },
+  {
+   "row_key": "f|CCTV|cuzinet",
+   "work_date": "2026-11-16",
+   "qty": 3
+  }
+ ],
+ "mas": [
+  {
+   "id": "client1",
+   "party": "client",
+   "nr": 1,
+   "date_from": "2026-10-01",
+   "date_to": "2026-10-30",
+   "lines": {
+    "PT": 5
+   },
+   "adit": {},
+   "manual": false
+  },
+  {
+   "id": "client2",
+   "party": "client",
+   "nr": 2,
+   "date_from": "2026-11-01",
+   "date_to": "2026-11-30",
+   "lines": {
+    "CCTV": 3
+   },
+   "adit": {},
+   "manual": false
+  },
+  {
+   "id": "sub1",
+   "party": "sub",
+   "nr": 1,
+   "date_from": "2026-10-01",
+   "date_to": "2026-10-30",
+   "lines": {
+    "F1": 3,
+    "F2": 3,
+    "F4": 1,
+    "PT": 5
+   },
+   "adit": {},
+   "manual": true
+  },
+  {
+   "id": "sub2",
+   "party": "sub",
+   "nr": 2,
+   "date_from": "2026-11-01",
+   "date_to": "2026-11-30",
+   "lines": {
+    "CCTV": 3
+   },
+   "adit": {},
+   "manual": false
+  }
+ ]
+}

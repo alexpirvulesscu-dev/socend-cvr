@@ -1,0 +1,519 @@
+// Fila „Tracker" a trackerului de fundații: grila ca foaia colectivă din HR.
+// Stânga, fixă: lucrarea, UM, cantitatea, executatul, % și „Executat anterior".
+// Rândurile mari sunt tipurile de fundații (cantitatea se schimbă aici), sub ele
+// fazele. Dreapta: o coloană pe zi, de la începutul trackerului până azi.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { toast } from '../../../components/Toast'
+import { ProgressBar } from '../../../components/ui'
+import { addAdit } from '../../../data/fundatii'
+import { deleteExtraRow } from '../../../data/trackerV2'
+import {
+  aKey,
+  antTip,
+  doneKey,
+  fKey,
+  fazaDet,
+  fazaNume,
+  fazaScurt,
+  fazeT,
+  lbl,
+  pasi,
+  pasiTotal,
+  progTipAvg,
+  r2,
+  rowDone,
+  type FTip,
+} from '../../../domain/fundatii'
+import { valOf } from '../../../domain/trackerV2'
+import { num, pct, toNum } from '../../../lib/format'
+import { PctPill, ToggleBtn, dt, nr } from '../tracker/bits'
+import { errMsg, type TF } from './state'
+
+const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie']
+const ZI = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+const DAY_W = 42
+
+function colsFor(w: number) {
+  return w < 600 ? [130, 34, 50, 50, 50, 54] : w < 900 ? [180, 40, 64, 64, 62, 70] : [260, 40, 70, 70, 62, 74]
+}
+
+function addDay(iso: string, n: number): string {
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+interface Rand {
+  key: string
+  label: string
+  det: string
+  um: string
+  cant: number
+  full: string
+  aditId?: string
+}
+
+type Pos = { key: string; col: string } // col = 'ant' sau ziua
+const cellBase = 'h-7 border-b border-r border-line-1 p-0 text-center align-middle tabular-nums'
+
+export function FGrila({ t }: { t: TF }) {
+  const { m, today, data } = t
+  const cfg = m.cfg
+  const start = cfg.start
+  const [compact, setCompact] = useState(false)
+  const [hideDone, setHideDone] = useState(false)
+  const [pos, setPos] = useState<Pos | null>(null)
+  const [draft, setDraft] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [armed, setArmed] = useState<string | null>(null)
+  const [qtyEdit, setQtyEdit] = useState<{ tip: string; v: string } | null>(null)
+  const [W, setW] = useState(1200)
+  const box = useRef<HTMLDivElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const ro = new ResizeObserver((e) => setW(e[0].contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth
+  }, [])
+
+  const toate = useMemo(() => {
+    let end = today < start ? start : today
+    for (const c of data.cells) if (c.work_date && c.work_date > end) end = c.work_date
+    const out: string[] = []
+    for (let d = start; d <= end; d = addDay(d, 1)) out.push(d)
+    return out
+  }, [data.cells, today, start])
+  const cuLucru = useMemo(() => new Set(data.cells.filter((c) => c.work_date).map((c) => c.work_date!)), [data.cells])
+  const days = toate
+    .filter((d) => !compact || d >= today || cuLucru.has(d))
+    .map((d) => {
+      const wd = new Date(d + 'T12:00:00Z').getUTCDay()
+      return { d, zi: Number(d.slice(8)), wd, we: wd === 0 || wd === 6 }
+    })
+  const goale = toate.filter((d) => d < today && !cuLucru.has(d)).length
+  const luni: { ym: string; n: number }[] = []
+  for (const z of days) {
+    const ym = z.d.slice(0, 7)
+    const l = luni[luni.length - 1]
+    if (l && l.ym === ym) l.n++
+    else luni.push({ ym, n: 1 })
+  }
+
+  // grupurile: tipurile de fundații, apoi lucrările adiționale
+  const grupuri: { tip?: FTip; rows: Rand[] }[] = [
+    ...cfg.tipuri.map((x) => ({
+      tip: x,
+      rows: fazeT(cfg, x.id).map((f) => ({
+        key: fKey(x.id, f),
+        label: fazaScurt(x, f),
+        det: fazaDet(x, f),
+        um: 'buc',
+        cant: x.buc,
+        full: `${lbl(x)} · ${fazaNume(x, f)}`,
+      })),
+    })),
+    ...(m.adit.length
+      ? [
+          {
+            rows: m.adit.map((a) => ({
+              key: aKey(a.id),
+              label: a.label,
+              det: `${num(a.pu, 2)} lei / ${a.um}`,
+              um: a.um,
+              cant: a.cant,
+              full: a.label,
+              aditId: a.id,
+            })),
+          },
+        ]
+      : []),
+  ]
+  const nDone = grupuri.flatMap((g) => g.rows).filter((r) => rowDone(m, r.key)).length
+  const shown = grupuri
+    .map((g) => ({ ...g, rows: g.rows.filter((r) => !(hideDone && rowDone(m, r.key))) }))
+    .filter((g) => g.rows.length > 0)
+  const flat = shown.flatMap((g) => g.rows)
+  const cols = ['ant', ...days.map((z) => z.d)]
+
+  const widths = colsFor(W)
+  const narrow = W < 600
+  const left: CSSProperties[] = []
+  let acc = 0
+  widths.forEach((w, i) => {
+    const fixed = !narrow || i === 0
+    left.push({ minWidth: w, maxWidth: w, width: w, ...(fixed ? { position: 'sticky', left: acc, zIndex: 2 } : {}) })
+    if (fixed) acc += w
+  })
+
+  function open(key: string, col: string) {
+    const x = valOf(m.v, key)
+    const cur = col === 'ant' ? x.ant : (x.d[col] ?? 0)
+    setPos({ key, col })
+    setDraft(cur ? String(cur).replace('.', ',') : '')
+  }
+
+  async function commit(p: Pos, raw: string): Promise<boolean> {
+    const x = valOf(m.v, p.key)
+    const old = p.col === 'ant' ? x.ant : (x.d[p.col] ?? 0)
+    const s = raw.trim()
+    if (s !== '' && !/^[\d\s.,]+$/.test(s)) {
+      setMsg('Scrie un număr, de exemplu 2.')
+      return false
+    }
+    const n = s === '' ? 0 : toNum(s)
+    if (n === old) return true
+    const err = await t.setCell(p.key, p.col === 'ant' ? null : p.col, n)
+    setMsg(err)
+    return !err
+  }
+
+  function move(p: Pos, dr: number, dc: number): Pos | null {
+    if (dc) {
+      const i = cols.indexOf(p.col) + dc
+      return i >= 0 && i < cols.length ? { key: p.key, col: cols[i] } : null
+    }
+    const i = flat.findIndex((r) => r.key === p.key) + dr
+    return i >= 0 && i < flat.length ? { key: flat[i].key, col: p.col } : null
+  }
+
+  function onKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!pos) return
+    const inp = e.currentTarget
+    let dr = 0
+    let dc = 0
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      setPos(null)
+      return
+    }
+    if (e.key === 'Enter' || e.key === 'ArrowDown') dr = 1
+    else if (e.key === 'ArrowUp') dr = -1
+    else if (e.key === 'ArrowRight' && inp.selectionEnd === inp.value.length) dc = 1
+    else if (e.key === 'ArrowLeft' && inp.selectionStart === 0) dc = -1
+    else return
+    e.preventDefault()
+    const p = pos
+    const next = move(p, dr, dc)
+    const raw = draft
+    setPos(null)
+    void commit(p, raw).then((ok) => {
+      if (ok && next) open(next.key, next.col)
+    })
+  }
+
+  async function commitQty() {
+    if (!qtyEdit) return
+    const { tip, v } = qtyEdit
+    setQtyEdit(null)
+    const n = toNum(v)
+    if (n === m.cfg.tipuri.find((x) => x.id === tip)?.buc) return
+    const err = await t.setQty(tip, n)
+    setMsg(err ? `${lbl(m.cfg.tipuri.find((x) => x.id === tip)!)}: ${err}` : null)
+  }
+
+  function onDel(id: string) {
+    if (armed !== id) {
+      setArmed(id)
+      window.setTimeout(() => setArmed((a) => (a === id ? null : a)), 4000)
+      return
+    }
+    setArmed(null)
+    const prev = data
+    t.setData({ ...data, adit: data.adit.filter((x) => x.id !== id), cells: data.cells.filter((c) => c.row_key !== aKey(id)) })
+    deleteExtraRow(data.tracker.id, id).catch((e) => {
+      t.setData(prev)
+      toast(`Nu s-a șters: ${errMsg(e)}`)
+    })
+  }
+
+  const editor = (
+    <input
+      autoFocus
+      value={draft}
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={pos ? `${flat.find((r) => r.key === pos.key)?.full}, ${pos.col === 'ant' ? 'executat anterior' : dt(pos.col)}` : undefined}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={onKey}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => {
+        if (!pos) return
+        const p = pos
+        setPos(null)
+        void commit(p, draft)
+      }}
+      className="block h-[27px] w-full border-0 bg-paper-0 p-0 text-center tabular-nums outline-2 -outline-offset-2 outline-accent"
+    />
+  )
+
+  const n = pasi(m)
+  const nt = pasiTotal(m)
+  const head = 'sticky top-0 z-[3] border-b border-r border-line-1 bg-paper-1 text-th font-semibold text-ink-3'
+  const gcell = 'h-[30px] border-b border-r border-line-1 bg-paper-2 text-center align-middle font-semibold tabular-nums'
+  const pctCell = (p: number) => (narrow ? pct(p) : <PctPill p={p} />)
+
+  return (
+    <div ref={wrap} className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[240px] max-w-[620px] flex-1">
+          <div className="mb-1.5 flex items-baseline justify-between text-row text-ink-3">
+            <span>Progres</span>
+            <span className="tabular-nums">
+              <b className="font-semibold text-ink-1">{n}</b> din {nt} faze
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <ProgressBar donePct={nt ? n / nt : 0} tone="pos" className="flex-1" />
+            <b className="min-w-[52px] text-right text-stat-sm font-bold tabular-nums text-ink-1">{pct(nt ? n / nt : 0)}</b>
+          </div>
+        </div>
+        <ToggleBtn on={compact} onClick={() => setCompact(!compact)} disabled={!compact && !goale}>
+          {compact ? `Arată toate zilele (${toate.length - days.length} ascunse)` : 'Ascunde zilele fără lucru'}
+        </ToggleBtn>
+        <ToggleBtn on={hideDone} onClick={() => setHideDone(!hideDone)} disabled={!hideDone && !nDone}>
+          {hideDone ? `Arată lucrările terminate (${nDone})` : 'Ascunde lucrările terminate'}
+        </ToggleBtn>
+      </div>
+
+      {msg && <p className="rounded-btn bg-warn-bg px-3 py-2 text-row text-warn">{msg}</p>}
+
+      <div
+        ref={box}
+        className="max-h-[calc(100dvh-260px)] min-h-[320px] w-fit max-w-full overflow-auto rounded-card border border-line-2 bg-paper-0"
+      >
+        <table className="w-max border-separate border-spacing-0 text-row">
+          <thead>
+            <tr>
+              {['Denumire lucrare', 'UM', 'Cantitate', 'Executat total', '% realizat', 'Executat anterior'].map((h, i) => (
+                <th
+                  key={h}
+                  rowSpan={2}
+                  style={left[i]}
+                  className={`${head} !z-[5] px-1 leading-tight ${i === 0 ? 'px-2.5 text-left' : ''} ${i === 5 ? 'border-r-2 border-r-line-2' : ''}`}
+                >
+                  {h}
+                </th>
+              ))}
+              {luni.map((l) => (
+                <th key={l.ym} colSpan={l.n} className={`${head} h-7 text-left text-ink-1`}>
+                  <span className="sticky inline-block px-2.5" style={{ left: acc }}>
+                    {l.n > 3 ? `${LUNI[Number(l.ym.slice(5)) - 1]} ${l.ym.slice(0, 4)}` : LUNI[Number(l.ym.slice(5)) - 1].slice(0, 3)}
+                  </span>
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {days.map((z) => (
+                <th
+                  key={z.d}
+                  title={dt(z.d)}
+                  style={{ top: 28, minWidth: DAY_W, width: DAY_W }}
+                  className={`${head} h-[38px] text-ink-1 ${z.d === today ? '!bg-accent-soft !text-accent-ink' : z.we ? '!bg-paper-2' : ''}`}
+                >
+                  {z.zi}
+                  <span className="block text-meta font-normal text-ink-3">{ZI[z.wd]}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((g) => {
+              const id = g.tip?.id ?? 'adit'
+              const p = g.tip ? progTipAvg(m, g.tip.id) : 0
+              const a = g.tip ? antTip(m, g.tip.id) : 0
+              return [
+                <tr key={`g-${id}`}>
+                  <td style={left[0]} className={`${gcell} truncate !text-left`} title={g.tip ? `${lbl(g.tip)} (${g.tip.dims})` : undefined}>
+                    <span className="block truncate px-2.5 text-ink-1">{g.tip ? lbl(g.tip) : 'Lucrări adiționale'}</span>
+                  </td>
+                  <td style={left[1]} className={`${gcell} text-ink-3`}>
+                    {g.tip ? 'buc' : ''}
+                  </td>
+                  <td style={left[2]} className={`${gcell} !p-0`}>
+                    {g.tip &&
+                      (qtyEdit?.tip === g.tip.id ? (
+                        <input
+                          autoFocus
+                          value={qtyEdit.v}
+                          inputMode="numeric"
+                          aria-label={`Cantitate contract ${lbl(g.tip)}`}
+                          onChange={(e) => setQtyEdit({ tip: qtyEdit.tip, v: e.target.value })}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur()
+                            if (e.key === 'Escape') setQtyEdit(null)
+                          }}
+                          onBlur={() => void commitQty()}
+                          className="block h-[29px] w-full border-0 bg-paper-0 p-0 text-center font-semibold tabular-nums outline-2 -outline-offset-2 outline-accent"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setQtyEdit({ tip: g.tip!.id, v: String(g.tip!.buc) })}
+                          aria-label={`Cantitate contract ${lbl(g.tip)}: ${g.tip.buc}`}
+                          className="h-[29px] w-full cursor-cell font-semibold tabular-nums underline decoration-line-3 decoration-dotted underline-offset-4 hover:bg-paper-1"
+                        >
+                          {g.tip.buc}
+                        </button>
+                      ))}
+                  </td>
+                  <td style={left[3]} className={gcell}>
+                    {g.tip ? nr(r2(g.tip.buc * p)) : ''}
+                  </td>
+                  <td style={left[4]} className={gcell}>
+                    {g.tip ? pctCell(p) : ''}
+                  </td>
+                  <td style={left[5]} className={`${gcell} border-r-2 border-r-line-2`}>
+                    {a ? nr(a) : ''}
+                  </td>
+                  <td colSpan={days.length} className="border-b border-line-1 bg-paper-2" />
+                </tr>,
+                ...g.rows.map((r) => {
+                  const val = valOf(m.v, r.key)
+                  const total = doneKey(m.v, r.key)
+                  const gata = rowDone(m, r.key)
+                  const ed = pos?.key === r.key ? pos.col : null
+                  return (
+                    <tr key={r.key}>
+                      <td style={left[0]} className={`bg-paper-0 ${cellBase} !text-left ${gata ? 'text-ink-3' : 'text-ink-1'}`} title={r.full}>
+                        <span className="flex items-center gap-1.5 pl-6 pr-2 max-sm:pl-3">
+                          {r.aditId && (
+                            <button
+                              type="button"
+                              onClick={() => onDel(r.aditId!)}
+                              aria-label={`Șterge ${r.label}`}
+                              className="-ml-5 rounded px-1 text-sub text-ink-3 hover:bg-neg-bg hover:text-neg"
+                            >
+                              {armed === r.aditId ? 'Sigur?' : '✕'}
+                            </button>
+                          )}
+                          <span className="truncate">{r.label}</span>
+                          <span className="shrink-0 text-sub text-ink-4 max-sm:hidden">{r.det}</span>
+                        </span>
+                      </td>
+                      <td style={left[1]} className={`bg-paper-0 ${cellBase} text-ink-3`}>
+                        {r.um}
+                      </td>
+                      <td style={left[2]} className={`bg-paper-0 ${cellBase}`}>
+                        {nr(r.cant)}
+                      </td>
+                      <td style={left[3]} className={`bg-paper-0 ${cellBase} font-semibold`}>
+                        {nr(total)}
+                      </td>
+                      <td style={left[4]} className={`bg-paper-0 ${cellBase}`}>
+                        {pctCell(r.cant ? Math.min(1, total / r.cant) : 0)}
+                      </td>
+                      <td
+                        style={left[5]}
+                        className={`bg-paper-0 ${cellBase} cursor-cell border-r-2 border-r-line-2 hover:shadow-[inset_0_0_0_1px_var(--color-line-3)]`}
+                        onClick={() => open(r.key, 'ant')}
+                      >
+                        {ed === 'ant' ? editor : val.ant ? nr(val.ant) : ''}
+                      </td>
+                      {days.map((z) => {
+                        const x = val.d[z.d] ?? 0
+                        return (
+                          <td
+                            key={z.d}
+                            onClick={() => open(r.key, z.d)}
+                            className={`${cellBase} cursor-cell hover:shadow-[inset_0_0_0_1px_var(--color-line-3)] ${
+                              x ? 'bg-pos-bg' : z.we ? 'bg-paper-2' : 'bg-paper-0'
+                            } ${z.d === today ? 'shadow-[inset_2px_0_0_var(--color-accent),inset_-2px_0_0_var(--color-accent)]' : ''}`}
+                          >
+                            {ed === z.d ? editor : x ? nr(x) : ''}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                }),
+              ]
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <AdaugaAdit t={t} />
+    </div>
+  )
+}
+
+/** „Adaugă lucrare adițională": un rând nou, cu cantitate și preț (doar beneficiar). */
+function AdaugaAdit({ t }: { t: TF }) {
+  const [den, setDen] = useState('')
+  const [um, setUm] = useState('')
+  const [cant, setCant] = useState('')
+  const [pu, setPu] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const field =
+    'h-10 w-full min-w-0 rounded-btn border border-line-2 bg-paper-0 px-3 text-row text-ink-1 hover:border-line-3 focus:border-accent'
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    const c = toNum(cant)
+    const p = toNum(pu)
+    if (!den.trim() || !(c > 0) || !(p >= 0)) {
+      setErr('Scrie denumirea, o cantitate mai mare decât 0 și prețul.')
+      return
+    }
+    setBusy(true)
+    try {
+      const row = await addAdit(t.data.tracker.id, {
+        label: den.trim().slice(0, 80),
+        um: (um.trim() || 'buc').slice(0, 12),
+        cant: c,
+        pu: p,
+        sort_order: t.data.adit.length + 1,
+      })
+      t.setData({ ...t.data, adit: [...t.data.adit, row] })
+      setDen('')
+      setUm('')
+      setCant('')
+      setPu('')
+      setErr(null)
+    } catch (e2) {
+      setErr(`Nu s-a salvat: ${errMsg(e2)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <details className="rounded-card border border-line-2 bg-paper-0 p-4 shadow-e1">
+      <summary className="cursor-pointer text-row font-semibold text-accent-ink">Adaugă lucrare adițională</summary>
+      <form onSubmit={(e) => void add(e)} className="mt-3 flex flex-wrap items-end gap-2.5">
+        <label className="flex min-w-[200px] flex-[2] flex-col gap-1 text-sub text-ink-3">
+          Denumire
+          <input value={den} onChange={(e) => setDen(e.target.value)} maxLength={80} className={field} />
+        </label>
+        <label className="flex w-24 flex-col gap-1 text-sub text-ink-3">
+          UM
+          <input value={um} onChange={(e) => setUm(e.target.value)} maxLength={12} placeholder="buc" className={field} />
+        </label>
+        <label className="flex w-28 flex-col gap-1 text-sub text-ink-3">
+          Cantitate
+          <input value={cant} onChange={(e) => setCant(e.target.value)} inputMode="decimal" className={field} />
+        </label>
+        <label className="flex w-32 flex-col gap-1 text-sub text-ink-3">
+          PU (lei)
+          <input value={pu} onChange={(e) => setPu(e.target.value)} inputMode="decimal" className={field} />
+        </label>
+        <button
+          type="submit"
+          disabled={busy}
+          className="h-10 rounded-btn bg-accent px-4 text-row font-semibold text-paper-0 hover:bg-accent-hover disabled:opacity-50"
+        >
+          Adaugă lucrare
+        </button>
+      </form>
+      {err && <p className="mt-2 text-row text-neg">{err}</p>}
+    </details>
+  )
+}

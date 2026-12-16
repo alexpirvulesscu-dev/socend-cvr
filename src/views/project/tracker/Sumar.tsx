@@ -4,7 +4,7 @@ import { Card, Pill } from '../../../components/ui'
 import { STARE_LABEL } from '../../../domain/tracker'
 import { groupSt, isDoneRow, progress, rowSt, segPct, stagesOf, tot, wKey } from '../../../domain/trackerV2'
 import { DASH, num, pct } from '../../../lib/format'
-import { DonutPct, FracPill, STARE_TONE, Tile, ToggleBtn, dt, m1, ml1 } from './bits'
+import { DonutPct, FracPill, STARE_TONE, Tile, ToggleBtn, m1, ml1 } from './bits'
 import type { T2 } from './state'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
@@ -36,11 +36,10 @@ export function Sumar({ t, hours }: { t: T2; hours: number | null }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Tile label="Progres" value={pct(pr.pct)} bar={pr.pct} sub={`${pr.done} din ${pr.n} lucrări`} />
         <Tile label="Secțiuni complete" value={`${done} / ${segs.length}`} bar={segs.length ? done / segs.length : 0} sub={`În lucru: ${inLucru}`} />
         <Tile label="Ore lucrate" value={hours === null ? DASH : num(hours)} sub="din Pontaj" />
-        <Tile label="Final estimat" value={t.end ? dt(t.end) : DASH} />
       </div>
 
       <Card title="Progres pe lucrări">

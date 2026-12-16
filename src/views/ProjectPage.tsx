@@ -1,30 +1,20 @@
 // Pagina unui proiect: numele lui sus, joburile ca file, iar sub ele trackerul
-// jobului ales (Sumar · Tracker · Hartă · Grafic de execuție). Nimic altceva.
+// jobului ales (Sumar · Tracker · Hartă · Situații de lucrări). Nimic altceva.
 // Lista de proiecte rămâne în urmă (butonul „Proiecte" te întoarce).
 import type { ProjectWithKpis } from '../data/projects'
-import { dataRo, pct } from '../lib/format'
+import { dataRo } from '../lib/format'
 import {
   BackLink,
   Card,
   CheckMark,
   EmptyState,
-  Pill,
   SegmentedControl,
-  type Tone,
 } from '../components/ui'
 import { PageHeader } from '../components/Shell'
 import type { Selection } from '../lib/selection'
 import { TrackerV2 } from './project/tracker/TrackerV2'
-
-/** Verdictul proiectului — aceeași regulă ca pe cardul din listă. */
-function verdict(p: ProjectWithKpis): { label: string; tone: Tone } {
-  if (!p.active) return { label: 'Finalizat', tone: 'neutral' }
-  if (p.kpis.ev <= 0) return { label: 'Nu a început', tone: 'neutral' }
-  if (p.kpis.margin < 0) return { label: 'Pierde bani', tone: 'neg' }
-  if (p.kpis.behindDays >= 7 || p.kpis.margin < 0.08 || p.kpis.costVariance < 0)
-    return { label: 'De urmărit', tone: 'warn' }
-  return { label: 'Conform planului', tone: 'pos' }
-}
+import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
+import { hoursOf, useLabourHours } from '../data/labour'
 
 export function ProjectPageView({
   p,
@@ -39,7 +29,7 @@ export function ProjectPageView({
   onSelect: (sel: Selection) => void
   onBack: () => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
-  trackers?: { id: string; project_id: string; job_id: string | null }[]
+  trackers?: { id: string; project_id: string; job_id: string | null; kind: string }[]
   backLabel?: string
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
@@ -50,7 +40,10 @@ export function ProjectPageView({
     p.jobs.find((j) => trackerOf(j.id)) ??
     p.jobs[0]
   const tracker = job ? trackerOf(job.id) : undefined
-  const v = verdict(p)
+  // orele din Pontaj: ale jobului; la un proiect cu un singur job, tot proiectul
+  // (multe pontaje nu au jobul completat)
+  const { hours } = useLabourHours()
+  const ore = !job ? null : p.jobs.length === 1 ? hoursOf(hours, p.id).total : (hours.byJob[job.id] ?? null)
 
   const perioada =
     p.start_date && p.end_date ? `${dataRo(p.start_date)} – ${dataRo(p.end_date)}` : null
@@ -60,12 +53,9 @@ export function ProjectPageView({
       <PageHeader
         title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
-        pill={<Pill tone={v.tone}>{v.label}</Pill>}
       />
 
-      <p className="-mt-3 mb-4 text-row text-ink-3">
-        {[perioada, `${pct(p.kpis.donePct)} realizat`].filter(Boolean).join(' · ')}
-      </p>
+      {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
 
       {job && (
         <div className="mb-5 overflow-x-auto">
@@ -85,7 +75,9 @@ export function ProjectPageView({
         </div>
       )}
 
-      {tracker ? (
+      {tracker?.kind === 'fundatii' ? (
+        <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
+      ) : tracker ? (
         <TrackerV2 key={tracker.id} trackerId={tracker.id} />
       ) : (
         <Card>
