@@ -20,6 +20,8 @@ import { PageHeader } from '../components/Shell'
 import type { Selection } from '../lib/selection'
 import { TrackerV2 } from './project/tracker/TrackerV2'
 import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
+import { TrackerPozitii } from './project/pozitii/TrackerPozitii'
+import { TrackerZone } from './project/zone/TrackerZone'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 
@@ -78,7 +80,8 @@ export function ProjectPageView({
   // orele din Pontaj: ale jobului; la un proiect cu un singur job, tot proiectul
   // (multe pontaje nu au jobul completat)
   const { hours } = useLabourHours()
-  const ore = !job ? null : p.jobs.length === 1 ? hoursOf(hours, p.id).total : (hours.byJob[job.id] ?? null)
+  // orele de pe tot proiectul: aproape toate pontajele stau pe proiect, nu pe job
+  const ore = job ? hoursOf(hours, p.id).total : null
 
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   const setActive = (active: boolean) =>
@@ -143,6 +146,10 @@ export function ProjectPageView({
         <Remedieri {...snags} />
       ) : tracker?.kind === 'fundatii' ? (
         <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} />
+      ) : tracker?.kind === 'pozitii' ? (
+        <TrackerPozitii key={tracker.id} trackerId={tracker.id} hours={ore} />
+      ) : tracker?.kind === 'zone' ? (
+        <TrackerZone key={tracker.id} trackerId={tracker.id} hours={ore} />
       ) : tracker ? (
         <TrackerV2 key={tracker.id} trackerId={tracker.id} />
       ) : (

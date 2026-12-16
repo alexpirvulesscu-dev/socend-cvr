@@ -1,0 +1,205 @@
+{
+ "proiect": "Stație BESS Potlogi",
+ "job": "Fundații clădire de comandă, clădire DEER, grup electrogen și trotuar (R09–R18)",
+ "client": "ADC",
+ "sub": "ROFCONS S.R.L.",
+ "contractSub": "",
+ "start": "2026-12-01",
+ "oferte": [
+  {
+   "fisier": "ADC - Oferta BESS Potlogi Fundatii R09-R18 Ferma + Regie.xlsx",
+   "ce": "Execuție fundații, planșe R09–R18"
+  }
+ ],
+ "semnaturi": {
+  "sub": "Florin Raducanu",
+  "socend": [
+   "Pirvulescu Alexandru",
+   "Mihai Gorgota"
+  ],
+  "adc": "Alexandru Papuc"
+ },
+ "feluri": [
+  [
+   "egal",
+   "Egalizare"
+  ],
+  [
+   "cofraj",
+   "Cofraj"
+  ],
+  [
+   "arm",
+   "Armătură"
+  ],
+  [
+   "beton",
+   "Beton"
+  ]
+ ],
+ "situatii": true,
+ "capitole": [
+  {
+   "id": "C2",
+   "nr": 2,
+   "nume": "Fundații clădire de comandă",
+   "plan": "R09–R14",
+   "linii": [
+    {
+     "id": "C2L1",
+     "fel": "egal",
+     "scurt": "Beton de egalizare C12/15",
+     "um": "mc",
+     "cant": 14,
+     "pu": 221.38,
+     "puSub": 70,
+     "den": "Punere în operă beton de egalizare C12/15, grosime 10 cm, sub fundații și radier, inclusiv nivelare"
+    },
+    {
+     "id": "C2L2",
+     "fel": "cofraj",
+     "scurt": "Cofraje",
+     "um": "mp",
+     "cant": 306.422,
+     "pu": 327,
+     "puSub": 140,
+     "den": "Cofraje din panouri refolosibile pentru fundații izolate, stâlpi, radier, pereți cuve, grinzi de fundare și margine placă, inclusiv montare, sprijiniri, decofrare și curățire"
+    },
+    {
+     "id": "C2L3",
+     "fel": "arm",
+     "scurt": "Armătură",
+     "um": "kg",
+     "cant": 6638.35,
+     "pu": 4.7,
+     "puSub": 2.5,
+     "den": "Montaj armătură din oțel beton fasonat și plase sudate în fundații, radier, pereți cuve, grinzi de fundare și placa pe sol, inclusiv distanțieri și legături"
+    },
+    {
+     "id": "C2L4",
+     "fel": "beton",
+     "scurt": "Beton C30/37 XC2",
+     "um": "mc",
+     "cant": 69.087,
+     "pu": 258.19,
+     "puSub": 70,
+     "den": "Punere în operă beton C30/37 XC2 în fundații, stâlpi, radier, pereți cuve, grinzi de fundare și placa pe sol, turnat cu pompa, inclusiv vibrare, finisare și protecție"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "nr": 3,
+   "nume": "Fundații clădire de comandă DEER",
+   "plan": "R15–R17",
+   "linii": [
+    {
+     "id": "C3L1",
+     "fel": "egal",
+     "scurt": "Beton de egalizare C12/15",
+     "um": "mc",
+     "cant": 1.431,
+     "pu": 221.38,
+     "puSub": 70,
+     "den": "Punere în operă beton de egalizare C12/15, grosime 10 cm, sub fundații și radier, inclusiv nivelare"
+    },
+    {
+     "id": "C3L2",
+     "fel": "cofraj",
+     "scurt": "Cofraje",
+     "um": "mp",
+     "cant": 114.73,
+     "pu": 311.7,
+     "puSub": 140,
+     "den": "Cofraje din panouri refolosibile pentru fundații izolate, stâlpi, grinzi de fundare, cămin de racordare și margine placă, inclusiv montare, sprijiniri, decofrare și curățire"
+    },
+    {
+     "id": "C3L3",
+     "fel": "arm",
+     "scurt": "Armătură",
+     "um": "kg",
+     "cant": 2583.638,
+     "pu": 4.7,
+     "puSub": 2.5,
+     "den": "Montaj armătură din oțel beton fasonat și plase sudate în fundații izolate, grinzi de fundare, cămin de racordare și placa pe sol, inclusiv distanțieri și legături"
+    },
+    {
+     "id": "C3L4",
+     "fel": "beton",
+     "scurt": "Beton C30/37 XC2",
+     "um": "mc",
+     "cant": 28.344,
+     "pu": 258.19,
+     "puSub": 70,
+     "den": "Punere în operă beton C30/37 XC2 în fundații izolate, stâlpi, grinzi de fundare, cămin de racordare și placa pe sol, turnat cu pompa, inclusiv vibrare, finisare și protecție"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "nr": 4,
+   "nume": "Placă grup electrogen",
+   "plan": "R18",
+   "linii": [
+    {
+     "id": "C4L1",
+     "fel": "cofraj",
+     "scurt": "Cofraj de margine",
+     "um": "mp",
+     "cant": 2.2,
+     "pu": 311.7,
+     "puSub": 140,
+     "den": "Cofraj de margine pentru placa grupului electrogen, h = 20 cm"
+    },
+    {
+     "id": "C4L2",
+     "fel": "arm",
+     "scurt": "Armătură BST500S",
+     "um": "kg",
+     "cant": 32.63,
+     "pu": 4.7,
+     "puSub": 2.5,
+     "den": "Montaj armătură din oțel beton fasonat BST500S în placa grupului electrogen"
+    },
+    {
+     "id": "C4L3",
+     "fel": "beton",
+     "scurt": "Beton C25/30",
+     "um": "mc",
+     "cant": 1.2,
+     "pu": 258.19,
+     "puSub": 70,
+     "den": "Punere în operă beton C25/30 în placa grupului electrogen, inclusiv vibrare și finisare de suprafață"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "nr": 5,
+   "nume": "Trotuar de gardă",
+   "plan": "",
+   "linii": [
+    {
+     "id": "C5L1",
+     "fel": "cofraj",
+     "scurt": "Cofraj de margine",
+     "um": "mp",
+     "cant": 9.464,
+     "pu": 311.7,
+     "puSub": 140,
+     "den": "Cofraj de margine pentru trotuarul de gardă, h = 10 cm, inclusiv montare, decofrare și curățire"
+    },
+    {
+     "id": "C5L2",
+     "fel": "beton",
+     "scurt": "Beton trotuar",
+     "um": "mc",
+     "cant": 7.059,
+     "pu": 258.19,
+     "puSub": 70,
+     "den": "Punere în operă beton în trotuar de gardă, lățime 80 cm, grosime 10 cm, pantă 2% spre exterior, inclusiv rosturi transversale la 2 m, rost de dilatare față de soclu și finisare de suprafață"
+    }
+   ]
+  }
+ ]
+}

@@ -76,3 +76,21 @@ describe('reguli', () => {
     expect(propunere(m, 'client', '2026-12-07').lines).toEqual({})
   })
 })
+
+describe('situațiile comune dau aceleași cifre ca trackerul de fundații', () => {
+  it('bani, propunere și valoarea fiecărei măsurători', async () => {
+    const S = await import('./situatii')
+    const F = await import('./fundatii')
+    const m = model()
+    const s = F.sitOf(m)
+    const b = S.bani(s)
+    const c = cifreComune(m)
+    expect(b.client).toEqual(c.client)
+    expect(b.sub).toEqual(c.sub)
+    expect(b.marja).toBe(c.marja)
+    for (const side of ['client', 'sub'] as const) {
+      expect(S.propunere(s, side, '2026-12-07')).toEqual(propunere(m, side, '2026-12-07'))
+      for (const x of F.masOf(m, side)) expect(S.valMas(s, side, x)).toBe(F.valMas(m, side, x))
+    }
+  })
+})
