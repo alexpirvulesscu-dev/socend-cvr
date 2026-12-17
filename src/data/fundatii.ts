@@ -30,13 +30,20 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?:
 const MAS = 'id, party, nr, date_from, date_to, lines, adit, manual'
 const PAY = 'id, kind, reason, pay_date, amount, note'
 
-const toAdit = (r: { id: string; label: string; um: string; cant: number | null; pu: number | null }): Adit => ({
+export const ADIT = 'id, label, um, cant, pu, section, plain'
+type AditRow = { id: string; label: string; um: string; cant: number | null; pu: number | null; section: string | null; plain: boolean }
+export const toAdit = (r: AditRow): Adit => ({
   id: r.id,
   label: r.label,
   um: r.um,
   cant: Number(r.cant ?? 0),
   pu: Number(r.pu ?? 0),
+  section: r.section,
+  plain: r.plain,
 })
+
+/** Doar lucrările adiționale plătite (fără rândurile simple), pentru bani. */
+export const platite = (l: Adit[]) => l.filter((a) => !a.plain)
 
 async function fetchAll<C>(id: string): Promise<FundatiiData<C>> {
   const [t, c, m, p, a, h] = await Promise.all([
@@ -44,7 +51,7 @@ async function fetchAll<C>(id: string): Promise<FundatiiData<C>> {
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
     supabase.from('cvr_measurements').select(MAS).eq('tracker_id', id).order('nr'),
     supabase.from('cvr_sub_payments').select(PAY).eq('tracker_id', id).order('pay_date'),
-    supabase.from('cvr_tracker_rows').select('id, label, um, cant, pu').eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from('cvr_tracker_rows').select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
     supabase.from('cvr_tracker_map').select('item_id, name, done').eq('tracker_id', id),
   ])
   for (const r of [t, c, m, p, a, h]) if (r.error) throw r.error
@@ -125,13 +132,19 @@ export async function saveMapItem(trackerId: string, it: MapItem): Promise<void>
 
 export async function addAdit(
   trackerId: string,
-  r: { label: string; um: string; cant: number; pu: number; sort_order: number }
+  r: { label: string; um: string; cant: number; pu: number; sort_order: number; section?: string | null; plain?: boolean }
 ): Promise<Adit> {
   const { data, error } = await supabase
     .from('cvr_tracker_rows')
     .insert({ tracker_id: trackerId, grp: 'adi', custom: true, ...r })
-    .select('id, label, um, cant, pu')
+    .select(ADIT)
     .single()
   if (error) throw error
-  return toAdit(data)
+  return toAdit(data as AditRow)
+}
+
+/** Mută un rând adăugat de om în altă secțiune a grilei (null = „Lucrări adiționale"). */
+export async function moveRow(id: string, section: string | null): Promise<void> {
+  const { error } = await supabase.from('cvr_tracker_rows').update({ section }).eq('id', id).eq('custom', true)
+  if (error) throw error
 }

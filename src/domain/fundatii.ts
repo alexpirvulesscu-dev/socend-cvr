@@ -94,6 +94,10 @@ export interface Adit {
   um: string
   cant: number
   pu: number
+  /** grupul din grilă în care stă (zonă, capitol, tip); gol = „Lucrări adiționale" (0049) */
+  section?: string | null
+  /** rând simplu, fără preț, adăugat cu „+"; nu intră în bani (0049) */
+  plain?: boolean
 }
 
 export interface FModel {

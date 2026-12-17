@@ -167,12 +167,18 @@ function ZGrila({ t }: { t: TZ }) {
               um: 'buc',
               cant: 1,
               full: `${z.name} · ${i.name}`,
+              removable: true,
             })),
           }
         }),
         progress: { n: p.d, nt: p.n, unit: 'lucrări gata' },
         rowDone: (key) => tot(v, key) > 0,
         setCell: t.setCell,
+        addItem: (area, name) => t.add(area, name),
+        removeRow: async (key) => {
+          const it = data.items.find((i) => zKey(i.code) === key)
+          return it ? t.del(it) : null
+        },
         adit: {
           trackerId: data.tracker.id,
           list: data.adit,

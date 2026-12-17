@@ -31,6 +31,8 @@ export interface ExtraRow {
   cant: number | null
   custom: boolean
   sort_order: number
+  /** secțiunea din grilă în care stă (cod de secțiune sau „pts"); gol = grupul ei (0049) */
+  section?: string | null
 }
 
 export interface Cell {

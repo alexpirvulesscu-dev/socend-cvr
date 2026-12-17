@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { toast } from '../../../components/Toast'
 import { ProgressBar } from '../../../components/ui'
-import { addAdit } from '../../../data/fundatii'
+import { addAdit, moveRow } from '../../../data/fundatii'
 import { deleteExtraRow } from '../../../data/trackerV2'
 import type { Adit } from '../../../domain/situatii'
 import { tot, valOf, type Cell, type Values } from '../../../domain/trackerV2'
@@ -33,6 +33,8 @@ export interface GRow {
   full: string
   aditId?: string
   qty?: GQty
+  /** rândul se poate șterge din grilă (lucrările zonelor) */
+  removable?: boolean
 }
 
 export interface GGroup {
@@ -69,6 +71,10 @@ export interface GridSpec {
   }
   /** „Scrie un număr, de exemplu 2." */
   hint?: string
+  /** „+" pe secțiune adaugă o lucrare doar cu nume (zone); fără el, un rând simplu cu UM și cantitate */
+  addItem?: (groupId: string, name: string) => Promise<string | null>
+  /** șterge un rând marcat `removable` */
+  removeRow?: (key: string) => Promise<string | null>
 }
 
 const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie']
@@ -103,6 +109,8 @@ export function Grila({ g: t }: { g: GridSpec }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
   const [qtyEdit, setQtyEdit] = useState<{ tip: string; v: string; label: string; old: number } | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
+  const [moving, setMoving] = useState<string | null>(null)
   const [W, setW] = useState(1200)
   const box = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -141,28 +149,33 @@ export function Grila({ g: t }: { g: GridSpec }) {
     else luni.push({ ym, n: 1 })
   }
 
-  // grupurile trackerului, apoi lucrările adiționale
+  // grupurile trackerului, fiecare cu rândurile adăugate de om în el, apoi
+  // lucrările adiționale care nu stau încă într-o secțiune
   const adit = t.adit?.list ?? []
+  const ids = new Set(t.groups.map((g) => g.id))
+  const xRow = (a: Adit): GRow => ({
+    key: `x|${a.id}`,
+    label: a.label,
+    det: a.plain ? undefined : `adițional · ${num(a.pu, 2)} lei / ${a.um}`,
+    um: a.um,
+    cant: a.cant,
+    full: a.label,
+    aditId: a.id,
+  })
+  const libere = adit.filter((a) => !a.section || !ids.has(a.section))
   const grupuri: GGroup[] = [
-    ...t.groups,
-    ...(adit.length
+    ...t.groups.map((g) => ({ ...g, rows: [...g.rows, ...adit.filter((a) => a.section === g.id).map(xRow)] })),
+    ...(libere.length
       ? [
           {
             id: 'adit',
             label: 'Lucrări adiționale',
-            rows: adit.map((a) => ({
-              key: `x|${a.id}`,
-              label: a.label,
-              det: `${num(a.pu, 2)} lei / ${a.um}`,
-              um: a.um,
-              cant: a.cant,
-              full: a.label,
-              aditId: a.id,
-            })),
+            rows: libere.map((a) => ({ ...xRow(a), det: `${num(a.pu, 2)} lei / ${a.um}` })),
           },
         ]
       : []),
   ]
+  const canAdd = !!(t.addItem || t.adit)
   const nDone = grupuri.flatMap((g) => g.rows).filter((r) => rowDone(r.key)).length
   const shown = grupuri
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !(hideDone && rowDone(r.key))) }))
@@ -197,6 +210,14 @@ export function Grila({ g: t }: { g: GridSpec }) {
     }
     const n = s === '' ? 0 : toNum(s)
     if (n === old) return true
+    const row = flat.find((r) => r.key === p.key)
+    if (row && p.key.startsWith('x|') && row.cant > 0) {
+      const total = Math.round((tot(m.v, p.key) - old + n) * 1000) / 1000
+      if (total > row.cant) {
+        setMsg(`${row.full}: cantitatea este ${nr(row.cant)} ${row.um}. Cu această valoare ar fi ${nr(total)}.`)
+        return false
+      }
+    }
     const err = await t.setCell(p.key, p.col === 'ant' ? null : p.col, n)
     setMsg(err)
     return !err
@@ -246,13 +267,38 @@ export function Grila({ g: t }: { g: GridSpec }) {
     setMsg(err ? `${label}: ${err}` : null)
   }
 
-  function onDel(id: string) {
-    if (armed !== id) {
-      setArmed(id)
-      window.setTimeout(() => setArmed((a) => (a === id ? null : a)), 4000)
-      return
+  /** Primul click armează („Sigur?"), al doilea execută. */
+  function arm(id: string): boolean {
+    if (armed === id) {
+      setArmed(null)
+      return true
     }
-    setArmed(null)
+    setArmed(id)
+    window.setTimeout(() => setArmed((a) => (a === id ? null : a)), 4000)
+    return false
+  }
+
+  async function onRemove(r: GRow) {
+    if (r.aditId) return onDel(r.aditId)
+    if (!arm(r.key) || !t.removeRow) return
+    const err = await t.removeRow(r.key)
+    if (err) setMsg(err)
+  }
+
+  function onMove(id: string, section: string | null) {
+    setMoving(null)
+    if (!t.adit) return
+    const A = t.adit
+    const prev = A.list
+    A.set(prev.map((x) => (x.id === id ? { ...x, section } : x)))
+    moveRow(id, section).catch((e) => {
+      A.set(prev)
+      toast(`Nu s-a mutat: ${errMsg(e)}`)
+    })
+  }
+
+  function onDel(id: string) {
+    if (!arm(id)) return
     if (!t.adit) return
     const A = t.adit
     const prev = A.list
@@ -265,6 +311,19 @@ export function Grila({ g: t }: { g: GridSpec }) {
       A.set(prev, prevCells)
       toast(`Nu s-a șters: ${errMsg(e)}`)
     })
+  }
+
+  /** Rând simplu (fără preț) în secțiunea `section`, ca lucrare adăugată de om. */
+  async function addSimplu(section: string, r: { label: string; um: string; cant: number }): Promise<string | null> {
+    if (!t.adit) return null
+    const A = t.adit
+    try {
+      const row = await addAdit(A.trackerId, { ...r, pu: 0, sort_order: A.list.length + 1, section, plain: true })
+      A.set([...A.list, row])
+      return null
+    } catch (e) {
+      return `Nu s-a salvat: ${errMsg(e)}`
+    }
   }
 
   /** Cantitatea din contract, schimbată direct în grilă. */
@@ -391,8 +450,21 @@ export function Grila({ g: t }: { g: GridSpec }) {
           <tbody>
             {shown.map((g) => [
                 <tr key={`g-${g.id}`}>
-                  <td style={left[0]} className={`${gcell} truncate !text-left`} title={g.title}>
-                    <span className="block truncate px-2.5 text-ink-1">{g.label}</span>
+                  <td style={left[0]} className={`${gcell} !text-left`} title={g.title}>
+                    <span className="flex items-center gap-1 px-2.5">
+                      <span className="min-w-0 flex-1 truncate text-ink-1">{g.label}</span>
+                      {canAdd && g.id !== 'adit' && (
+                        <button
+                          type="button"
+                          onClick={() => setAdding(adding === g.id ? null : g.id)}
+                          aria-label={`Adaugă lucrare în ${g.label}`}
+                          title="Adaugă lucrare"
+                          className="shrink-0 rounded px-1 text-row font-normal leading-none text-ink-4 transition-colors hover:bg-paper-0 hover:text-accent-ink"
+                        >
+                          +
+                        </button>
+                      )}
+                    </span>
                   </td>
                   <td style={left[1]} className={`${gcell} text-ink-3`}>
                     {g.um ?? ''}
@@ -417,21 +489,58 @@ export function Grila({ g: t }: { g: GridSpec }) {
                   const gata = rowDone(r.key)
                   const ed = pos?.key === r.key ? pos.col : null
                   return (
-                    <tr key={r.key}>
+                    <tr key={r.key} className="group/row">
                       <td style={left[0]} className={`bg-paper-0 ${cellBase} !text-left ${gata ? 'text-ink-3' : 'text-ink-1'}`} title={r.full}>
-                        <span className="flex items-center gap-1.5 pl-6 pr-2 max-sm:pl-3">
-                          {r.aditId && (
-                            <button
-                              type="button"
-                              onClick={() => onDel(r.aditId!)}
-                              aria-label={`Șterge ${r.label}`}
-                              className="-ml-5 rounded px-1 text-sub text-ink-3 hover:bg-neg-bg hover:text-neg"
+                        <span className="flex items-center gap-1.5 pl-6 pr-1.5 max-sm:pl-3">
+                          {moving === r.aditId && t.adit ? (
+                            <select
+                              autoFocus
+                              value={adit.find((a) => a.id === r.aditId)?.section ?? ''}
+                              onChange={(e) => onMove(r.aditId!, e.target.value || null)}
+                              onBlur={() => setMoving(null)}
+                              aria-label={`Mută ${r.label} în`}
+                              className="h-6 min-w-0 flex-1 rounded border border-line-2 bg-paper-0 text-sub text-ink-1"
                             >
-                              {armed === r.aditId ? 'Sigur?' : '✕'}
-                            </button>
+                              {!adit.find((a) => a.id === r.aditId)?.plain && <option value="">Lucrări adiționale</option>}
+                              {t.groups.map((x) => (
+                                <option key={x.id} value={x.id}>
+                                  {x.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <>
+                              <span className="min-w-0 truncate">{r.label}</span>
+                              {r.det && <span className="min-w-0 shrink truncate text-sub text-ink-4 max-sm:hidden">{r.det}</span>}
+                              <span className="flex-1" />
+                              {r.aditId && t.adit && (
+                                <button
+                                  type="button"
+                                  onClick={() => setMoving(r.aditId!)}
+                                  aria-label={`Mută ${r.label}`}
+                                  title="Mută în altă secțiune"
+                                  className="shrink-0 rounded px-1 text-sub text-ink-4 opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-paper-1 hover:text-ink-1 focus:opacity-100"
+                                >
+                                  ⇅
+                                </button>
+                              )}
+                              {(r.aditId || (r.removable && t.removeRow)) && (
+                                <button
+                                  type="button"
+                                  onClick={() => void onRemove(r)}
+                                  aria-label={`Șterge ${r.label}`}
+                                  title="Șterge"
+                                  className={`shrink-0 rounded px-1 text-sub transition-opacity ${
+                                    armed === (r.aditId ?? r.key)
+                                      ? 'bg-neg text-paper-0 opacity-100'
+                                      : 'text-warn opacity-0 group-hover/row:opacity-100 hover:bg-neg-bg hover:text-neg focus:opacity-100'
+                                  }`}
+                                >
+                                  {armed === (r.aditId ?? r.key) ? 'Sigur?' : '✕'}
+                                </button>
+                              )}
+                            </>
                           )}
-                          <span className="truncate">{r.label}</span>
-                          {r.det && <span className="shrink-0 text-sub text-ink-4 max-sm:hidden">{r.det}</span>}
                         </span>
                       </td>
                       <td style={left[1]} className={`bg-paper-0 ${cellBase} text-ink-3`}>
@@ -470,6 +579,22 @@ export function Grila({ g: t }: { g: GridSpec }) {
                     </tr>
                   )
                 }),
+                adding === g.id ? (
+                  <tr key={`a-${g.id}`}>
+                    <td colSpan={6} style={{ position: 'sticky', left: 0, zIndex: 2 }} className="border-b border-r-2 border-line-1 border-r-line-2 bg-paper-1 p-1.5">
+                      <RandNou
+                        doar={!!t.addItem}
+                        onCancel={() => setAdding(null)}
+                        onAdd={async (r) => {
+                          const err = t.addItem ? await t.addItem(g.id, r.label) : await addSimplu(g.id, r)
+                          if (err) setMsg(err)
+                          else setAdding(null)
+                        }}
+                      />
+                    </td>
+                    <td colSpan={days.length} className="border-b border-line-1 bg-paper-1" />
+                  </tr>
+                ) : null,
               ])}
           </tbody>
         </table>
@@ -551,5 +676,52 @@ function AdaugaAdit({ a }: { a: NonNullable<GridSpec['adit']> }) {
       </form>
       {err && <p className="mt-2 text-row text-neg">{err}</p>}
     </details>
+  )
+}
+
+/** Formularul „+" de pe secțiune: denumirea (și UM + cantitatea, la rândurile simple). */
+export function RandNou({
+  doar,
+  onAdd,
+  onCancel,
+}: {
+  /** doar denumirea (lucrările zonelor) */
+  doar: boolean
+  onAdd: (r: { label: string; um: string; cant: number }) => Promise<void>
+  onCancel: () => void
+}) {
+  const [den, setDen] = useState('')
+  const [um, setUm] = useState('buc')
+  const [cant, setCant] = useState(doar ? '1' : '')
+  const [busy, setBusy] = useState(false)
+  const c = toNum(cant)
+  const ok = den.trim() && (doar || c > 0)
+  const f = 'h-7 min-w-0 rounded border border-line-2 bg-paper-0 px-2 text-sub text-ink-1 focus:border-accent'
+  return (
+    <form
+      className="flex items-center gap-1.5"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (!ok || busy) return
+        setBusy(true)
+        await onAdd({ label: den.trim().slice(0, 80), um: (um.trim() || 'buc').slice(0, 12), cant: doar ? 1 : c })
+        setBusy(false)
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && onCancel()}
+    >
+      <input autoFocus value={den} onChange={(e) => setDen(e.target.value)} placeholder="Denumire" aria-label="Denumire" className={`${f} flex-1`} />
+      {!doar && (
+        <>
+          <input value={um} onChange={(e) => setUm(e.target.value)} aria-label="UM" className={`${f} w-14`} />
+          <input value={cant} onChange={(e) => setCant(e.target.value)} placeholder="Cant." aria-label="Cantitate" inputMode="decimal" className={`${f} w-16 tabular-nums`} />
+        </>
+      )}
+      <button type="submit" disabled={!ok || busy} className="h-7 shrink-0 rounded bg-accent px-2.5 text-sub font-semibold text-paper-0 disabled:opacity-45">
+        Adaugă
+      </button>
+      <button type="button" onClick={onCancel} aria-label="Renunță" className="h-7 shrink-0 rounded px-1.5 text-sub text-ink-3 hover:text-ink-1">
+        ✕
+      </button>
+    </form>
   )
 }

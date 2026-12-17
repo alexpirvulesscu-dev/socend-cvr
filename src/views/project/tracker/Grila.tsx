@@ -5,6 +5,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { toast } from '../../../components/Toast'
 import { addExtraRow, deleteExtraRow } from '../../../data/trackerV2'
+import { moveRow } from '../../../data/fundatii'
+import { RandNou } from '../comun/Grila'
 import {
   isDoneRow,
   progress,
@@ -58,6 +60,8 @@ const GridRow = memo(function GridRow({
   onCell,
   onDel,
   editor,
+  moveTo,
+  onMove,
 }: {
   r: Row
   val: RowVal
@@ -71,24 +75,65 @@ const GridRow = memo(function GridRow({
   onCell: (key: string, col: string) => void
   onDel: (r: Row) => void
   editor: React.ReactNode
+  /** secțiunile în care se poate muta un rând adăugat de om */
+  moveTo?: { id: string; label: string }[]
+  onMove?: (r: Row, section: string | null) => void
 }) {
+  const [moving, setMoving] = useState(false)
   const total = val.ant + Object.values(val.d).reduce((a, b) => a + b, 0)
   const k = 'bg-paper-0'
   return (
-    <tr>
-      <td style={left[0]} className={`${k} ${cellBase} truncate !text-left ${done ? 'text-ink-3' : 'text-ink-1'}`} title={r.full}>
-        <span className="flex items-center pl-6 pr-2 max-sm:pl-3">
-          {r.extra?.custom && (
-            <button
-              type="button"
-              onClick={() => onDel(r)}
-              aria-label={`Șterge ${r.label}`}
-              className="-ml-5 mr-1 rounded px-1 text-sub text-ink-3 hover:bg-neg-bg hover:text-neg"
+    <tr className="group/row">
+      <td style={left[0]} className={`${k} ${cellBase} !text-left ${done ? 'text-ink-3' : 'text-ink-1'}`} title={r.full}>
+        <span className="flex items-center gap-1 pl-6 pr-1.5 max-sm:pl-3">
+          {moving && moveTo && onMove ? (
+            <select
+              autoFocus
+              value={r.extra?.section ?? ''}
+              onChange={(e) => {
+                setMoving(false)
+                onMove(r, e.target.value || null)
+              }}
+              onBlur={() => setMoving(false)}
+              aria-label={`Mută ${r.label} în`}
+              className="h-6 min-w-0 flex-1 rounded border border-line-2 bg-paper-0 text-sub text-ink-1"
             >
-              {armed ? 'Sigur?' : '✕'}
-            </button>
+              <option value="">{r.extra?.grp === 'sud' ? 'Sudură țeavă PEHD' : 'Lucrări adiționale'}</option>
+              {moveTo.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 truncate">{r.label}</span>
+              {r.extra?.custom && moveTo && (
+                <button
+                  type="button"
+                  onClick={() => setMoving(true)}
+                  aria-label={`Mută ${r.label}`}
+                  title="Mută în altă secțiune"
+                  className="shrink-0 rounded px-1 text-sub text-ink-4 opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-paper-1 hover:text-ink-1 focus:opacity-100"
+                >
+                  ⇅
+                </button>
+              )}
+              {r.extra?.custom && (
+                <button
+                  type="button"
+                  onClick={() => onDel(r)}
+                  aria-label={`Șterge ${r.label}`}
+                  title="Șterge"
+                  className={`shrink-0 rounded px-1 text-sub transition-opacity ${
+                    armed ? 'bg-neg text-paper-0 opacity-100' : 'text-warn opacity-0 group-hover/row:opacity-100 hover:bg-neg-bg hover:text-neg focus:opacity-100'
+                  }`}
+                >
+                  {armed ? 'Sigur?' : '✕'}
+                </button>
+              )}
+            </>
           )}
-          <span className="truncate">{r.label}</span>
         </span>
       </td>
       <td style={left[1]} className={`${k} ${cellBase} text-ink-3`}>
@@ -136,6 +181,7 @@ export function Grila({ t }: { t: T2 }) {
   const [draft, setDraft] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [armed, setArmed] = useState<string | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
   const [W, setW] = useState(1200)
   const box = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
@@ -181,8 +227,17 @@ export function Grila({ t }: { t: T2 }) {
   }
 
   const nDone = model.rows.filter((r) => isDoneRow(v, r)).length
-  const shown: { g: Group; rows: Row[] }[] = model.groups
-    .map((g) => ({ g, rows: g.rows.filter((r) => !(hideDone && isDoneRow(v, r))) }))
+  // rândurile adăugate de om stau în secțiunea aleasă (dacă există), altfel în grupul lor
+  const secIds = new Set(model.groups.filter((g) => g.kind !== 'x').map((g) => g.id))
+  const inSec = (r: Row) => !!r.extra?.section && secIds.has(r.extra.section)
+  const xs = model.rows.filter((r) => r.kind === 'x' && inSec(r))
+  const grupe = model.groups.map((g) => ({
+    g,
+    rows: g.kind === 'x' ? g.rows.filter((r) => !inSec(r)) : [...g.rows, ...xs.filter((r) => r.extra!.section === g.id)],
+  }))
+  const moveTo = model.groups.filter((g) => g.kind !== 'x').map((g) => ({ id: g.id, label: g.name }))
+  const shown: { g: Group; rows: Row[] }[] = grupe
+    .map(({ g, rows }) => ({ g, rows: rows.filter((r) => !(hideDone && isDoneRow(v, r))) }))
     .filter((x) => x.rows.length > 0 || (x.g.id === 'adi' && !hideDone))
   const flat = shown.flatMap((x) => x.rows)
   const cols = ['ant', ...days.map((z) => z.d)]
@@ -254,6 +309,28 @@ export function Grila({ t }: { t: T2 }) {
     void commit(p, raw).then((ok) => {
       if (ok && next) open(next.key, next.col)
     })
+  }
+
+  function onMove(r: Row, section: string | null) {
+    const prev = data
+    const id = r.extra!.id
+    t.setData({ ...data, extras: data.extras.map((x) => (x.id === id ? { ...x, section } : x)) })
+    moveRow(id, section).catch((e) => {
+      t.setData(prev)
+      toast(`Nu s-a mutat: ${e?.message ?? e}`)
+    })
+  }
+
+  /** „+" pe secțiune: un rând nou, cu UM și cantitate, în secțiunea aceea. */
+  async function addIn(section: string, r: { label: string; um: string; cant: number }) {
+    try {
+      const last = Math.max(0, ...data.extras.filter((x) => x.grp === 'adi').map((x) => x.sort_order))
+      const row = await addExtraRow(data.tracker.id, { grp: 'adi', ...r, sort_order: last + 1, section })
+      t.setData({ ...data, extras: [...data.extras, row] })
+      setAdding(null)
+    } catch (e) {
+      setMsg(`Nu s-a salvat: ${(e as { message?: string })?.message ?? e}`)
+    }
   }
 
   function onDel(r: Row) {
@@ -378,11 +455,23 @@ export function Grila({ t }: { t: T2 }) {
               const gcell = `${k} h-[30px] border-b border-r border-line-1 bg-paper-2 text-center align-middle font-semibold tabular-nums`
               return [
                 <tr key={`g-${g.id}`}>
-                  <td style={left[0]} className={`${gcell} truncate !text-left`} title={g.name}>
+                  <td style={left[0]} className={`${gcell} !text-left`} title={g.name}>
                     <span className="flex items-center gap-1.5 px-2.5">
                       {g.seg && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.typeColor(g.seg.kind) }} />}
                       <span className="truncate text-ink-1">{g.name}</span>
                       {g.sub && <span className="truncate text-sub font-normal text-ink-3">{g.sub}</span>}
+                      <span className="flex-1" />
+                      {g.kind !== 'x' && (
+                        <button
+                          type="button"
+                          onClick={() => setAdding(adding === g.id ? null : g.id)}
+                          aria-label={`Adaugă lucrare în ${g.name}`}
+                          title="Adaugă lucrare"
+                          className="shrink-0 rounded px-1 text-row font-normal leading-none text-ink-4 transition-colors hover:bg-paper-0 hover:text-accent-ink"
+                        >
+                          +
+                        </button>
+                      )}
                     </span>
                   </td>
                   <td style={left[1]} className={`${gcell} text-ink-3`}>
@@ -415,8 +504,18 @@ export function Grila({ t }: { t: T2 }) {
                     onCell={open}
                     onDel={onDel}
                     editor={pos?.key === r.key ? editor : null}
+                    moveTo={r.extra?.custom ? moveTo : undefined}
+                    onMove={onMove}
                   />
                 )),
+                adding === g.id ? (
+                  <tr key={`a-${g.id}`}>
+                    <td colSpan={6} style={{ position: 'sticky', left: 0, zIndex: 2 }} className="border-b border-r-2 border-line-1 border-r-line-2 bg-paper-1 p-1.5">
+                      <RandNou doar={false} onCancel={() => setAdding(null)} onAdd={(r) => addIn(g.id, r)} />
+                    </td>
+                    <td colSpan={days.length} className="border-b border-line-1 bg-paper-1" />
+                  </tr>
+                ) : null,
               ]
             })}
           </tbody>

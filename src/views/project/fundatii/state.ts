@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { azi } from '../../../data/tracker'
 import { saveCell } from '../../../data/trackerV2'
-import { saveConfig, type FundatiiData } from '../../../data/fundatii'
+import { platite, saveConfig, type FundatiiData } from '../../../data/fundatii'
 import { checkCell, checkQty, type FModel } from '../../../domain/fundatii'
 import { valOf, valuesOf, type Cell } from '../../../domain/trackerV2'
 
@@ -25,7 +25,7 @@ export function useTF(data: FundatiiData, setData: (d: FundatiiData) => void): T
   const today = azi()
   const v = useMemo(() => valuesOf(data.cells), [data.cells])
   const m: FModel = useMemo(
-    () => ({ cfg: data.tracker.config, v, mas: data.mas, plati: data.plati, adit: data.adit }),
+    () => ({ cfg: data.tracker.config, v, mas: data.mas, plati: data.plati, adit: platite(data.adit) }),
     [data.tracker.config, v, data.mas, data.plati, data.adit]
   )
   const tid = data.tracker.id
