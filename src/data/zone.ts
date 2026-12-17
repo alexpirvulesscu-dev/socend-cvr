@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Cell } from '../domain/trackerV2'
 import type { Adit } from '../domain/situatii'
+import { ADIT, toAdit } from './fundatii'
 import type { ZConfig, ZItem } from '../domain/zone'
 
 export interface ZNote {
@@ -46,7 +47,7 @@ async function fetchAll(id: string): Promise<ZoneData> {
     supabase.from('cvr_tracker_points').select(ITEM).eq('tracker_id', id).order('sort_order'),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
     supabase.from('cvr_tracker_segment_notes').select(NOTE).eq('tracker_id', id).order('note_date'),
-    supabase.from('cvr_tracker_rows').select('id, label, um, cant, pu').eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from('cvr_tracker_rows').select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
   ])
   for (const r of [t, p, c, n, a]) if (r.error) throw r.error
   return {
@@ -54,7 +55,7 @@ async function fetchAll(id: string): Promise<ZoneData> {
     items: ((p.data ?? []) as ItemRow[]).map(toItem),
     cells: ((c.data ?? []) as Cell[]).map((z) => ({ ...z, qty: Number(z.qty) })),
     notes: (n.data ?? []) as ZNote[],
-    adit: (a.data ?? []).map((r) => ({ id: r.id, label: r.label, um: r.um, cant: Number(r.cant ?? 0), pu: Number(r.pu ?? 0) })),
+    adit: (a.data ?? []).map(toAdit),
   }
 }
 

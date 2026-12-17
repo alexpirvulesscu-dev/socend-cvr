@@ -36,7 +36,7 @@ async function fetchAll(id: string): Promise<TrackerV2Data> {
       .order('sort_order'),
     supabase.from('cvr_tracker_segment_notes').select('id, segment_code, body, created_at').eq('tracker_id', id).limit(10000),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
-    supabase.from('cvr_tracker_rows').select('id, grp, label, um, cant, custom, sort_order').eq('tracker_id', id).order('sort_order'),
+    supabase.from('cvr_tracker_rows').select('id, grp, label, um, cant, custom, sort_order, section').eq('tracker_id', id).order('sort_order'),
     supabase.from('cvr_tracker_plan').select('row_key, people, days, start_date, after_key').eq('tracker_id', id),
   ])
   for (const r of [t, s, p, n, c, x, pl]) if (r.error) throw r.error
@@ -102,12 +102,12 @@ export async function clearRow(trackerId: string, rowKey: string): Promise<void>
 
 export async function addExtraRow(
   trackerId: string,
-  r: { grp: 'sud' | 'adi'; label: string; um: string; cant: number | null; sort_order: number }
+  r: { grp: 'sud' | 'adi'; label: string; um: string; cant: number | null; sort_order: number; section?: string | null }
 ): Promise<ExtraRow> {
   const { data, error } = await supabase
     .from('cvr_tracker_rows')
     .insert({ tracker_id: trackerId, ...r, custom: true })
-    .select('id, grp, label, um, cant, custom, sort_order')
+    .select('id, grp, label, um, cant, custom, sort_order, section')
     .single()
   if (error) throw error
   return { ...(data as ExtraRow), cant: data.cant === null ? null : Number(data.cant) }
