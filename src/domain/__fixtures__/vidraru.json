@@ -1,0 +1,849 @@
+{
+ "config": {
+  "titlu": "Reabilitare galerie de cabluri",
+  "start": "2026-10-05",
+  "sub": "Geomil Forte",
+  "sectiuni": 28,
+  "tunel": 26,
+  "caps": [
+   {
+    "id": "I",
+    "label": "Rosturi de lucru",
+    "short": "Rosturi"
+   },
+   {
+    "id": "II",
+    "label": "Fisuri și crăpături",
+    "short": "Fisuri și crăpături"
+   },
+   {
+    "id": "III",
+    "label": "Segregări, degradări și defecțiuni",
+    "short": "Segregări"
+   },
+   {
+    "id": "IV",
+    "label": "Reparații locale plăci metalice",
+    "short": "Plăci metalice"
+   },
+   {
+    "id": "V",
+    "label": "Trepte, muchii, balustrade",
+    "short": "Trepte, balustrade"
+   },
+   {
+    "id": "VI",
+    "label": "Sistem drenare ape",
+    "short": "Drenare"
+   },
+   {
+    "id": "VII",
+    "label": "Tunel orizontal de jos (12 m + 4 m)"
+   },
+   {
+    "id": "VIII",
+    "label": "Evacuare moloz și curățenie"
+   },
+   {
+    "id": "X",
+    "label": "Lucrări adiționale tunel orizontal"
+   }
+  ],
+  "linii": [
+   {
+    "id": "rum",
+    "cap": "I",
+    "label": "Rosturi umede (muchii + șorț colector)",
+    "um": "buc",
+    "q": 12,
+    "unde": "all"
+   },
+   {
+    "id": "rus",
+    "cap": "I",
+    "label": "Rosturi uscate cu muchii reparate",
+    "um": "buc",
+    "q": 18,
+    "unde": "all"
+   },
+   {
+    "id": "rsp",
+    "cap": "I",
+    "label": "Rosturi uscate cu șorț preventiv montat",
+    "um": "buc",
+    "q": 6,
+    "unde": "all"
+   },
+   {
+    "id": "fum",
+    "cap": "II",
+    "label": "Fisuri umede (injectare)",
+    "um": "ml",
+    "q": 30,
+    "unde": "all"
+   },
+   {
+    "id": "fus",
+    "cap": "II",
+    "label": "Fisuri uscate închise (șliț + matare)",
+    "um": "ml",
+    "q": 42,
+    "unde": "all"
+   },
+   {
+    "id": "crap",
+    "cap": "II",
+    "label": "Crăpături substanțiale reparate",
+    "um": "ml",
+    "q": 6,
+    "unde": "all"
+   },
+   {
+    "id": "segr",
+    "cap": "III",
+    "label": "Segregări reparate",
+    "um": "mp",
+    "q": 130,
+    "unde": "all"
+   },
+   {
+    "id": "tenc",
+    "cap": "III",
+    "label": "Tencuială odihne 1-2 și 2-3 îndepărtată",
+    "um": "mp",
+    "q": 70,
+    "unde": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "conf",
+    "cap": "IV",
+    "label": "Confecții metalice tăiate",
+    "um": "buc",
+    "q": 24,
+    "unde": "all"
+   },
+   {
+    "id": "placi",
+    "cap": "IV",
+    "label": "Plăci metalice curățate, pasivizate și reparate",
+    "um": "buc",
+    "q": 840,
+    "unde": "all"
+   },
+   {
+    "id": "trepte",
+    "cap": "V",
+    "label": "Trepte, inclusiv cornier pe muchie",
+    "um": "buc",
+    "q": 159,
+    "unde": "all"
+   },
+   {
+    "id": "odih",
+    "cap": "V",
+    "label": "Odihne reparate și finisate",
+    "um": "buc",
+    "q": 24,
+    "unde": "all"
+   },
+   {
+    "id": "bal_n",
+    "cap": "V",
+    "label": "Balustrade noi",
+    "um": "ml",
+    "q": 21,
+    "unde": "all"
+   },
+   {
+    "id": "bal_e",
+    "cap": "V",
+    "label": "Balustrade existente păstrate",
+    "um": "ml",
+    "q": 57,
+    "unde": "all"
+   },
+   {
+    "id": "rig_c",
+    "cap": "VI",
+    "label": "Rigole curățate și spălate",
+    "um": "ml",
+    "q": 380,
+    "unde": "all"
+   },
+   {
+    "id": "rig_r",
+    "cap": "VI",
+    "label": "Rigole reparate",
+    "um": "mp",
+    "q": 57,
+    "unde": "all"
+   },
+   {
+    "id": "barb",
+    "cap": "VI",
+    "label": "Barbacane noi (forate, cu coloană filtrantă)",
+    "um": "buc",
+    "q": 127,
+    "unde": "all"
+   },
+   {
+    "id": "t_dem",
+    "cap": "VII",
+    "label": "Demontări: rampă, table, podină",
+    "um": "buc",
+    "q": 3,
+    "unde": [
+     26
+    ]
+   },
+   {
+    "id": "t_tr",
+    "cap": "VII",
+    "label": "Trepte tunel reparate",
+    "um": "buc",
+    "q": 12,
+    "unde": [
+     26
+    ]
+   },
+   {
+    "id": "t_sc",
+    "cap": "VII",
+    "label": "Scară de acces și gol în perete",
+    "um": "buc",
+    "q": 2,
+    "unde": [
+     26
+    ]
+   },
+   {
+    "id": "moloz",
+    "cap": "VIII",
+    "label": "Moloz evacuat la groapă",
+    "um": "mc",
+    "q": 3,
+    "unde": null
+   },
+   {
+    "id": "x1",
+    "cap": "X",
+    "label": "Buciardare, curățare, desprăfuire",
+    "um": "mp",
+    "q": 56,
+    "unde": [
+     26
+    ]
+   },
+   {
+    "id": "x2",
+    "cap": "X",
+    "label": "Pasivizare Sika Monotop 1010",
+    "um": "mp",
+    "q": 56,
+    "unde": [
+     26
+    ]
+   },
+   {
+    "id": "x3",
+    "cap": "X",
+    "label": "Reparare cu mortar Sika Monotop 4080",
+    "um": "mp",
+    "q": 56,
+    "unde": [
+     26
+    ]
+   }
+  ]
+ },
+ "cells": [
+  {
+   "row_key": "g|o22|l|crap",
+   "work_date": "2026-10-02",
+   "qty": 1.0
+  },
+  {
+   "row_key": "g|o26|l|x1",
+   "work_date": "2026-12-18",
+   "qty": 1.0
+  },
+  {
+   "row_key": "g|o26|l|x2",
+   "work_date": "2026-12-18",
+   "qty": 1.0
+  },
+  {
+   "row_key": "g|o26|l|x3",
+   "work_date": "2026-12-18",
+   "qty": 1.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": null,
+   "qty": 56.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-05",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-06",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-07",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-09",
+   "qty": 11.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-12",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-13",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-14",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-15",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|barb",
+   "work_date": "2026-10-19",
+   "qty": 15.0
+  },
+  {
+   "row_key": "l|conf",
+   "work_date": null,
+   "qty": 24.0
+  },
+  {
+   "row_key": "l|crap",
+   "work_date": null,
+   "qty": 6.0
+  },
+  {
+   "row_key": "l|fum",
+   "work_date": null,
+   "qty": 17.0
+  },
+  {
+   "row_key": "l|fum",
+   "work_date": "2026-10-06",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|fum",
+   "work_date": "2026-10-12",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|fum",
+   "work_date": "2026-10-14",
+   "qty": 3.5
+  },
+  {
+   "row_key": "l|fum",
+   "work_date": "2026-10-15",
+   "qty": 4.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": null,
+   "qty": 28.5
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-05",
+   "qty": 4.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-06",
+   "qty": 3.5
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-07",
+   "qty": 8.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-08",
+   "qty": 14.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-09",
+   "qty": 8.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-12",
+   "qty": 8.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-13",
+   "qty": 8.0
+  },
+  {
+   "row_key": "l|fus",
+   "work_date": "2026-10-15",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": null,
+   "qty": 1004.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-05",
+   "qty": 32.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-06",
+   "qty": 20.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-07",
+   "qty": 20.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-08",
+   "qty": 44.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-12",
+   "qty": 19.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-13",
+   "qty": 23.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-15",
+   "qty": 18.0
+  },
+  {
+   "row_key": "l|placi",
+   "work_date": "2026-10-16",
+   "qty": 16.0
+  },
+  {
+   "row_key": "l|rsp",
+   "work_date": null,
+   "qty": 7.0
+  },
+  {
+   "row_key": "l|rum",
+   "work_date": null,
+   "qty": 12.0
+  },
+  {
+   "row_key": "l|rus",
+   "work_date": null,
+   "qty": 17.0
+  },
+  {
+   "row_key": "l|rus",
+   "work_date": "2026-10-06",
+   "qty": 1.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": null,
+   "qty": 64.4
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-05",
+   "qty": 7.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-06",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-07",
+   "qty": 4.5
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-08",
+   "qty": 6.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-12",
+   "qty": 3.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-13",
+   "qty": 3.6
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-14",
+   "qty": 6.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-15",
+   "qty": 2.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-16",
+   "qty": 5.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-19",
+   "qty": 8.0
+  },
+  {
+   "row_key": "l|segr",
+   "work_date": "2026-10-25",
+   "qty": 21.0
+  },
+  {
+   "row_key": "l|tenc",
+   "work_date": null,
+   "qty": 40.0
+  },
+  {
+   "row_key": "l|x1",
+   "work_date": "2026-11-26",
+   "qty": 20.0
+  },
+  {
+   "row_key": "l|x1",
+   "work_date": "2026-12-18",
+   "qty": 36.0
+  },
+  {
+   "row_key": "l|x2",
+   "work_date": "2026-12-18",
+   "qty": 56.0
+  },
+  {
+   "row_key": "l|x3",
+   "work_date": "2026-12-18",
+   "qty": 56.0
+  },
+  {
+   "row_key": "m|o0|l|barb",
+   "work_date": null,
+   "qty": 15.0
+  },
+  {
+   "row_key": "m|o0|l|segr",
+   "work_date": null,
+   "qty": 8.0
+  },
+  {
+   "row_key": "m|o0|x|f7000000-0000-4000-8000-000000000001",
+   "work_date": null,
+   "qty": 5.0
+  },
+  {
+   "row_key": "m|o10|l|barb",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o10|l|fum",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o10|l|fus",
+   "work_date": null,
+   "qty": 3.5
+  },
+  {
+   "row_key": "m|o10|l|placi",
+   "work_date": null,
+   "qty": 20.0
+  },
+  {
+   "row_key": "m|o10|l|rus",
+   "work_date": null,
+   "qty": 1.0
+  },
+  {
+   "row_key": "m|o10|l|segr",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o12|l|barb",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o12|l|fus",
+   "work_date": null,
+   "qty": 8.0
+  },
+  {
+   "row_key": "m|o12|l|placi",
+   "work_date": null,
+   "qty": 20.0
+  },
+  {
+   "row_key": "m|o12|l|segr",
+   "work_date": null,
+   "qty": 4.5
+  },
+  {
+   "row_key": "m|o13|l|fus",
+   "work_date": null,
+   "qty": 9.0
+  },
+  {
+   "row_key": "m|o13|l|placi",
+   "work_date": null,
+   "qty": 22.0
+  },
+  {
+   "row_key": "m|o13|l|segr",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o14|l|fus",
+   "work_date": null,
+   "qty": 5.0
+  },
+  {
+   "row_key": "m|o14|l|placi",
+   "work_date": null,
+   "qty": 22.0
+  },
+  {
+   "row_key": "m|o14|l|segr",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o15|l|barb",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o15|l|fus",
+   "work_date": null,
+   "qty": 8.0
+  },
+  {
+   "row_key": "m|o15|l|placi",
+   "work_date": null,
+   "qty": 23.0
+  },
+  {
+   "row_key": "m|o15|l|segr",
+   "work_date": null,
+   "qty": 3.6
+  },
+  {
+   "row_key": "m|o16|l|barb",
+   "work_date": null,
+   "qty": 13.0
+  },
+  {
+   "row_key": "m|o16|l|fum",
+   "work_date": null,
+   "qty": 3.5
+  },
+  {
+   "row_key": "m|o16|l|fus",
+   "work_date": null,
+   "qty": 8.0
+  },
+  {
+   "row_key": "m|o16|l|segr",
+   "work_date": null,
+   "qty": 6.0
+  },
+  {
+   "row_key": "m|o17|l|barb",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o17|l|fum",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o17|l|fus",
+   "work_date": null,
+   "qty": 8.0
+  },
+  {
+   "row_key": "m|o17|l|placi",
+   "work_date": null,
+   "qty": 19.0
+  },
+  {
+   "row_key": "m|o17|l|segr",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o18|l|barb",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o18|l|fum",
+   "work_date": null,
+   "qty": 4.0
+  },
+  {
+   "row_key": "m|o18|l|fus",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o18|l|placi",
+   "work_date": null,
+   "qty": 18.0
+  },
+  {
+   "row_key": "m|o18|l|segr",
+   "work_date": null,
+   "qty": 2.0
+  },
+  {
+   "row_key": "m|o18|x|f7000000-0000-4000-8000-000000000001",
+   "work_date": null,
+   "qty": 1.0
+  },
+  {
+   "row_key": "m|o19|l|placi",
+   "work_date": null,
+   "qty": 16.0
+  },
+  {
+   "row_key": "m|o19|l|segr",
+   "work_date": null,
+   "qty": 5.0
+  },
+  {
+   "row_key": "m|o19|x|f7000000-0000-4000-8000-000000000001",
+   "work_date": null,
+   "qty": 1.0
+  },
+  {
+   "row_key": "m|o22|l|crap",
+   "work_date": null,
+   "qty": 6.0
+  },
+  {
+   "row_key": "m|o26|l|x1",
+   "work_date": null,
+   "qty": 56.0
+  },
+  {
+   "row_key": "m|o26|l|x2",
+   "work_date": null,
+   "qty": 56.0
+  },
+  {
+   "row_key": "m|o26|l|x3",
+   "work_date": null,
+   "qty": 56.0
+  },
+  {
+   "row_key": "m|o27|l|segr",
+   "work_date": null,
+   "qty": 21.0
+  },
+  {
+   "row_key": "m|o27|x|f7000000-0000-4000-8000-000000000001",
+   "work_date": null,
+   "qty": 4.0
+  },
+  {
+   "row_key": "m|o8|l|barb",
+   "work_date": null,
+   "qty": 3.0
+  },
+  {
+   "row_key": "m|o8|l|fus",
+   "work_date": null,
+   "qty": 4.0
+  },
+  {
+   "row_key": "m|o8|l|placi",
+   "work_date": null,
+   "qty": 32.0
+  },
+  {
+   "row_key": "m|o8|l|segr",
+   "work_date": null,
+   "qty": 7.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": null,
+   "qty": 4.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": "2026-10-15",
+   "qty": 1.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": "2026-10-16",
+   "qty": 1.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": "2026-10-17",
+   "qty": 1.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": "2026-10-19",
+   "qty": 4.0
+  },
+  {
+   "row_key": "x|f7000000-0000-4000-8000-000000000001",
+   "work_date": "2026-10-25",
+   "qty": 4.0
+  }
+ ]
+}

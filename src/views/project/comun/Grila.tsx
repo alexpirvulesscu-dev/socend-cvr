@@ -75,6 +75,10 @@ export interface GridSpec {
   addItem?: (groupId: string, name: string) => Promise<string | null>
   /** șterge un rând marcat `removable` */
   removeRow?: (key: string) => Promise<string | null>
+  /** executatul poate trece peste cantitate (galerie: „peste ofertă") */
+  peste?: boolean
+  /** fără prețuri: nu arată formularul „Adaugă lucrare adițională" */
+  faraPret?: boolean
 }
 
 const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie']
@@ -100,7 +104,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
   const rowDone = (key: string) => {
     if (!key.startsWith('x|')) return t.rowDone(key)
     const a = t.adit?.list.find((x) => `x|${x.id}` === key)
-    return !!a && tot(t.v, key) >= a.cant
+    return !!a && a.cant > 0 && tot(t.v, key) >= a.cant
   }
   const [compact, setCompact] = useState(false)
   const [hideDone, setHideDone] = useState(false)
@@ -211,7 +215,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
     const n = s === '' ? 0 : toNum(s)
     if (n === old) return true
     const row = flat.find((r) => r.key === p.key)
-    if (row && p.key.startsWith('x|') && row.cant > 0) {
+    if (row && !t.peste && p.key.startsWith('x|') && row.cant > 0) {
       const total = Math.round((tot(m.v, p.key) - old + n) * 1000) / 1000
       if (total > row.cant) {
         setMsg(`${row.full}: cantitatea este ${nr(row.cant)} ${row.um}. Cu această valoare ar fi ${nr(total)}.`)
@@ -547,13 +551,13 @@ export function Grila({ g: t }: { g: GridSpec }) {
                         {r.um}
                       </td>
                       <td style={left[2]} className={`bg-paper-0 ${cellBase} ${r.qty ? '!p-0' : ''}`}>
-                        {r.qty ? qtyCell(r.qty, r.full, 'h-[27px]') : nr(r.cant)}
+                        {r.qty ? qtyCell(r.qty, r.full, 'h-[27px]') : r.cant ? nr(r.cant) : ''}
                       </td>
                       <td style={left[3]} className={`bg-paper-0 ${cellBase} font-semibold`}>
                         {nr(total)}
                       </td>
                       <td style={left[4]} className={`bg-paper-0 ${cellBase}`}>
-                        {pctCell(r.cant ? Math.min(1, total / r.cant) : 0)}
+                        {r.cant ? pctCell(Math.min(1, total / r.cant)) : null}
                       </td>
                       <td
                         style={left[5]}
@@ -600,7 +604,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
         </table>
       </div>
 
-      {t.adit && <AdaugaAdit a={t.adit} />}
+      {t.adit && !t.faraPret && <AdaugaAdit a={t.adit} />}
     </div>
   )
 }
