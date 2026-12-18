@@ -27,6 +27,7 @@ import { TrackerV2 } from './project/tracker/TrackerV2'
 import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
 import { TrackerPozitii } from './project/pozitii/TrackerPozitii'
 import { TrackerZone } from './project/zone/TrackerZone'
+import { TrackerGalerie } from './project/galerie/TrackerGalerie'
 import { FileRow, remTab, type JobExtras } from './project/comun/JobFile'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
@@ -195,6 +196,8 @@ export function ProjectPageView({
         <TrackerPozitii key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'zone' ? (
         <TrackerZone key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
+      ) : tracker?.kind === 'galerie' ? (
+        <TrackerGalerie key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
         <TrackerV2 key={tracker.id} trackerId={tracker.id} x={x} />
       ) : (

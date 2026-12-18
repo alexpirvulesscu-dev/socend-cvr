@@ -10,6 +10,7 @@ import {
   bani,
   contract,
   contracteIn,
+  linesOf,
   masAditCum,
   masCum,
   masOf,
@@ -217,7 +218,7 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
               </tr>
             </thead>
             <tbody>
-              {m.lines.map((x) => {
+              {linesOf(m, side).map((x) => {
                 const k = masCum(m, side, x.id)
                 const e = m.earned(side, x.id)
                 return (
@@ -236,8 +237,8 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
                     <td className={`${td} text-right font-semibold tabular-nums`}>{nr(k)}</td>
                     <td className={`${td} text-right tabular-nums`}>{nr(m.rq(x.cant - k))}</td>
                     <td className={`${td} text-right tabular-nums`}>
-                      {nr(e)}
-                      {k > e && <span className="ml-1.5 rounded-pill bg-warn-bg px-1.5 py-0.5 text-meta font-semibold text-warn-pill">avans</span>}
+                      {x.liber ? DASH : nr(e)}
+                      {!x.liber && k > e && <span className="ml-1.5 rounded-pill bg-warn-bg px-1.5 py-0.5 text-meta font-semibold text-warn-pill">avans</span>}
                     </td>
                   </tr>
                 )
@@ -321,10 +322,10 @@ function DraftCard({
 }) {
   const { s: m, today } = t
   const cfg = m.head
-  const edit = side === 'sub'
+  const edit = side === 'sub' || !!m.manualClient
   let total = 0
   let cantTot = 0
-  const rows = m.lines.map((x) => {
+  const rows = linesOf(m, side).map((x) => {
     const v = draft.lines[x.id] ?? 0
     const val = r2(v * x.pret[side])
     total += val
@@ -382,7 +383,7 @@ function DraftCard({
                   <span className="font-semibold text-ink-1">{x.short}</span>
                   {x.sub && <span className="text-ink-2 max-sm:hidden"> · {x.sub}</span>}
                 </td>
-                <td className={`${td} text-right tabular-nums`}>{nr(e)}</td>
+                <td className={`${td} text-right tabular-nums`}>{x.liber ? DASH : nr(e)}</td>
                 <td className={`${td} text-right tabular-nums`}>{nr(c)}</td>
                 <td className={`${td} text-right`}>
                   {edit ? (
@@ -554,7 +555,7 @@ function Doc({
               </tr>
             </thead>
             <tbody>
-              {m.lines.map((y) => {
+              {linesOf(m, side).map((y) => {
                 const v = x.lines[y.id] ?? 0
                 i++
                 return (
@@ -746,6 +747,8 @@ function Plati({ t }: { t: SitProps }) {
             <option value="plata">Plată</option>
             <option value="Cazare">Reținere · Cazare</option>
             <option value="Materiale">Reținere · Materiale</option>
+            <option value="Salarii">Reținere · Salarii</option>
+            <option value="Chirie">Reținere · Chirie</option>
             <option value="Alte costuri">Reținere · Alte costuri</option>
           </select>
         </label>
