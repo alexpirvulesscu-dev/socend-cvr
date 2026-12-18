@@ -445,7 +445,7 @@ export function Grila({ t }: { t: T2 }) {
             {shown.map(({ g, rows }) => {
               const gc =
                 g.kind === 'seg'
-                  ? { um: 'ml', c: nr(g.seg!.length_m), x: '', p: narrow ? pct(segPct(v, g)) : <PctPill p={segPct(v, g)} /> }
+                  ? { um: 'ml', c: g.seg!.length_m ? nr(g.seg!.length_m) : '?', x: '', p: narrow ? pct(segPct(v, g)) : <PctPill p={segPct(v, g)} /> }
                   : g.kind === 'pts'
                     ? (() => {
                         const dn = g.rows.filter((r) => isDoneRow(v, r)).length
@@ -458,7 +458,7 @@ export function Grila({ t }: { t: T2 }) {
                   <td style={left[0]} className={`${gcell} !text-left`} title={g.name}>
                     <span className="flex items-center gap-1.5 px-2.5">
                       {g.seg && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.typeColor(g.seg.kind) }} />}
-                      <span className="truncate text-ink-1">{g.name}</span>
+                      <span className="shrink-0 text-ink-1">{g.name}</span>
                       {g.sub && <span className="truncate text-sub font-normal text-ink-3">{g.sub}</span>}
                       <span className="flex-1" />
                       {g.kind !== 'x' && (

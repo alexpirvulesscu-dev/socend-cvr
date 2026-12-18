@@ -14,6 +14,8 @@ import {
   lastDay,
   rowSt,
   segName,
+  segRoute,
+  segTitle,
   stageLabel,
   stagesOf,
   tot,
@@ -23,6 +25,7 @@ import {
 } from '../../../domain/trackerV2'
 import { dataRo, num } from '../../../lib/format'
 import { STARE_TONE, m1, nr } from './bits'
+import { PtvMap } from './ptvMap'
 import type { T2 } from './state'
 
 // Culorile de stare ale căminelor: albastru = gata, galben = în lucru, gri = neînceput.
@@ -247,10 +250,13 @@ function SegmentPanel({ t, seg, onClose }: { t: T2; seg: Segment; onClose: () =>
   const type = cfg.types.find((x) => x.id === seg.kind)
   const [busy, setBusy] = useState<string | null>(null)
   return (
-    <Modal title={segName(seg)} onClose={onClose}>
+    <Modal title={segTitle(cfg, seg)} onClose={onClose}>
       <p className="-mt-2 mb-4 text-row text-ink-3">
-        {m1(Number(seg.length_m))} · {type?.label ?? seg.kind}
+        {cfg.numbered
+          ? [segRoute(seg), seg.note].filter(Boolean).join(' · ')
+          : `${m1(Number(seg.length_m))} · ${type?.label ?? seg.kind}`}
       </p>
+      {cfg.numbered && <Lungime t={t} seg={seg} />}
       <ul className="divide-y divide-line-1">
         {stagesOf(cfg, seg.kind).map((k) => {
           const r = t.model.byKey.get(wKey(seg.code, k))!
@@ -265,7 +271,7 @@ function SegmentPanel({ t, seg, onClose }: { t: T2; seg: Segment; onClose: () =>
                   ld && <p className="text-sub text-ink-4">gata din {dataRo(ld)}</p>
                 ) : x > 0 ? (
                   <p className="text-sub tabular-nums text-ink-4">
-                    {nr(x)} din {nr(Number(seg.length_m))} m
+                    {nr(x)} din {nr(r.cant ?? 0)} {r.um === 'ml' ? 'm' : r.um}
                   </p>
                 ) : null}
               </div>
@@ -289,6 +295,42 @@ function SegmentPanel({ t, seg, onClose }: { t: T2; seg: Segment; onClose: () =>
       </ul>
       <NoteSectiune t={t} seg={seg} />
     </Modal>
+  )
+}
+
+/** Lungimea secțiunii, în m; goală până se măsoară. */
+function Lungime({ t, seg }: { t: T2; seg: Segment }) {
+  const v = Number(seg.length_m)
+  const [val, setVal] = useState(v > 0 ? num(v, 1) : '')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  return (
+    <form
+      className="mb-3"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const n = Number(val.replace(/\s/g, '').replace(/\./g, '').replace(',', '.'))
+        setBusy(true)
+        const bad = await t.setLength(seg, n)
+        setBusy(false)
+        setErr(bad)
+      }}
+    >
+      <label className="flex items-center gap-2">
+        <span className="text-sub font-semibold text-ink-2">Lungime (m)</span>
+        <input
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          inputMode="decimal"
+          placeholder="nemăsurată"
+          className="h-9 w-28 rounded-btn border border-line-2 bg-paper-0 px-3 text-row tabular-nums text-ink-1 focus:border-accent"
+        />
+        <PrimaryButton type="submit" disabled={busy || !val.trim()}>
+          Salvează
+        </PrimaryButton>
+      </label>
+      {err && <p className="mt-1.5 text-sub text-neg">{err}</p>}
+    </form>
   )
 }
 
@@ -483,6 +525,61 @@ function PointPanel({ t, r, onClose }: { t: T2; r: Row; onClose: () => void }) {
   )
 }
 
+/** Legenda traseului drept: tipurile de lucrare cu metrii lor, apoi stările. */
+function Legenda({ t, byType }: { t: T2; byType: Record<string, number> }) {
+  const cfg = t.data.tracker.config
+  return (
+    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sub text-ink-3">
+      {cfg.types.map((tp) => (
+        <span key={tp.id} className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2 w-5 rounded" style={{ background: tp.color }} />
+          {tp.short}
+          {byType[tp.id] ? ` ${m1(byType[tp.id])}` : ''}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-2 w-5 rounded border-2 border-ink-3" />
+        neînceput
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          className="inline-block h-2 w-5 rounded"
+          style={{ background: `repeating-linear-gradient(45deg, ${color.ink3} 0 3px, transparent 3px 6px)` }}
+        />
+        în lucru
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-2 w-5 rounded bg-ink-3" />
+        finalizat
+      </span>
+    </div>
+  )
+}
+
+/** Legenda hărții PT Tudor Vladimirescu, ca în schiță. */
+function PtvLegend() {
+  const it = (k: string, el: React.ReactNode) => (
+    <span key={k} className="inline-flex items-center gap-1.5">
+      {el}
+      {k}
+    </span>
+  )
+  const bar = (c: string) => <span className="inline-block h-2 w-5 rounded border-2 border-[#2E343B]" style={{ background: c }} />
+  const dot = (c: string) => <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+  return (
+    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sub text-ink-3">
+      {it('tur', bar('#D0362F'))}
+      {it('retur', bar('#2456B8'))}
+      {it('provizorat', <span className="inline-block w-5 border-t-[3px] border-dotted border-[#8B5CF6]" />)}
+      {it('neînceput', dot('#9AA0A8'))}
+      {it('în lucru', dot('#E0A63B'))}
+      {it('finalizat', dot('#1A8F4F'))}
+      {it('lucrare gata', dot('#4C8FD6'))}
+      {it('cămin', <span className="inline-block h-2.5 w-2.5 rounded-[2px] border-2 border-[#2E343B] bg-[#D9DCD8]" />)}
+    </div>
+  )
+}
+
 // ── Fila ─────────────────────────────────────────────────────────────────
 
 export function Harta({ t }: { t: T2 }) {
@@ -514,31 +611,16 @@ export function Harta({ t }: { t: T2 }) {
             </button>
           ))}
         </div>
-        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sub text-ink-3">
-          {cfg.types.map((tp) => (
-            <span key={tp.id} className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2 w-5 rounded" style={{ background: tp.color }} />
-              {tp.short}
-              {byType[tp.id] ? ` ${m1(byType[tp.id])}` : ''}
-            </span>
-          ))}
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-5 rounded border-2 border-ink-3" />
-            neînceput
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-2 w-5 rounded"
-              style={{ background: `repeating-linear-gradient(45deg, ${color.ink3} 0 3px, transparent 3px 6px)` }}
-            />
-            în lucru
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-5 rounded bg-ink-3" />
-            finalizat
-          </span>
-        </div>
-        <Traseu t={t} view={view} onSegment={setSeg} onPoint={(r) => setPointKey(r.key)} />
+        {cfg.harta === 'ptv' ? (
+          <PtvLegend />
+        ) : (
+          <Legenda t={t} byType={byType} />
+        )}
+        {cfg.harta === 'ptv' ? (
+          <PtvMap t={t} view={view} onSegment={setSeg} />
+        ) : (
+          <Traseu t={t} view={view} onSegment={setSeg} onPoint={(r) => setPointKey(r.key)} />
+        )}
       </Card>
 
       {pts && (

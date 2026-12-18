@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Segment, TrackerConfig } from './tracker'
 import {
   buildModel,
+  fitCells,
   checkCell,
   critical,
   groupSt,
@@ -139,5 +140,21 @@ describe('graficul de execuție', () => {
     const cr = critical(v, m, sch)!
     expect(cr.gaps.length).toBe(1)
     expect(cr.gapDays).toBe(2) // joi și vineri, între 10.12 și 14.12
+  })
+})
+
+describe('fitCells (lungimea unei secțiuni se schimbă)', () => {
+  const c = (work_date: string | null, qty: number) => ({ row_key: 'w|s1|teava', work_date, qty })
+  it('nemăsurată și gata: ia noua lungime', () => {
+    expect(fitCells([c(null, 1)], 0, 12.5)).toEqual([c(null, 12.5)])
+  })
+  it('gata rămâne gata, pe zile', () => {
+    const out = fitCells([c('2026-12-01', 6), c('2026-12-02', 4)], 10, 15)
+    expect(out.reduce((a, x) => a + x.qty, 0)).toBe(15)
+  })
+  it('în lucru: metrii rămân, ce trece de lungime se taie', () => {
+    const own = [c('2026-12-01', 5)]
+    expect(fitCells(own, 10, 20)).toBe(own)
+    expect(fitCells([c('2026-12-01', 8)], 10, 6)).toEqual([c('2026-12-01', 6)])
   })
 })

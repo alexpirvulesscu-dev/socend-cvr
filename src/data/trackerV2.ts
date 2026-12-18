@@ -95,6 +95,12 @@ export async function saveCell(trackerId: string, rowKey: string, date: string |
 }
 
 /** Golește tot rândul (inclusiv „Executat anterior"). */
+/** Lungimea unei secțiuni, în m (0050: poate fi goală până se măsoară). */
+export async function saveSegLength(trackerId: string, code: string, length: number): Promise<void> {
+  const { error } = await supabase.from('cvr_tracker_segments').update({ length_m: length }).eq('tracker_id', trackerId).eq('code', code)
+  if (error) throw error
+}
+
 export async function clearRow(trackerId: string, rowKey: string): Promise<void> {
   const { error } = await supabase.from('cvr_tracker_cells').delete().eq('tracker_id', trackerId).eq('row_key', rowKey)
   if (error) throw error

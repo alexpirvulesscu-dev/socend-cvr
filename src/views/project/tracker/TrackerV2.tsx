@@ -28,6 +28,7 @@ function Ecran({ data, setData, x }: { data: TrackerV2Data; setData: (d: Tracker
   const jobId = data.tracker.job_id
   const ore = jobId && hours.byJob[jobId] !== undefined ? hours.byJob[jobId] : null
   const traseu = data.segments.reduce((s, x) => s + Number(x.length_m), 0)
+  const nem = data.segments.filter((s) => !(Number(s.length_m) > 0)).length
 
   return (
     <div>
@@ -40,6 +41,11 @@ function Ecran({ data, setData, x }: { data: TrackerV2Data; setData: (d: Tracker
           <NeutralPill>{data.segments.length} secțiuni</NeutralPill>
           <NeutralPill>{t.model.tasks.length} lucrări</NeutralPill>
           <NeutralPill>Traseu {num(traseu, 1)} m</NeutralPill>
+          {nem > 0 && (
+            <NeutralPill>
+              Măsurate {data.segments.length - nem} / {data.segments.length}
+            </NeutralPill>
+          )}
           <NeutralPill>Început {dt(t.start)}</NeutralPill>
         </div>
         <FileRow x={x}>

@@ -4,7 +4,7 @@ import { Card, Pill } from '../../../components/ui'
 import { STARE_LABEL } from '../../../domain/tracker'
 import { groupSt, isDoneRow, progress, rowSt, segPct, stagesOf, tot, wKey } from '../../../domain/trackerV2'
 import { DASH, num, pct } from '../../../lib/format'
-import { DonutPct, FracPill, STARE_TONE, Tile, ToggleBtn, m1, ml1 } from './bits'
+import { DonutPct, FracPill, STARE_TONE, Tile, ToggleBtn, lenM, ml1 } from './bits'
 import type { T2 } from './state'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
@@ -112,7 +112,7 @@ export function Sumar({ t, hours }: { t: T2; hours: number | null }) {
                         {g.name}
                       </p>
                       <p className="pl-[18px] text-sub text-ink-3">
-                        {m1(g.seg!.length_m)} · {g.sub}
+                        {lenM(g.seg!.length_m)} · {g.sub}
                       </p>
                     </td>
                     <td className={`${td} text-center`}>
