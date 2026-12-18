@@ -9,6 +9,7 @@ import {
   antCap,
   capTitlu,
   done,
+  isHKey,
   lKey,
   linii,
   progCap,
@@ -25,6 +26,7 @@ import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
 import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
+import { PHarta } from './Harta'
 import { useTP, type PData, type TP } from './state'
 
 type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
@@ -49,7 +51,7 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap gap-1.5">
           <NeutralPill>Beneficiar {cfg.client}</NeutralPill>
-          <NeutralPill>Subcontractor {cfg.sub}</NeutralPill>
+          {cfg.sub && <NeutralPill>Subcontractor {cfg.sub}</NeutralPill>}
           <NeutralPill>
             {linii(cfg).length} poziții, {cfg.capitole.length} capitole
           </NeutralPill>
@@ -62,7 +64,7 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
             options={[
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
-              { value: 'harta', label: 'Hartă', disabled: true },
+              { value: 'harta', label: 'Hartă', disabled: !cfg.harta },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
               remTab(x),
             ]}
@@ -73,6 +75,7 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
       {fila === 'remedieri' && x.remedieri}
       {fila === 'sumar' && <Sumar t={t} hours={hours} />}
       {fila === 'tracker' && <PGrila t={t} />}
+      {fila === 'harta' && cfg.harta && <PHarta t={t} />}
       {fila === 'situatii' && (
         <Situatii
           s={sitOf(t.m)}
@@ -99,7 +102,16 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
         <Tile label="Progres" value={pct(p)} bar={p} sub={`media celor ${nt} poziții`} />
         <Tile label="Poziții terminate" value={`${n} / ${nt}`} bar={nt ? n / nt : 0} />
         <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
-        <MarjaTile c={c} client={cfg.client} />
+        {cfg.sub ? (
+          <MarjaTile c={c} client={cfg.client} />
+        ) : (
+          <Tile
+            label="Măsurat în situații"
+            value={`${num(c.client.masurat)} lei`}
+            bar={c.client.contract ? c.client.masurat / c.client.contract : 0}
+            sub={`din ${num(c.client.contract)} lei`}
+          />
+        )}
       </div>
 
       <BaniCards c={c} client={cfg.client} sub={cfg.sub} />
@@ -115,6 +127,7 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
                     {nume}
                   </th>
                 ))}
+                {!cfg.feluri.length && <th className={`${th} !text-right`}>Terminate</th>}
                 <th className={`${th} !text-right`}>Progres</th>
               </tr>
             </thead>
@@ -139,6 +152,11 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
                       </td>
                     )
                   })}
+                  {!cfg.feluri.length && (
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>
+                      {k.linii.filter((l) => progLin(m, l.id) >= 1).length} / {k.linii.length}
+                    </td>
+                  )}
                   <td className={`${td} text-right`}>
                     <DonutPct p={progCap(m, k)} title={`${k.nume}: ${pct(progCap(m, k))}`} />
                   </td>
@@ -162,7 +180,7 @@ function PGrila({ t }: { t: TP }) {
       g={{
         start: cfg.start,
         today: t.today,
-        cells: data.cells,
+        cells: data.cells.filter((c) => !isHKey(c.row_key)),
         v: m.v,
         hint: 'Scrie un număr, de exemplu 2,5.',
         groups: cfg.capitole.map((k) => ({
@@ -174,7 +192,7 @@ function PGrila({ t }: { t: TP }) {
           rows: k.linii.map((l) => ({
             key: lKey(l.id),
             label: l.scurt,
-            det: `${num(l.pu, 2)} lei / ${l.um}`,
+            det: l.pe ? `${nr(l.pe)} ${l.umOf} / buc · ${num(l.pu, 2)} lei / ${l.umOf}` : `${num(l.pu, 2)} lei / ${l.um}`,
             um: l.um,
             cant: l.cant,
             full: `${k.nume} · ${l.scurt}`,

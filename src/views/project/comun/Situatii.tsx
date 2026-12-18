@@ -65,14 +65,16 @@ export function Situatii(t: SitProps) {
   const [side, setSide] = useState<Side>('client')
   return (
     <div className="space-y-4">
-      <SegmentedControl
-        value={side}
-        onChange={setSide}
-        options={[
-          { value: 'client', label: `Beneficiar ${cfg.client}` },
-          { value: 'sub', label: `Subcontractor ${cfg.sub}` },
-        ]}
-      />
+      {cfg.sub && (
+        <SegmentedControl
+          value={side}
+          onChange={setSide}
+          options={[
+            { value: 'client', label: `Beneficiar ${cfg.client}` },
+            { value: 'sub', label: `Subcontractor ${cfg.sub}` },
+          ]}
+        />
+      )}
       <Parte key={side} t={t} side={side} />
     </div>
   )

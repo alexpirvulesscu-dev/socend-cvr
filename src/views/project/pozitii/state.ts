@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { azi } from '../../../data/tracker'
 import { saveCell } from '../../../data/trackerV2'
 import { platite, saveConfig, type FundatiiData } from '../../../data/fundatii'
-import { checkCell, checkQty, type PConfig, type PModel } from '../../../domain/pozitii'
+import { checkCell, checkQty, hToggle, type PConfig, type PModel, type PZona } from '../../../domain/pozitii'
 import { r3 } from '../../../domain/situatii'
 import { valOf, valuesOf, type Cell } from '../../../domain/trackerV2'
 
@@ -17,6 +17,8 @@ export interface TP {
   today: string
   setCell: (key: string, date: string | null, n: number) => Promise<string | null>
   setQty: (id: string, n: number) => Promise<string | null>
+  /** bifa unei faze pe o bucată de pe hartă (scrie și în tracker) */
+  setPiece: (z: PZona, id: string) => Promise<string | null>
 }
 
 const errMsg = (e: unknown) =>
@@ -68,5 +70,22 @@ export function useTP(data: PData, setData: (d: PData) => void): TP {
     }
   }
 
-  return { data, setData, m, today, setCell, setQty }
+  async function setPiece(z: PZona, id: string) {
+    const w = hToggle(m, data.cells, z, id, today)
+    let cells = data.cells
+    for (const c of w) {
+      cells = cells.filter((x) => !(x.row_key === c.row_key && x.work_date === c.work_date))
+      if (c.qty) cells = [...cells, c]
+    }
+    setData({ ...data, cells })
+    try {
+      for (const c of w) await saveCell(tid, c.row_key, c.work_date, c.qty)
+      return null
+    } catch (e) {
+      setData(data)
+      return `Nu s-a salvat: ${errMsg(e)}`
+    }
+  }
+
+  return { data, setData, m, today, setCell, setQty, setPiece }
 }
