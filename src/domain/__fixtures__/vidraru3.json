@@ -1,0 +1,1934 @@
+{
+ "gf2": {
+  "config": {
+   "proiect": "CHE Vidraru",
+   "job": "Casa vane GF2",
+   "client": "Electromontaj",
+   "sub": "",
+   "contractSub": "",
+   "start": "2026-10-12",
+   "oferte": [
+    {
+     "fisier": "CHE Vidraru Casa Vane GF2 - Master.xlsx",
+     "ce": "Ofertă, tracker și situație de lucrări"
+    }
+   ],
+   "semnaturi": {
+    "sub": "",
+    "socend": [
+     "Pirvulescu Alexandru",
+     "Mihai Gorgota"
+    ],
+    "adc": ""
+   },
+   "feluri": [],
+   "capitole": [
+    {
+     "id": "C1",
+     "nr": 1,
+     "nume": "Postamenți vană plană de siguranță",
+     "plan": "2 buc, 1,40 x 0,60 x 0,85 m",
+     "linii": [
+      {
+       "id": "C1L1",
+       "fel": "",
+       "scurt": "Desfacere beton degradat și buciardare",
+       "um": "mp",
+       "cant": 8.48,
+       "pu": 165.97,
+       "puSub": 0,
+       "den": "Desfacerea betonului degradat și neaderent, inclusiv în zonele buloanelor de prindere, buciardarea suprafețelor orizontale și verticale; curățarea, desprăfuirea și umezirea suportului"
+      },
+      {
+       "id": "C1L2",
+       "fel": "",
+       "scurt": "Pasivizare armături și amorsare",
+       "um": "mp",
+       "cant": 8.48,
+       "pu": 115.17,
+       "puSub": 0,
+       "den": "Pasivizarea armăturilor și a buloanelor de prindere dezvelite și amorsarea suportului cu EuroCret MKH"
+      },
+      {
+       "id": "C1L3",
+       "fel": "",
+       "scurt": "Reprofilare cu mortar R4",
+       "um": "mp",
+       "cant": 8.48,
+       "pu": 508.05,
+       "puSub": 0,
+       "den": "Refacerea profilelor suprafețelor orizontale și verticale cu mortar special de reparații clasa R4, EuroCret 20HD, grosime medie 15-20 mm, inclusiv muchii și zonele buloanelor"
+      },
+      {
+       "id": "C1L4",
+       "fel": "",
+       "scurt": "Vopsire postamenți",
+       "um": "mp",
+       "cant": 8.48,
+       "pu": 217.35,
+       "puSub": 0,
+       "den": "Vopsirea postamenților cu vopsea specială pentru beton EuroCret Color, în 2 straturi"
+      }
+     ]
+    },
+    {
+     "id": "C2",
+     "nr": 2,
+     "nume": "Subturnare GUP",
+     "plan": "2,00 x 1,10 m",
+     "linii": [
+      {
+       "id": "C2L1",
+       "fel": "",
+       "scurt": "Curățare suprafață suport",
+       "um": "mp",
+       "cant": 2.86,
+       "pu": 316.5,
+       "puSub": 0,
+       "den": "Curățarea suprafeței suport prin buciardare, desprăfuire, suflare cu aer comprimat și saturarea cu apă înainte de turnare"
+      },
+      {
+       "id": "C2L2",
+       "fel": "",
+       "scurt": "Cofrare etanșă pe contur",
+       "um": "ml",
+       "cant": 7,
+       "pu": 180.26,
+       "puSub": 0,
+       "den": "Cofrare etanșă pe contur, cu înălțime peste cota superioară a subturnării, inclusiv decofrare și finisarea muchiilor"
+      }
+     ]
+    },
+    {
+     "id": "C3",
+     "nr": 3,
+     "nume": "Lucrări generale",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C3L1",
+       "fel": "",
+       "scurt": "Protejare echipamente existente",
+       "um": "ans",
+       "cant": 1,
+       "pu": 2024,
+       "puSub": 0,
+       "den": "Protejarea echipamentelor și instalațiilor existente din zona de lucru (vană, GUP, conducte) cu folie și panouri, pe durata lucrărilor"
+      },
+      {
+       "id": "C3L2",
+       "fel": "",
+       "scurt": "Transport și manipulare materiale",
+       "um": "ans",
+       "cant": 1,
+       "pu": 3162.5,
+       "puSub": 0,
+       "den": "Transportul și manipularea materialelor, sculelor și utilajelor până la punctul de lucru"
+      },
+      {
+       "id": "C3L3",
+       "fel": "",
+       "scurt": "Evacuare moloz și curățenie",
+       "um": "ans",
+       "cant": 1,
+       "pu": 1138.5,
+       "puSub": 0,
+       "den": "Colectarea, însăcuirea și evacuarea molozului, curățenia finală a zonei de lucru"
+      }
+     ]
+    }
+   ],
+   "situatii": true,
+   "harta": {
+    "w": 810,
+    "h": 294,
+    "repere": [
+     {
+      "nume": "Casa vane GF2",
+      "contur": true,
+      "x": 20,
+      "y": 16,
+      "w": 770,
+      "h": 262,
+      "ex": 34,
+      "ey": 36
+     },
+     {
+      "nume": "Conductă GF2",
+      "x": 50,
+      "y": 128,
+      "w": 330,
+      "h": 30,
+      "ex": 64,
+      "ey": 147
+     },
+     {
+      "nume": "Vană plană",
+      "x": 180,
+      "y": 108,
+      "w": 120,
+      "h": 70
+     }
+    ],
+    "zone": [
+     {
+      "id": "Z1",
+      "nume": "Postamenți vană plană",
+      "forme": [
+       {
+        "nume": "Postament 1",
+        "x": 180,
+        "y": 50,
+        "w": 120,
+        "h": 52
+       },
+       {
+        "nume": "Postament 2",
+        "x": 180,
+        "y": 184,
+        "w": 120,
+        "h": 52
+       }
+      ],
+      "lucrari": [
+       "C1L1",
+       "C1L2",
+       "C1L3",
+       "C1L4"
+      ]
+     },
+     {
+      "id": "Z2",
+      "nume": "Subturnare GUP",
+      "x": 470,
+      "y": 70,
+      "w": 250,
+      "h": 150,
+      "lucrari": [
+       "C2L1",
+       "C2L2"
+      ]
+     }
+    ]
+   }
+  },
+  "cells": [
+   {
+    "row_key": "l|C1L1",
+    "work_date": null,
+    "qty": 8.48
+   },
+   {
+    "row_key": "l|C1L2",
+    "work_date": null,
+    "qty": 8.48
+   },
+   {
+    "row_key": "l|C1L3",
+    "work_date": null,
+    "qty": 8.48
+   },
+   {
+    "row_key": "l|C2L1",
+    "work_date": null,
+    "qty": 2.86
+   },
+   {
+    "row_key": "l|C2L2",
+    "work_date": null,
+    "qty": 7
+   },
+   {
+    "row_key": "l|C3L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "l|C3L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "l|C3L3",
+    "work_date": null,
+    "qty": 1
+   }
+  ],
+  "mas": [
+   {
+    "party": "client",
+    "nr": 1,
+    "date_from": "2026-10-12",
+    "date_to": "2026-12-07",
+    "lines": {
+     "C1L1": 8.48,
+     "C1L2": 8.48,
+     "C1L3": 8.48,
+     "C2L1": 2.86,
+     "C2L2": 7,
+     "C3L1": 1,
+     "C3L2": 1,
+     "C3L3": 1
+    }
+   }
+  ]
+ },
+ "priza": {
+  "config": {
+   "proiect": "CHE Vidraru",
+   "job": "Casa vane priză de apă",
+   "client": "Electromontaj",
+   "sub": "",
+   "contractSub": "",
+   "start": "2026-10-12",
+   "oferte": [
+    {
+     "fisier": "CHE Vidraru Casa Vane Priza de Apa - Master.xlsx",
+     "ce": "Ofertă acceptată, 4 capitole"
+    }
+   ],
+   "semnaturi": {
+    "sub": "",
+    "socend": [
+     "Pirvulescu Alexandru",
+     "Mihai Gorgota"
+    ],
+    "adc": ""
+   },
+   "feluri": [],
+   "capitole": [
+    {
+     "id": "C1",
+     "nr": 1,
+     "nume": "Postamenți vană fluture",
+     "plan": "1,22 x 1,62 x 2,40 m",
+     "linii": [
+      {
+       "id": "C1L1",
+       "fel": "",
+       "scurt": "Buciardarea suprafețelor de beton",
+       "um": "buc",
+       "cant": 2,
+       "pu": 208.73,
+       "puSub": 0,
+       "den": "Buciardarea suprafețelor de beton, îndepărtarea betonului degradat și neaderent, curățarea elementelor metalice de prindere, desprăfuirea și umezirea suportului",
+       "pe": 14.88,
+       "umOf": "mp"
+      },
+      {
+       "id": "C1L2",
+       "fel": "",
+       "scurt": "Desfacerea betonului desprins în zonele cu degradări mari",
+       "um": "buc",
+       "cant": 2,
+       "pu": 1650.83,
+       "puSub": 0,
+       "den": "Desfacerea betonului desprins în zonele cu degradări mari, până la beton sănătos, cu scule electrice",
+       "pe": 0.3,
+       "umOf": "mc"
+      },
+      {
+       "id": "C1L3",
+       "fel": "",
+       "scurt": "Forarea găurilor și montarea ancorelor chimice cu rășină",
+       "um": "buc",
+       "cant": 2,
+       "pu": 146.49,
+       "puSub": 0,
+       "den": "Forarea găurilor și montarea ancorelor chimice cu rășină epoxidică Hilti HIT-RE 500 V4(sau similar), bare PC52 Ø12, încastrare 20 cm, 10 buc/postament",
+       "pe": 10,
+       "umOf": "buc"
+      },
+      {
+       "id": "C1L4",
+       "fel": "",
+       "scurt": "Fasonarea și montarea armăturii suplimentare PC52 Ø12",
+       "um": "buc",
+       "cant": 2,
+       "pu": 23.09,
+       "puSub": 0,
+       "den": "Fasonarea și montarea armăturii suplimentare PC52 Ø12 în zonele de umplere",
+       "pe": 56,
+       "umOf": "kg"
+      },
+      {
+       "id": "C1L5",
+       "fel": "",
+       "scurt": "Cofrarea zonelor de umplere",
+       "um": "buc",
+       "cant": 2,
+       "pu": 218.21,
+       "puSub": 0,
+       "den": "Cofrarea zonelor de umplere, inclusiv decofrare",
+       "pe": 3,
+       "umOf": "mp"
+      },
+      {
+       "id": "C1L6",
+       "fel": "",
+       "scurt": "Pasivizarea armăturilor și a elementelor metalice",
+       "um": "buc",
+       "cant": 2,
+       "pu": 115.17,
+       "puSub": 0,
+       "den": "Pasivizarea armăturilor și a elementelor metalice de prindere dezvelite și amorsarea suportului cu EuroCret MKH",
+       "pe": 14.88,
+       "umOf": "mp"
+      },
+      {
+       "id": "C1L7",
+       "fel": "",
+       "scurt": "Reabilitarea defectelor de suprafață și refacerea profilelor",
+       "um": "buc",
+       "cant": 2,
+       "pu": 492.53,
+       "puSub": 0,
+       "den": "Reabilitarea defectelor de suprafață și refacerea profilelor cu mortar special de reparații clasa R4, EuroCret 20HD, grosime medie 10 mm",
+       "pe": 14.88,
+       "umOf": "mp"
+      },
+      {
+       "id": "C1L8",
+       "fel": "",
+       "scurt": "Vopsirea postamenților cu vopsea specială pentru beton",
+       "um": "buc",
+       "cant": 2,
+       "pu": 221.78,
+       "puSub": 0,
+       "den": "Vopsirea postamenților cu vopsea specială pentru beton EuroCret Color, în 2 straturi",
+       "pe": 14.88,
+       "umOf": "mp"
+      },
+      {
+       "id": "C1L9",
+       "fel": "",
+       "scurt": "Curățarea plăcilor metalice",
+       "um": "buc",
+       "cant": 2,
+       "pu": 403.22,
+       "puSub": 0,
+       "den": "Curățarea plăcilor metalice (St 3) și protecția anticorozivă cu grund epoxidic IZOCOR GE3000 (sau similar, in 2 straturi) și vopsea epoxidică IZOCOR VE3000 (sau similar, in 2 straturi)",
+       "pe": 4,
+       "umOf": "buc"
+      }
+     ]
+    },
+    {
+     "id": "C2",
+     "nr": 2,
+     "nume": "Postamenți vană plană",
+     "plan": "0,55 x 1,00 x 1,20 m",
+     "linii": [
+      {
+       "id": "C2L1",
+       "fel": "",
+       "scurt": "Buciardarea suprafețelor de beton",
+       "um": "buc",
+       "cant": 2,
+       "pu": 208.73,
+       "puSub": 0,
+       "den": "Buciardarea suprafețelor de beton, îndepărtarea betonului degradat și neaderent, inclusiv în jurul buloanelor de prindere, curățarea buloanelor, desprăfuirea și umezirea suportului",
+       "pe": 3.12,
+       "umOf": "mp"
+      },
+      {
+       "id": "C2L2",
+       "fel": "",
+       "scurt": "Pasivizarea armăturilor și a buloanelor de prindere",
+       "um": "buc",
+       "cant": 2,
+       "pu": 115.17,
+       "puSub": 0,
+       "den": "Pasivizarea armăturilor și a buloanelor de prindere dezvelite și amorsarea suportului cu EuroCret MKH",
+       "pe": 3.12,
+       "umOf": "mp"
+      },
+      {
+       "id": "C2L3",
+       "fel": "",
+       "scurt": "Refacerea profilelor suprafețelor verticale cu mortar",
+       "um": "buc",
+       "cant": 2,
+       "pu": 512.48,
+       "puSub": 0,
+       "den": "Refacerea profilelor suprafețelor verticale cu mortar special de reparații clasa R4, EuroCret 20HD, grosime medie 10 mm",
+       "pe": 3.12,
+       "umOf": "mp"
+      },
+      {
+       "id": "C2L4",
+       "fel": "",
+       "scurt": "Vopsirea postamenților cu vopsea specială pentru beton",
+       "um": "buc",
+       "cant": 2,
+       "pu": 221.78,
+       "puSub": 0,
+       "den": "Vopsirea postamenților cu vopsea specială pentru beton EuroCret Color, în 2 straturi",
+       "pe": 3.12,
+       "umOf": "mp"
+      }
+     ]
+    },
+    {
+     "id": "C3",
+     "nr": 3,
+     "nume": "Subturnare vană plană",
+     "plan": "0,55 x 1,00 x 0,10 m",
+     "linii": [
+      {
+       "id": "C3L1",
+       "fel": "",
+       "scurt": "Curățarea suprafeței suport prin buciardare",
+       "um": "buc",
+       "cant": 2,
+       "pu": 208.73,
+       "puSub": 0,
+       "den": "Curățarea suprafeței suport prin buciardare, desprăfuire, suflare cu aer comprimat și saturarea cu apă înainte de turnare",
+       "pe": 0.55,
+       "umOf": "mp"
+      },
+      {
+       "id": "C3L2",
+       "fel": "",
+       "scurt": "Cofrare etanșă pe contur, inclusiv decofrare și finisarea muchiilor",
+       "um": "buc",
+       "cant": 2,
+       "pu": 62.68,
+       "puSub": 0,
+       "den": "Cofrare etanșă pe contur, inclusiv decofrare și finisarea muchiilor",
+       "pe": 2.6,
+       "umOf": "ml"
+      }
+     ]
+    },
+    {
+     "id": "C4",
+     "nr": 4,
+     "nume": "Protecții SSM și lucrări generale",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C4L1",
+       "fel": "",
+       "scurt": "Platformă de lucru SSM 2 x 2 m la postamenții vanei fluture",
+       "um": "buc",
+       "cant": 2,
+       "pu": 2561.63,
+       "puSub": 0,
+       "den": "Platformă de lucru SSM 2 x 2 m la postamenții vanei fluture: procurare, transport pe traseul de acces, montaj, exploatare și demontaj"
+      },
+      {
+       "id": "C4L2",
+       "fel": "",
+       "scurt": "Protejarea echipamentelor și instalațiilor existente",
+       "um": "ans",
+       "cant": 1,
+       "pu": 1518,
+       "puSub": 0,
+       "den": "Protejarea echipamentelor și instalațiilor existente din zona de lucru (vane, conducte) cu folie și panouri, pe durata lucrărilor"
+      },
+      {
+       "id": "C4L3",
+       "fel": "",
+       "scurt": "Transportul și manipularea materialelor",
+       "um": "ans",
+       "cant": 1,
+       "pu": 5249.75,
+       "puSub": 0,
+       "den": "Transportul și manipularea materialelor, sculelor și utilajelor pe traseul de acces: scară +15 m cu platformă pe troliu, 50 m cu vagonet, urcare pe scări pisică între vana fluture și vana plană"
+      },
+      {
+       "id": "C4L4",
+       "fel": "",
+       "scurt": "Colectarea, însăcuirea și evacuarea molozului",
+       "um": "ans",
+       "cant": 1,
+       "pu": 3225.75,
+       "puSub": 0,
+       "den": "Colectarea, însăcuirea și evacuarea molozului pe traseul de acces, curățenia finală a zonelor de lucru"
+      }
+     ]
+    }
+   ],
+   "situatii": true,
+   "harta": {
+    "w": 675,
+    "h": 275,
+    "grupuri": [
+     {
+      "nume": "Vană fluture",
+      "x": 30,
+      "y": 30,
+      "w": 330,
+      "h": 215
+     },
+     {
+      "nume": "Vană plană",
+      "x": 400,
+      "y": 30,
+      "w": 245,
+      "h": 215
+     }
+    ],
+    "zone": [
+     {
+      "id": "PF1",
+      "nume": "Postament",
+      "grup": "Vană fluture",
+      "x": 45,
+      "y": 80,
+      "w": 142,
+      "h": 150,
+      "buc": true,
+      "lucrari": [
+       "C1L1",
+       "C1L2",
+       "C1L3",
+       "C1L4",
+       "C1L5",
+       "C1L6",
+       "C1L7",
+       "C1L8",
+       "C1L9"
+      ]
+     },
+     {
+      "id": "PF2",
+      "nume": "Postament",
+      "grup": "Vană fluture",
+      "x": 203,
+      "y": 80,
+      "w": 142,
+      "h": 150,
+      "buc": true,
+      "lucrari": [
+       "C1L1",
+       "C1L2",
+       "C1L3",
+       "C1L4",
+       "C1L5",
+       "C1L6",
+       "C1L7",
+       "C1L8",
+       "C1L9"
+      ]
+     },
+     {
+      "id": "SP1",
+      "nume": "Subturnare",
+      "grup": "Vană plană",
+      "x": 415,
+      "y": 75,
+      "w": 105,
+      "h": 46,
+      "buc": true,
+      "lucrari": [
+       "C3L1",
+       "C3L2"
+      ]
+     },
+     {
+      "id": "SP2",
+      "nume": "Subturnare",
+      "grup": "Vană plană",
+      "x": 530,
+      "y": 75,
+      "w": 105,
+      "h": 46,
+      "buc": true,
+      "lucrari": [
+       "C3L1",
+       "C3L2"
+      ]
+     },
+     {
+      "id": "PP1",
+      "nume": "Postament",
+      "grup": "Vană plană",
+      "x": 415,
+      "y": 127,
+      "w": 105,
+      "h": 105,
+      "buc": true,
+      "lucrari": [
+       "C2L1",
+       "C2L2",
+       "C2L3",
+       "C2L4"
+      ]
+     },
+     {
+      "id": "PP2",
+      "nume": "Postament",
+      "grup": "Vană plană",
+      "x": 530,
+      "y": 127,
+      "w": 105,
+      "h": 105,
+      "buc": true,
+      "lucrari": [
+       "C2L1",
+       "C2L2",
+       "C2L3",
+       "C2L4"
+      ]
+     }
+    ]
+   }
+  },
+  "cells": [
+   {
+    "row_key": "l|C1L1",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L2",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L3",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L4",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L5",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L6",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L7",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C1L9",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C2L1",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C2L2",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C2L3",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C3L1",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C3L2",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C4L1",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "l|C4L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "l|C4L3",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "l|C4L4",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "x|f8000000-0000-4000-8000-000000000001",
+    "work_date": null,
+    "qty": 2
+   },
+   {
+    "row_key": "h|PF1|C1L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L3",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L4",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L5",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L6",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L7",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF1|C1L9",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L3",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L4",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L5",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L6",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L7",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PF2|C1L9",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|SP1|C3L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|SP1|C3L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|SP2|C3L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|SP2|C3L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP1|C2L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP1|C2L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP1|C2L3",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP2|C2L1",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP2|C2L2",
+    "work_date": null,
+    "qty": 1
+   },
+   {
+    "row_key": "h|PP2|C2L3",
+    "work_date": null,
+    "qty": 1
+   }
+  ],
+  "mas": [
+   {
+    "party": "client",
+    "nr": 1,
+    "date_from": "2026-10-12",
+    "date_to": "2026-12-07",
+    "lines": {
+     "C1L1": 29.76,
+     "C1L2": 0.6,
+     "C1L3": 20.0,
+     "C1L4": 112.0,
+     "C1L5": 6.0,
+     "C1L6": 29.76,
+     "C1L7": 29.76,
+     "C1L9": 8.0,
+     "C2L1": 6.24,
+     "C2L2": 6.24,
+     "C2L3": 6.24,
+     "C3L1": 1.1,
+     "C3L2": 5.2,
+     "C4L1": 2,
+     "C4L2": 1,
+     "C4L3": 1,
+     "C4L4": 1
+    }
+   }
+  ]
+ },
+ "drenaj": {
+  "config": {
+   "proiect": "CHE Vidraru",
+   "job": "Stația de 10,5 kV",
+   "client": "Electromontaj S.A.",
+   "sub": "",
+   "contractSub": "",
+   "start": "2026-12-01",
+   "oferte": [
+    {
+     "fisier": "Tracker CHE Vidraru Statia 10,5kV Drenaj.xlsx",
+     "ce": "Foaia Ofertă: prețuri unitare, mențiuni și excluderi",
+     "tip": "XLSX",
+     "titlu": "Ofertă"
+    },
+    {
+     "fisier": "6VDR103-C22084 - SISTEM COLECTARE INFILTRATII - COTA 528.pdf",
+     "ce": "Centrala, sistem colectare infiltrații, cota 528",
+     "tip": "PDF",
+     "titlu": "Plan"
+    }
+   ],
+   "semnaturi": {
+    "sub": "",
+    "socend": [
+     "Pirvulescu Alexandru",
+     "Mihai Gorgota"
+    ],
+    "adc": ""
+   },
+   "feluri": [],
+   "capitole": [
+    {
+     "id": "C1",
+     "nr": 1,
+     "nume": "Curățarea rigolei perimetrale existente (0,70 x 0,50 m) și desfundarea drenurilor colectoare",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C1L1",
+       "fel": "",
+       "scurt": "Curățare rigolă",
+       "um": "m",
+       "cant": 62,
+       "pu": 128.78,
+       "puSub": 0,
+       "den": "Curățarea manuală a rigolei existente de depuneri, nămol și resturi, incl. spălare cu apă sub presiune"
+      },
+      {
+       "id": "C1L2",
+       "fel": "",
+       "scurt": "Evacuare depuneri",
+       "um": "mc",
+       "cant": 0.35,
+       "pu": 2829.81,
+       "puSub": 0,
+       "den": "Încărcarea manuală în saci a depunerilor din rigolă, evacuarea din stație și transportul la depozit autorizat"
+      },
+      {
+       "id": "C1L3",
+       "fel": "",
+       "scurt": "Desfundare drenuri colectoare",
+       "um": "buc",
+       "cant": 2,
+       "pu": 1019.34,
+       "puSub": 0,
+       "den": "Desfundarea drenurilor colectoare existente de la capetele rigolei"
+      }
+     ]
+    },
+    {
+     "id": "C2",
+     "nr": 2,
+     "nume": "Sistem de drenaj cu barbacane la peretele central din beton armat (25 cm)",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C2L1",
+       "fel": "",
+       "scurt": "Trasare barbacane",
+       "um": "buc",
+       "cant": 24,
+       "pu": 17.08,
+       "puSub": 0,
+       "den": "Trasarea și marcarea pozițiilor barbacanelor la 3,00 m, cât mai aproape de cota pardoselii, și a traseului țevii colectoare de pe latura scurtă"
+      },
+      {
+       "id": "C2L2",
+       "fel": "",
+       "scurt": "Forare Ø35 mm",
+       "um": "buc",
+       "cant": 24,
+       "pu": 404.17,
+       "puSub": 0,
+       "den": "Forare Ø35 mm pentru barbacane, cât mai aproape de cota pardoselii, prin peretele de beton armat (25 cm) și în roca fisurată din spate, L = 0,75 m, cu pantă ușoară spre interiorul stației, incl. spălarea găurilor"
+      },
+      {
+       "id": "C2L3",
+       "fel": "",
+       "scurt": "Țeavă de drenaj Ø32 mm",
+       "um": "buc",
+       "cant": 24,
+       "pu": 103.92,
+       "puSub": 0,
+       "den": "Furnizare și montare țeavă de drenaj perforată din PVC/PP Ø32 mm în barbacane, L = 0,75 m + 0,10 m pentru descărcare sau racord"
+      },
+      {
+       "id": "C2L4",
+       "fel": "",
+       "scurt": "Etanșare cu mortar",
+       "um": "buc",
+       "cant": 24,
+       "pu": 52.81,
+       "puSub": 0,
+       "den": "Etanșarea spațiului inelar dintre țeava de drenaj și beton, la fața peretelui, cu mortar hidraulic cu priză rapidă"
+      },
+      {
+       "id": "C2L5",
+       "fel": "",
+       "scurt": "Țeavă colectoare Ø50 mm, latura scurtă",
+       "um": "m",
+       "cant": 12,
+       "pu": 70.21,
+       "puSub": 0,
+       "den": "Furnizare și montare țeavă colectoare din PVC Ø50 mm pe latura scurtă, fixată cu coliere la baza peretelui, cu pantă de scurgere spre rigola perimetrală"
+      },
+      {
+       "id": "C2L6",
+       "fel": "",
+       "scurt": "Racordare barbacane, latura scurtă",
+       "um": "buc",
+       "cant": 4,
+       "pu": 73.37,
+       "puSub": 0,
+       "den": "Racordarea barbacanelor de pe latura scurtă la țeava colectoare, cu ramificații, reducții și garnituri"
+      }
+     ]
+    },
+    {
+     "id": "C3",
+     "nr": 3,
+     "nume": "Organizarea/încheierea lucrărilor",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C3L1",
+       "fel": "",
+       "scurt": "Organizare de șantier",
+       "um": "ans",
+       "cant": 1,
+       "pu": 2466.75,
+       "puSub": 0,
+       "den": "Organizare de șantier: mobilizare și demobilizare echipă, scule și echipamente, instruiri și permise de lucru în centrală"
+      },
+      {
+       "id": "C3L2",
+       "fel": "",
+       "scurt": "Protecții și delimitare zonă",
+       "um": "ans",
+       "cant": 1,
+       "pu": 1480.05,
+       "puSub": 0,
+       "den": "Protecția echipamentelor și a pardoselii cu folie PE și delimitarea zonei de lucru, incl. desfacere"
+      },
+      {
+       "id": "C3L3",
+       "fel": "",
+       "scurt": "Curățenie finală",
+       "um": "ans",
+       "cant": 1,
+       "pu": 1440.2,
+       "puSub": 0,
+       "den": "Curățenie finală a zonei de lucru și evacuarea deșeurilor"
+      }
+     ]
+    },
+    {
+     "id": "C4",
+     "nr": 4,
+     "nume": "Lucrări suplimentare solicitate pe șantier: racordarea barbacanelor de pe laturile lungi",
+     "plan": "",
+     "linii": [
+      {
+       "id": "C4L1",
+       "fel": "",
+       "scurt": "Țeavă colectoare Ø50 mm, laturile lungi",
+       "um": "m",
+       "cant": 48,
+       "pu": 70.21,
+       "puSub": 0,
+       "den": "Furnizare și montare țeavă colectoare din PVC Ø50 mm pe laturile lungi, fixată cu coliere la baza peretelui, cu pantă de scurgere spre rigola perimetrală"
+      },
+      {
+       "id": "C4L2",
+       "fel": "",
+       "scurt": "Racordare barbacane, laturile lungi",
+       "um": "buc",
+       "cant": 16,
+       "pu": 73.37,
+       "puSub": 0,
+       "den": "Racordarea barbacanelor de pe laturile lungi la țeava colectoare, cu ramificații, reducții și garnituri"
+      }
+     ]
+    }
+   ],
+   "situatii": true,
+   "harta": {
+    "w": 980,
+    "h": 492,
+    "fundal": [
+     {
+      "c": "podea",
+      "d": "M14,17.4 H922 Q1004,245.5 922,473.6 H14 Z"
+     },
+     {
+      "c": "fir",
+      "d": "M14,23.6 H919 Q997,245.5 919,467.4 H14"
+     },
+     {
+      "c": "zid",
+      "d": "M14,17.4 H922 Q1004,245.5 922,473.6 H14"
+     },
+     {
+      "c": "bloc",
+      "x": 20.7,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 110.5,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 166.2,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 239.6,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 315.9,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 371.6,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 461.4,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 537.7,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 593.4,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 683.6,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 759.9,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 815.6,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 903,
+      "y": 27,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 20.7,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 110.5,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 166.2,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 239.6,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 315.9,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 371.6,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 461.4,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 537.7,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 593.4,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 683.6,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 759.9,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 815.6,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 903,
+      "y": 448.9,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 903,
+      "y": 161.4,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 900.6,
+      "y": 218,
+      "w": 14.4,
+      "h": 12
+     },
+     {
+      "c": "bloc",
+      "x": 900.6,
+      "y": 259.8,
+      "w": 14.4,
+      "h": 12
+     },
+     {
+      "c": "bloc",
+      "x": 903,
+      "y": 314.5,
+      "w": 12.5,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 19.8,
+      "y": 160.4,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 19.8,
+      "y": 236.2,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 19.8,
+      "y": 313,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 111,
+      "y": 160.4,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 111,
+      "y": 313,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 165.2,
+      "y": 160.4,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 165.2,
+      "y": 313,
+      "w": 13.4,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 27,
+      "y": 41.4,
+      "w": 5.8,
+      "h": 236.6
+     },
+     {
+      "c": "bloc",
+      "x": 27,
+      "y": 330.8,
+      "w": 5.8,
+      "h": 118.1
+     },
+     {
+      "c": "bloc",
+      "x": 179.1,
+      "y": 159.9,
+      "w": 50.9,
+      "h": 2.9
+     },
+     {
+      "c": "bloc",
+      "x": 179.1,
+      "y": 214.2,
+      "w": 50.9,
+      "h": 2.9
+     },
+     {
+      "c": "bloc",
+      "x": 179.1,
+      "y": 327.9,
+      "w": 50.9,
+      "h": 2.9
+     },
+     {
+      "c": "bloc",
+      "x": 829,
+      "y": 161.8,
+      "w": 13,
+      "h": 14.4
+     },
+     {
+      "c": "bloc",
+      "x": 812.7,
+      "y": 315,
+      "w": 15.4,
+      "h": 13
+     },
+     {
+      "c": "perete",
+      "x": 230,
+      "y": 110,
+      "w": 583,
+      "h": 271
+     },
+     {
+      "c": "gol",
+      "x": 244,
+      "y": 124,
+      "w": 555,
+      "h": 243
+     }
+    ],
+    "zone": [
+     {
+      "id": "Z1",
+      "nume": "Rigolă existentă",
+      "principal": "C1L1",
+      "forme": [
+       {
+        "x": 204,
+        "y": 78,
+        "w": 609,
+        "h": 22
+       },
+       {
+        "x": 231,
+        "y": 391,
+        "w": 582,
+        "h": 22
+       }
+      ],
+      "et": {
+       "x": 508,
+       "y": 56
+      },
+      "pt": {
+       "x": 508,
+       "y": 67
+      },
+      "hit": [
+       {
+        "x": 390,
+        "y": 42,
+        "w": 236,
+        "h": 32
+       }
+      ],
+      "lucrari": [
+       "C1L1",
+       "C1L2"
+      ]
+     },
+     {
+      "id": "Z2",
+      "nume": "Drenuri colectoare",
+      "scurt": "Drenuri",
+      "principal": "C1L3",
+      "forme": [
+       {
+        "x": 180,
+        "y": 78,
+        "w": 22,
+        "h": 22
+       },
+       {
+        "x": 207,
+        "y": 391,
+        "w": 22,
+        "h": 22
+       }
+      ],
+      "et": {
+       "x": 172,
+       "y": 93,
+       "a": "end"
+      },
+      "pt": {
+       "x": 167,
+       "y": 104
+      },
+      "hit": [
+       {
+        "x": 44,
+        "y": 78,
+        "w": 134,
+        "h": 32
+       }
+      ],
+      "lucrari": [
+       "C1L3"
+      ]
+     },
+     {
+      "id": "Z3",
+      "nume": "Barbacane perete central",
+      "scurt": "Barbacane",
+      "principal": "C2L2",
+      "linii": [
+       [
+        266.4,
+        108,
+        266.4,
+        126
+       ],
+       [
+        339.3,
+        108,
+        339.3,
+        126
+       ],
+       [
+        412.2,
+        108,
+        412.2,
+        126
+       ],
+       [
+        485.1,
+        108,
+        485.1,
+        126
+       ],
+       [
+        557.9,
+        108,
+        557.9,
+        126
+       ],
+       [
+        630.8,
+        108,
+        630.8,
+        126
+       ],
+       [
+        703.7,
+        108,
+        703.7,
+        126
+       ],
+       [
+        776.6,
+        108,
+        776.6,
+        126
+       ],
+       [
+        797,
+        143.9,
+        815,
+        143.9
+       ],
+       [
+        797,
+        211.6,
+        815,
+        211.6
+       ],
+       [
+        797,
+        279.4,
+        815,
+        279.4
+       ],
+       [
+        797,
+        347.1,
+        815,
+        347.1
+       ],
+       [
+        776.6,
+        365,
+        776.6,
+        383
+       ],
+       [
+        703.7,
+        365,
+        703.7,
+        383
+       ],
+       [
+        630.8,
+        365,
+        630.8,
+        383
+       ],
+       [
+        557.9,
+        365,
+        557.9,
+        383
+       ],
+       [
+        485.1,
+        365,
+        485.1,
+        383
+       ],
+       [
+        412.2,
+        365,
+        412.2,
+        383
+       ],
+       [
+        339.3,
+        365,
+        339.3,
+        383
+       ],
+       [
+        266.4,
+        365,
+        266.4,
+        383
+       ],
+       [
+        228,
+        347.1,
+        246,
+        347.1
+       ],
+       [
+        228,
+        279.4,
+        246,
+        279.4
+       ],
+       [
+        228,
+        211.6,
+        246,
+        211.6
+       ],
+       [
+        228,
+        143.9,
+        246,
+        143.9
+       ]
+      ],
+      "et": {
+       "x": 521,
+       "y": 240
+      },
+      "pt": {
+       "x": 521,
+       "y": 253
+      },
+      "hit": [
+       {
+        "x": 230,
+        "y": 110,
+        "w": 583,
+        "h": 14
+       },
+       {
+        "x": 230,
+        "y": 367,
+        "w": 583,
+        "h": 14
+       },
+       {
+        "x": 230,
+        "y": 110,
+        "w": 14,
+        "h": 271
+       },
+       {
+        "x": 799,
+        "y": 110,
+        "w": 14,
+        "h": 271
+       },
+       {
+        "x": 420,
+        "y": 224,
+        "w": 202,
+        "h": 38
+       }
+      ],
+      "lucrari": [
+       "C2L1",
+       "C2L2",
+       "C2L3",
+       "C2L4"
+      ]
+     },
+     {
+      "id": "Z5",
+      "nume": "Colectoare laturi lungi",
+      "principal": "C4L1",
+      "teava": true,
+      "forme": [
+       {
+        "x": 230,
+        "y": 102.5,
+        "w": 583,
+        "h": 5
+       },
+       {
+        "x": 230,
+        "y": 383.5,
+        "w": 583,
+        "h": 5
+       }
+      ],
+      "et": {
+       "x": 521,
+       "y": 152
+      },
+      "pt": {
+       "x": 521,
+       "y": 165
+      },
+      "lead": [
+       521,
+       139,
+       521,
+       108
+      ],
+      "hit": [
+       {
+        "x": 230,
+        "y": 101,
+        "w": 583,
+        "h": 8
+       },
+       {
+        "x": 230,
+        "y": 382,
+        "w": 583,
+        "h": 8
+       },
+       {
+        "x": 395,
+        "y": 138,
+        "w": 252,
+        "h": 34
+       }
+      ],
+      "lucrari": [
+       "C4L1",
+       "C4L2"
+      ]
+     },
+     {
+      "id": "Z4",
+      "nume": "Colectoare latura scurtă",
+      "principal": "C2L5",
+      "teava": true,
+      "forme": [
+       {
+        "x": 221.5,
+        "y": 110,
+        "w": 5,
+        "h": 271
+       }
+      ],
+      "et": {
+       "x": 262,
+       "y": 322,
+       "a": "start"
+      },
+      "pt": {
+       "x": 269,
+       "y": 335
+      },
+      "lead": [
+       258,
+       318,
+       227,
+       318
+      ],
+      "hit": [
+       {
+        "x": 217,
+        "y": 110,
+        "w": 12,
+        "h": 271
+       },
+       {
+        "x": 256,
+        "y": 306,
+        "w": 262,
+        "h": 36
+       }
+      ],
+      "lucrari": [
+       "C2L5",
+       "C2L6"
+      ]
+     }
+    ]
+   }
+  },
+  "cells": [
+   {
+    "row_key": "l|C1L1",
+    "work_date": "2026-12-01",
+    "qty": 62
+   },
+   {
+    "row_key": "l|C1L2",
+    "work_date": "2026-12-01",
+    "qty": 0.35
+   },
+   {
+    "row_key": "l|C1L3",
+    "work_date": "2026-12-01",
+    "qty": 2
+   },
+   {
+    "row_key": "l|C2L1",
+    "work_date": "2026-12-01",
+    "qty": 24
+   },
+   {
+    "row_key": "l|C2L2",
+    "work_date": "2026-12-01",
+    "qty": 24
+   },
+   {
+    "row_key": "l|C2L3",
+    "work_date": "2026-12-01",
+    "qty": 24
+   },
+   {
+    "row_key": "l|C2L4",
+    "work_date": "2026-12-01",
+    "qty": 24
+   },
+   {
+    "row_key": "l|C2L5",
+    "work_date": "2026-12-01",
+    "qty": 12
+   },
+   {
+    "row_key": "l|C2L6",
+    "work_date": "2026-12-01",
+    "qty": 4
+   },
+   {
+    "row_key": "l|C3L1",
+    "work_date": "2026-12-01",
+    "qty": 1
+   },
+   {
+    "row_key": "l|C3L2",
+    "work_date": "2026-12-01",
+    "qty": 1
+   },
+   {
+    "row_key": "l|C3L3",
+    "work_date": "2026-12-01",
+    "qty": 1
+   },
+   {
+    "row_key": "l|C4L1",
+    "work_date": "2026-12-01",
+    "qty": 48
+   },
+   {
+    "row_key": "l|C4L2",
+    "work_date": "2026-12-01",
+    "qty": 16
+   }
+  ],
+  "mas": []
+ }
+}

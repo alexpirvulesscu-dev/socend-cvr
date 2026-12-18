@@ -58,7 +58,7 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
           ]}
         />
       </Card>
-      <Card title={`Plătim către ${sub}`}>
+      {sub && <Card title={`Plătim către ${sub}`}>
         <Ledger
           rows={[
             { label: 'Contract', v: c.sub.contract },
@@ -72,22 +72,22 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
             { label: 'Rest de plată acum', v: c.sub.restDePlata, total: true },
           ]}
         />
-      </Card>
+      </Card>}
     </div>
   )
 }
 
-export function Documente({ oferte }: { oferte: { fisier: string; ce: string }[] }) {
+export function Documente({ oferte }: { oferte: { fisier: string; ce: string; tip?: string; titlu?: string }[] }) {
   if (!oferte.length) return null
   return (
     <Card title="Documente atașate">
       <div className="space-y-2.5">
         {oferte.map((o) => (
           <div key={o.fisier} className="flex items-center gap-3">
-            <span className="rounded-[6px] bg-pos-bg px-1.5 py-1 text-meta font-bold text-pos-pill">XLSX</span>
+            <span className="rounded-[6px] bg-pos-bg px-1.5 py-1 text-meta font-bold text-pos-pill">{o.tip ?? 'XLSX'}</span>
             <div className="min-w-0 text-row">
               <p className="truncate text-ink-1">
-                <b className="font-semibold">Ofertă</b> · {o.fisier}
+                <b className="font-semibold">{o.titlu ?? 'Ofertă'}</b> · {o.fisier}
               </p>
               <p className="text-sub text-ink-3">{o.ce}</p>
             </div>
