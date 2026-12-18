@@ -6,14 +6,18 @@ import { azi } from '../../../data/tracker'
 import {
   clearRow,
   saveCell,
+  saveSegLength,
   savePointStatus,
   type TrackerV2Data,
 } from '../../../data/trackerV2'
-import type { Stare } from '../../../domain/tracker'
+import type { Segment, Stare } from '../../../domain/tracker'
 import {
   buildModel,
   checkCell,
+  fitCells,
   isDoneRow,
+  stagesOf,
+  wKey,
   tot,
   valOf,
   valuesOf,
@@ -39,6 +43,8 @@ export interface T2 {
   toggleDone: (r: Row) => Promise<void>
   /** comutatorul Neînceput / În lucru / Finalizat al unui cămin */
   setPointState: (r: Row, st: Stare) => Promise<void>
+  /** lungimea unei secțiuni, din panoul ei din Hartă */
+  setLength: (s: Segment, m: number) => Promise<string | null>
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
@@ -120,9 +126,37 @@ export function useT2(data: TrackerV2Data, setData: (d: TrackerV2Data) => void):
     }
   }
 
+  async function setLength(s: Segment, m: number): Promise<string | null> {
+    if (!(m > 0) || m > 5000) return 'Scrie lungimea în metri, de exemplu 12,5.'
+    m = Math.round(m * 100) / 100
+    const vechi = Number(s.length_m) || 0
+    if (m === vechi) return null
+    const keys = new Set(stagesOf(cfg, s.kind).map((st) => wKey(s.code, st)))
+    const changed = new Map<string, Cell[]>()
+    for (const k of keys) {
+      const own = data.cells.filter((c) => c.row_key === k)
+      const fit = fitCells(own, vechi, m)
+      if (fit !== own) changed.set(k, fit)
+    }
+    const cells = [...data.cells.filter((c) => !changed.has(c.row_key)), ...[...changed.values()].flat()]
+    setData({ ...data, cells, segments: data.segments.map((x) => (x.code === s.code ? { ...x, length_m: m } : x)) })
+    try {
+      await saveSegLength(tid, s.code, m)
+      for (const [k, list] of changed) {
+        await clearRow(tid, k)
+        for (const c of list) await saveCell(tid, k, c.work_date, c.qty)
+      }
+      return null
+    } catch (e) {
+      setData(data)
+      return `Nu s-a salvat: ${errMsg(e)}`
+    }
+  }
+
   return {
     data,
     setData,
+    setLength,
     model,
     values,
     today,

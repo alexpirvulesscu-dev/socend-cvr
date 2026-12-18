@@ -11,6 +11,8 @@ export const STARE_TONE: Record<Stare, Tone> = { done: 'pos', ip: 'warn', ns: 'n
 export const nr = (n: number) => n.toLocaleString('ro-RO', { maximumFractionDigits: 2 })
 export const ml1 = (n: number) => `${num(n, 1)} ml`
 export const m1 = (n: number) => `${num(n, 1)} m`
+/** Lungimea secțiunii; „? m" la cea nemăsurată. */
+export const lenM = (n: number) => (Number(n) > 0 ? m1(Number(n)) : '? m')
 /** „08.12.2026" */
 export const dt = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
 

@@ -105,6 +105,17 @@ export function segName(s: Pick<Segment, 'from_pt' | 'to_pt' | 'part' | 'parts'>
   return `${s.from_pt}-${s.to_pt}` + (s.parts > 1 ? ` (${s.part + 1}/${s.parts})` : '')
 }
 
+/** Numele secțiunii pe ecran: „VJ38-VJ39 (1/2)" sau „Secțiunea 3". */
+export function segTitle(cfg: TrackerConfig, s: Segment): string {
+  return cfg.numbered ? `Secțiunea ${s.sort_order}` : segName(s)
+}
+
+/** „Perete bloc → cămin CT1" */
+export const segRoute = (s: Pick<Segment, 'from_pt' | 'to_pt'>) => `${s.from_pt} → ${s.to_pt}`
+
+/** O secțiune fără lungime: lucrările ei se bifează (1 = gata) până se măsoară. */
+export const measured = (s: Pick<Segment, 'length_m'>) => Number(s.length_m) > 0
+
 export function stageLabel(cfg: TrackerConfig, id: string): string {
   return cfg.stages.find((s) => s.id === id)?.label ?? id
 }
@@ -125,7 +136,15 @@ export function buildModel(
   const typeShort = (k: string) => cfg.types.find((t) => t.id === k)?.short ?? k
 
   for (const s of segments) {
-    const g: Group = { id: s.code, kind: 'seg', name: segName(s), sub: typeShort(s.kind), seg: s, rows: [] }
+    const g: Group = {
+      id: s.code,
+      kind: 'seg',
+      name: segTitle(cfg, s),
+      sub: cfg.numbered ? segRoute(s) : typeShort(s.kind),
+      seg: s,
+      rows: [],
+    }
+    const m = measured(s)
     for (const st of stagesOf(cfg, s.kind)) {
       const label = stageLabel(cfg, st)
       g.rows.push({
@@ -133,8 +152,8 @@ export function buildModel(
         kind: 'w',
         label,
         full: `${g.name} · ${label}`,
-        um: 'ml',
-        cant: Number(s.length_m),
+        um: m ? 'ml' : 'buc',
+        cant: m ? Number(s.length_m) : 1,
         group: g.id,
         seg: s,
         stage: st,
@@ -143,7 +162,7 @@ export function buildModel(
     groups.push(g)
   }
 
-  const gp: Group = { id: 'pts', kind: 'pts', name: SEP_POINTS, rows: [] }
+  const gp: Group = { id: 'pts', kind: 'pts', name: cfg.ptsLabel ?? SEP_POINTS, rows: [] }
   for (const p of points) {
     gp.rows.push({ key: `p|${p.code}`, kind: 'p', label: p.name, full: p.name, um: 'buc', cant: 1, group: 'pts', point: p })
   }
@@ -174,6 +193,26 @@ export function buildModel(
     tasks: rows.filter((r) => r.kind !== 'x'),
   }
 }
+
+/**
+ * Celulele unui rând după ce secțiunea primește lungimea `nou` (era `vechi`; 0 = nemăsurată, rândul = 1 bifă).
+ * Ce era gata rămâne gata; ce trece de noua lungime se micșorează; metrii lucrați rămân metri.
+ */
+export function fitCells(cells: Cell[], vechi: number, nou: number): Cell[] {
+  const t = r2c(cells.reduce((a, c) => a + Number(c.qty), 0))
+  if (t <= 0) return cells
+  const cap0 = vechi > 0 ? vechi : 1
+  const gata = t >= cap0 - EPS
+  const tinta = gata ? nou : vechi > 0 ? Math.min(t, nou) : r2c(t * nou)
+  if (Math.abs(tinta - t) < EPS) return cells
+  const k = tinta / t
+  const out = cells.map((c) => ({ ...c, qty: r2c(Number(c.qty) * k) }))
+  // restul de la rotunjire merge în ultima zi (sau în „Executat anterior")
+  const last = out.reduce((b, c, i) => ((c.work_date ?? '') >= (out[b].work_date ?? '') ? i : b), 0)
+  out[last] = { ...out[last], qty: r2c(out[last].qty + tinta - out.reduce((a, c) => a + c.qty, 0)) }
+  return out.filter((c) => c.qty > 0)
+}
+const r2c = (x: number) => Math.round(x * 100) / 100
 
 export function valuesOf(cells: Cell[]): Values {
   const v: Values = new Map()

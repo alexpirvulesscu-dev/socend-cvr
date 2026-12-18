@@ -31,8 +31,11 @@ export interface FTip {
   /** numele turnărilor: [talpă, cuzineți] */
   turn: [string, string]
   faze?: Faza[]
-  /** [fază ofertă, UM, cantitate / fundație, PU inițial, PU negociat] */
-  linii: [string, string, number, number, number][]
+  /** [fază ofertă, UM, cantitate / fundație, PU inițial, PU negociat] (Potlogi) */
+  linii?: [string, string, number, number, number][]
+  /** kg armătură și mp cofraj pe fundație, la trackerele fără linii de ofertă (Răcari); gol = necunoscut */
+  kg?: number | null
+  mp?: number | null
 }
 
 export interface HartaFund {
@@ -129,8 +132,14 @@ export const fazaScurt = (t: FTip, f: Faza) => (f === 'piese' ? 'Piese metalice'
 /** Cantitatea fazei pe o fundație, scurt: „110,13 kg", „1 set", „1,69 mc". */
 export function fazaDet(t: FTip, f: Faza): string {
   const q = (n: number) => n.toLocaleString('ro-RO', { maximumFractionDigits: 2 })
-  if (f === 'armare') return `${q(t.linii[0][2])} kg`
-  if (f === 'cofrare') return `${q(t.linii[1][2])} mp`
+  if (f === 'armare') {
+    const kg = t.linii?.[0]?.[2] ?? t.kg
+    return kg ? `${q(kg)} kg` : ''
+  }
+  if (f === 'cofrare') {
+    const mp = t.linii?.[1]?.[2] ?? t.mp
+    return mp ? `${q(mp)} mp` : ''
+  }
   if (f === 'piese') return '1 set'
   return `${q(t.mc[f === 'talpa' ? 0 : 1])} mc`
 }
