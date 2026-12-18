@@ -1,10 +1,12 @@
 // Trackerul „Galerie" (primul: reabilitarea galeriei de cabluri, CHE Vidraru, 0051).
 // File: Sumar, Tracker (grila pe zile, pe lucrările ofertei), Hartă (scara pe
-// secțiuni: cât e făcut și ce e gata pe fiecare) și Situații (gri: fără prețuri).
+// secțiuni: cât e făcut și ce e gata pe fiecare) și Situații de lucrări (beneficiar și
+// subcontractor, cu liste de prețuri diferite, măsurate separat).
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Card, ErrorStrip, GhostButton, Modal, NeutralPill, Pill, PrimaryButton, SegmentedControl, Skeleton } from '../../../components/ui'
 import { toast } from '../../../components/Toast'
 import { useGalerie, type GalerieData } from '../../../data/galerie'
+import { platite } from '../../../data/fundatii'
 import {
   counted,
   isDone,
@@ -19,6 +21,7 @@ import {
   secs,
   secSt,
   secTasks,
+  sitOf,
   type GSec,
   type GTask,
 } from '../../../domain/galerie'
@@ -26,6 +29,7 @@ import { r2 } from '../../../domain/situatii'
 import { listSt, tot } from '../../../domain/trackerV2'
 import { DASH, num, pct, toNum } from '../../../lib/format'
 import { Grila } from '../comun/Grila'
+import { Situatii } from '../comun/Situatii'
 import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
 import { DonutPct, FracPill, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
 import { H, W, buildMap } from './vidraruMap'
@@ -51,6 +55,7 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
     <div>
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap gap-1.5">
+          {cfg.client && <NeutralPill>Beneficiar {cfg.client}</NeutralPill>}
           <NeutralPill>Subcontractor {cfg.sub}</NeutralPill>
           <NeutralPill>
             {t.ts.length} lucrări, {cfg.sectiuni} secțiuni
@@ -65,7 +70,7 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă' },
-              { value: 'situatii', label: 'Situații de lucrări', disabled: true },
+              { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.sit },
               remTab(x),
             ]}
           />
@@ -75,6 +80,15 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
       {fila === 'sumar' && <Sumar t={t} hours={hours} />}
       {fila === 'tracker' && <GGrila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
+      {fila === 'situatii' && (
+        <Situatii
+          s={sitOf(cfg, t.v, platite(data.adit), data.mas, data.plati)}
+          trackerId={data.tracker.id}
+          today={t.today}
+          setMas={(mas) => setData({ ...data, mas })}
+          setPlati={(plati) => setData({ ...data, plati })}
+        />
+      )}
     </div>
   )
 }
@@ -250,7 +264,7 @@ function GGrila({ t }: { t: TG }) {
         setCell: t.setCell,
         setQty: t.setQty,
         peste: true,
-        faraPret: true,
+        aditIn: cfg.caps[cfg.caps.length - 1]?.id,
         adit: {
           trackerId: data.tracker.id,
           list: data.adit,

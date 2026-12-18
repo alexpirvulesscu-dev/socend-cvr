@@ -79,6 +79,8 @@ export interface GridSpec {
   peste?: boolean
   /** fără prețuri: nu arată formularul „Adaugă lucrare adițională" */
   faraPret?: boolean
+  /** secțiunea în care stau lucrările adiționale fără secțiune (galerie: capitolul „Lucrări adiționale") */
+  aditIn?: string
 }
 
 const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie']
@@ -166,9 +168,11 @@ export function Grila({ g: t }: { g: GridSpec }) {
     full: a.label,
     aditId: a.id,
   })
-  const libere = adit.filter((a) => !a.section || !ids.has(a.section))
+  const home = t.aditIn && ids.has(t.aditIn) ? t.aditIn : null
+  const secOf = (a: Adit) => (a.section && ids.has(a.section) ? a.section : home)
+  const libere = adit.filter((a) => !secOf(a))
   const grupuri: GGroup[] = [
-    ...t.groups.map((g) => ({ ...g, rows: [...g.rows, ...adit.filter((a) => a.section === g.id).map(xRow)] })),
+    ...t.groups.map((g) => ({ ...g, rows: [...g.rows, ...adit.filter((a) => secOf(a) === g.id).map(xRow)] })),
     ...(libere.length
       ? [
           {
@@ -499,13 +503,13 @@ export function Grila({ g: t }: { g: GridSpec }) {
                           {moving === r.aditId && t.adit ? (
                             <select
                               autoFocus
-                              value={adit.find((a) => a.id === r.aditId)?.section ?? ''}
+                              value={adit.find((a) => a.id === r.aditId)?.section ?? home ?? ''}
                               onChange={(e) => onMove(r.aditId!, e.target.value || null)}
                               onBlur={() => setMoving(null)}
                               aria-label={`Mută ${r.label} în`}
                               className="h-6 min-w-0 flex-1 rounded border border-line-2 bg-paper-0 text-sub text-ink-1"
                             >
-                              {!adit.find((a) => a.id === r.aditId)?.plain && <option value="">Lucrări adiționale</option>}
+                              {!home && !adit.find((a) => a.id === r.aditId)?.plain && <option value="">Lucrări adiționale</option>}
                               {t.groups.map((x) => (
                                 <option key={x.id} value={x.id}>
                                   {x.label}

@@ -5,7 +5,8 @@
 //  2. Harta: pe fiecare secțiune (odihnă) și lucrare, cât e făcut până azi (m|odihnă|cheie)
 //     și ziua în care e gata (g|odihnă|cheie). Sub hartă, cele două totaluri se compară.
 // Progresul se numără: lucrări terminate / lucrări cu cantitate.
-import type { Adit } from './situatii'
+import { doneKey } from './pozitii'
+import { r3, type Adit, type Measurement, type Payment, type Side, type SitModel } from './situatii'
 import type { Stare } from './tracker'
 import { lastDay, listSt, tot, type Values } from './trackerV2'
 
@@ -27,10 +28,33 @@ export interface GLinie {
   unde: 'all' | number[] | null
 }
 
+/** O linie din situația unei părți: cantitatea și valoarea din contract, legată (sau nu) de o lucrare din tracker. */
+export interface GSitLine {
+  id: string
+  cap: string
+  /** denumirea; fără ea, cea a lucrării din tracker */
+  den?: string
+  um: string
+  q: number
+  /** valoarea din contract, lei fără TVA */
+  val: number
+  /** lucrarea din tracker (id din `linii`); fără ea, linia se măsoară doar de mână */
+  t?: string
+}
+
 export interface GConfig {
   titlu: string
   start: string
   sub: string
+  /** pentru situații */
+  client?: string
+  proiect?: string
+  job?: string
+  contractSub?: string
+  semnaturi?: { sub: string; socend: string[]; adc: string }
+  /** capitolele din situații care nu sunt în tracker (IX. Transport și logistică) */
+  sitCaps?: GCap[]
+  sit?: Record<Side, GSitLine[]>
   caps: GCap[]
   linii: GLinie[]
   /** câte secțiuni (odihne) are galeria */
@@ -126,4 +150,54 @@ export const secDone = (v: Values, ts: GTask[], s: GSec) => secTasks(ts, s).filt
 /** Totalul unei lucrări de pe toate secțiunile hărții. */
 export function mapTot(v: Values, t: GTask, ss: GSec[]): number {
   return Math.round(ss.reduce((a, s) => a + (onSec(t, s.i) ? mq(v, s, t).q : 0), 0) * 100) / 100
+}
+
+// ── Situații de lucrări ──────────────────────────────────────────────────
+
+/** Beneficiarul și subcontractorul au liste diferite: fiecare linie e doar a părții ei. */
+export function sitOf(cfg: GConfig, v: Values, adit: Adit[], mas: Measurement[], plati: Payment[]): SitModel {
+  const sit = cfg.sit ?? { client: [], sub: [] }
+  const capLabel = new Map([...cfg.caps, ...(cfg.sitCaps ?? [])].map((c) => [c.id, c.label]))
+  const lin = new Map(cfg.linii.map((l) => [l.id, l]))
+  const all = (['client', 'sub'] as Side[]).flatMap((side) => sit[side].map((l) => ({ side, l })))
+  const byId = new Map(all.map((x) => [x.l.id, x.l]))
+  return {
+    head: {
+      proiect: cfg.proiect ?? '',
+      job: cfg.job ?? cfg.titlu,
+      client: cfg.client ?? '',
+      sub: cfg.sub,
+      start: cfg.start,
+      semnaturi: cfg.semnaturi ?? { sub: '', socend: [], adc: '' },
+    },
+    colLabel: 'Lucrare',
+    lines: all.map(({ side, l }) => {
+      const den = l.den ?? lin.get(l.t ?? '')?.label ?? l.id
+      const pu = l.q ? l.val / l.q : 0
+      return {
+        id: l.id,
+        short: den,
+        sub: `Cap. ${l.cap}`,
+        den: `${den} (${capLabel.get(l.cap) ?? l.cap})`,
+        um: l.um,
+        cant: l.q,
+        pret: { client: side === 'client' ? pu : 0, sub: side === 'sub' ? pu : 0 },
+        ctr: side === 'sub' ? cfg.contractSub : undefined,
+        doar: side,
+        liber: !l.t || !lin.has(l.t),
+      }
+    }),
+    earned: (_side, id, asOf) => {
+      const t = byId.get(id)?.t
+      return t && lin.has(t) ? doneKey(v, lKey(t), asOf) : 0
+    },
+    adit,
+    aditExec: (id, asOf) => doneKey(v, xKey(id), asOf),
+    mas,
+    plati,
+    rq: r3,
+    step: 0.01,
+    nimicClient: 'Nimic nou de măsurat.',
+    manualClient: true,
+  }
 }

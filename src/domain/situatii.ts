@@ -26,6 +26,10 @@ export interface SitLine {
   pret: Record<Side, number>
   /** numărul contractului subcontractorului de care ține linia */
   ctr?: string
+  /** linia e doar în situația acestei părți (galerie: beneficiarul și subcontractorul au liste diferite) */
+  doar?: Side
+  /** linia nu are lucrare în tracker: fără „executat la zi" și fără propunere */
+  liber?: boolean
 }
 
 export interface SitHead {
@@ -54,9 +58,14 @@ export interface SitModel {
   step: number
   /** mesajul când propunerea la beneficiar e goală */
   nimicClient: string
+  /** și la beneficiar cantitățile se scriu de mână (galerie: linii fără lucrare în tracker) */
+  manualClient?: boolean
 }
 
 const lineOf = (s: SitModel, id: string) => s.lines.find((l) => l.id === id)!
+
+/** Liniile din situația unei părți. */
+export const linesOf = (s: SitModel, side: Side) => s.lines.filter((l) => !l.doar || l.doar === side)
 
 export const masOf = (s: SitModel, side: Side) =>
   s.mas.filter((x) => x.party === side).sort((a, b) => a.nr - b.nr)
@@ -66,19 +75,19 @@ export const masAditCum = (s: SitModel, id: string) =>
   s.rq(masOf(s, 'client').reduce((a, x) => a + (x.adit[id] ?? 0), 0))
 
 export function contract(s: SitModel, side: Side): number {
-  let v = s.lines.reduce((a, l) => a + r2(l.cant * l.pret[side]), 0)
+  let v = linesOf(s, side).reduce((a, l) => a + r2(l.cant * l.pret[side]), 0)
   if (side === 'client') v += s.adit.reduce((a, x) => a + r2(x.cant * x.pu), 0)
   return r2(v)
 }
 
 export function valEarned(s: SitModel, side: Side, asOf?: string): number {
-  let v = s.lines.reduce((a, l) => a + r2(s.earned(side, l.id, asOf) * l.pret[side]), 0)
+  let v = linesOf(s, side).reduce((a, l) => a + r2(s.earned(side, l.id, asOf) * l.pret[side]), 0)
   if (side === 'client') v += s.adit.reduce((a, x) => a + r2(s.aditExec(x.id, asOf) * x.pu), 0)
   return r2(v)
 }
 
 export function valMas(s: SitModel, side: Side, x: Pick<Measurement, 'lines' | 'adit'>): number {
-  let v = s.lines.reduce((a, l) => a + r2((x.lines[l.id] ?? 0) * l.pret[side]), 0)
+  let v = linesOf(s, side).reduce((a, l) => a + r2((x.lines[l.id] ?? 0) * l.pret[side]), 0)
   if (side === 'client') v += s.adit.reduce((a, d) => a + r2((x.adit[d.id] ?? 0) * d.pu), 0)
   return r2(v)
 }
@@ -92,7 +101,8 @@ export const restPlata = (s: SitModel) => r2(valMasCum(s, 'sub') - totalPlati(s)
 export function propunere(s: SitModel, side: Side, asOf: string) {
   const lines: Record<string, number> = {}
   const adit: Record<string, number> = {}
-  for (const l of s.lines) {
+  for (const l of linesOf(s, side)) {
+    if (l.liber) continue
     const v = s.rq(s.earned(side, l.id, asOf) - masCum(s, side, l.id))
     if (v !== 0) lines[l.id] = v
   }
