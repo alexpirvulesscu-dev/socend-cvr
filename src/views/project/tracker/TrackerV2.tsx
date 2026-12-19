@@ -14,14 +14,14 @@ import { Sumar } from './Sumar'
 
 type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
-export function TrackerV2({ trackerId, x }: { trackerId: string; x: JobExtras }) {
+export function TrackerV2({ trackerId, x, sub }: { trackerId: string; x: JobExtras; sub?: string | null }) {
   const { data, error, reload, setData } = useTrackerV2(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} x={x} />
+  return <Ecran data={data} setData={setData} x={x} sub={sub ?? null} />
 }
 
-function Ecran({ data, setData, x }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void; x: JobExtras }) {
+function Ecran({ data, setData, x, sub }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void; x: JobExtras; sub: string | null }) {
   const t = useT2(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const { hours } = useLabourHours()
@@ -47,6 +47,7 @@ function Ecran({ data, setData, x }: { data: TrackerV2Data; setData: (d: Tracker
             </NeutralPill>
           )}
           <NeutralPill>Început {dt(t.start)}</NeutralPill>
+          {sub && <NeutralPill>Subcontractor {sub}</NeutralPill>}
         </div>
         <FileRow x={x}>
           <SegmentedControl

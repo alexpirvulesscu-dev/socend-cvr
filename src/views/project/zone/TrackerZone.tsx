@@ -32,14 +32,14 @@ type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function TrackerZone({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
+export function TrackerZone({ trackerId, hours, x, sub }: { trackerId: string; hours: number | null; x: JobExtras; sub?: string | null }) {
   const { data, error, reload, setData } = useZone(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} hours={hours} x={x} />
+  return <Ecran data={data} setData={setData} hours={hours} x={x} sub={sub ?? null} />
 }
 
-function Ecran({ data, setData, hours, x }: { data: ZoneData; setData: (d: ZoneData) => void; x: JobExtras; hours: number | null }) {
+function Ecran({ data, setData, hours, x, sub }: { data: ZoneData; setData: (d: ZoneData) => void; x: JobExtras; hours: number | null; sub: string | null }) {
   const t = useTZ(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const cfg = data.tracker.config
@@ -53,6 +53,7 @@ function Ecran({ data, setData, hours, x }: { data: ZoneData; setData: (d: ZoneD
             {data.items.length} lucrări, {zs.length} zone
           </NeutralPill>
           <NeutralPill>Început {dt(cfg.start)}</NeutralPill>
+          {sub && <NeutralPill>Subcontractor {sub}</NeutralPill>}
         </div>
         <FileRow x={x}>
           <SegmentedControl
