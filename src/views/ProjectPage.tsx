@@ -220,11 +220,11 @@ export function ProjectPageView({
       ) : tracker?.kind === 'pozitii' ? (
         <TrackerPozitii key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'zone' ? (
-        <TrackerZone key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
+        <TrackerZone key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} sub={job.subcontractor} />
       ) : tracker?.kind === 'galerie' ? (
         <TrackerGalerie key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
-        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} x={x} />
+        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} x={x} sub={job.subcontractor} />
       ) : (
         <FaraTracker key={job.id} name={job.name} sub={job.subcontractor} x={x} />
       )}
