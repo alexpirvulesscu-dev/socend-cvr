@@ -31,6 +31,7 @@ import { TrackerGalerie } from './project/galerie/TrackerGalerie'
 import { FileRow, remTab, type JobExtras } from './project/comun/JobFile'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
+import { Editare } from './project/Editare'
 
 /** Finalizează jobul (sau îl redeschide). Discret, cu confirmare în doi pași. */
 function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolean) => void }) {
@@ -67,6 +68,8 @@ export function ProjectPageView({
   onJobAdded,
   trackers = [],
   backLabel = 'Proiecte',
+  canEdit = false,
+  clienti = [],
 }: {
   p: ProjectWithKpis
   sel: Selection
@@ -78,6 +81,10 @@ export function ProjectPageView({
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
   trackers?: { id: string; project_id: string; job_id: string | null; kind: string }[]
   backLabel?: string
+  /** butonul „Editează" (doar contul lui Alex) */
+  canEdit?: boolean
+  /** clienții deja folosiți, ca sugestii în „Editează" */
+  clienti?: string[]
 }) {
   const own = trackers.filter((t) => t.project_id === p.id)
   const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
@@ -119,6 +126,9 @@ export function ProjectPageView({
 
   const snags = useSnags(p.id, job?.id ?? null)
   const [jobNou, setJobNou] = useState(false)
+  const [editez, setEditez] = useState(false)
+  // după „Editează": trackerul se recitește (subcontractorul, numele jobului)
+  const [rev, setRev] = useState(0)
   const x: JobExtras | null = job
     ? {
         remedieri: <Remedieri {...snags} />,
@@ -136,7 +146,22 @@ export function ProjectPageView({
         title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
         pill={p.active ? undefined : <NeutralPill>Finalizat</NeutralPill>}
+        action={canEdit ? <GhostButton onClick={() => setEditez(true)}>Editează</GhostButton> : undefined}
       />
+
+      {editez && (
+        <Editare
+          p={p}
+          job={veziArhiva ? undefined : job}
+          clienti={clienti}
+          patchEntity={patchEntity}
+          onClose={() => setEditez(false)}
+          onSaved={() => {
+            setEditez(false)
+            setRev((r) => r + 1)
+          }}
+        />
+      )}
 
       {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
 
@@ -191,28 +216,33 @@ export function ProjectPageView({
           <EmptyState title="Proiectul nu are joburi" />
         </Card>
       ) : tracker?.kind === 'fundatii' ? (
-        <TrackerFundatii key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
+        <TrackerFundatii key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'pozitii' ? (
-        <TrackerPozitii key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
+        <TrackerPozitii key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'zone' ? (
-        <TrackerZone key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
+        <TrackerZone key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker?.kind === 'galerie' ? (
-        <TrackerGalerie key={tracker.id} trackerId={tracker.id} hours={ore} x={x} />
+        <TrackerGalerie key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
-        <TrackerV2 key={tracker.id} trackerId={tracker.id} x={x} />
+        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} x={x} />
       ) : (
-        <FaraTracker key={job.id} name={job.name} x={x} />
+        <FaraTracker key={job.id} name={job.name} sub={job.subcontractor} x={x} />
       )}
     </div>
   )
 }
 
 /** Job fără tracker: fila Tracker (goală) și lista de remedieri. */
-function FaraTracker({ name, x }: { name: string; x: JobExtras }) {
+function FaraTracker({ name, sub, x }: { name: string; sub: string | null; x: JobExtras }) {
   const [fila, setFila] = useState<'tracker' | 'remedieri'>('tracker')
   return (
     <div>
-      <div className="mb-4">
+      <div className="mb-4 space-y-3">
+        {sub && (
+          <div className="flex flex-wrap gap-1.5">
+            <NeutralPill>Subcontractor {sub}</NeutralPill>
+          </div>
+        )}
         <FileRow x={x}>
           <SegmentedControl value={fila} onChange={setFila} options={[{ value: 'tracker', label: 'Tracker' }, remTab(x)]} />
         </FileRow>

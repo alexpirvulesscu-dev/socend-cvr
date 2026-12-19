@@ -47,6 +47,7 @@ function makeRawProject(over: Partial<ProjectRow> = {}): ProjectRow {
         value: 100_000,
         done_pct: 0.5,
         completed_at: null,
+        subcontractor: null,
         cvr_job_billing: { depus: 10_000, certificat: 5_000, facturat: 5_000, incasat: 5_000 },
         cvr_job_budgets: [{ category: 'manopera', amount: 60_000 }],
         cvr_cost_entries: [
@@ -92,6 +93,7 @@ describe('decorateProject', () => {
         value: 0,
         done_pct: 0,
         completed_at: null,
+        subcontractor: null,
       },
     ]
     const p = decorateProject(raw, TODAY)

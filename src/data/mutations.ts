@@ -473,3 +473,32 @@ export async function setJobCompleted(id: string, completedAt: string | null): P
   const { error } = await supabase.from('jobs').update({ completed_at: completedAt }).eq('id', id)
   if (error) throw error
 }
+
+/**
+ * Editarea jobului din fereastra „Editează" (sugestia lui Alex, 18.12): nume,
+ * valoare, perioadă, subcontractor. Trackerul jobului primește același
+ * subcontractor (pastila, banii, Situații) și numele nou pe documente.
+ */
+export async function updateJobFields(
+  id: string,
+  oldName: string,
+  j: { name: string; value: number; startDate: string; endDate: string; subcontractor: string }
+): Promise<void> {
+  const sub = j.subcontractor.trim() || null
+  const { error } = await supabase
+    .from('jobs')
+    .update({ name: j.name, value: j.value, start_date: j.startDate, end_date: j.endDate, subcontractor: sub })
+    .eq('id', id)
+  if (error) throw error
+  const { data, error: tErr } = await supabase.from('cvr_trackers').select('id, config').eq('job_id', id)
+  if (tErr) throw tErr
+  for (const t of data ?? []) {
+    const c = (t.config ?? {}) as Record<string, unknown>
+    const next = { ...c }
+    if ('sub' in c) next.sub = sub ?? ''
+    if (c.job === oldName) next.job = j.name
+    if (next.sub === c.sub && next.job === c.job) continue
+    const { error: uErr } = await supabase.from('cvr_trackers').update({ config: next }).eq('id', t.id)
+    if (uErr) throw uErr
+  }
+}

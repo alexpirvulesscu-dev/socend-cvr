@@ -79,6 +79,8 @@ export interface JobRow {
   value: number
   /** când s-a marcat finalizat; null = în lucru (0048) */
   completed_at: string | null
+  /** numele subcontractorului; null = jobul nu are (0054) */
+  subcontractor: string | null
   /** cât e executat din job, 0–1 (0039) */
   done_pct: number
   cvr_job_budgets: BudgetRow[]
@@ -325,7 +327,7 @@ export async function fetchPnlCosts(): Promise<Map<string, PnlCosts>> {
 const TREE_SELECT = `
   id, name, client, billing_mode, contract_value, start_date, end_date, active, location, pnl_proiect_id, is_small, sort_order, retentie_pct, planned_hours,
   jobs (
-    id, name, start_date, end_date, sort_order, baseline_start_date, baseline_end_date, planned_hours, value, done_pct, completed_at,
+    id, name, start_date, end_date, sort_order, baseline_start_date, baseline_end_date, planned_hours, value, done_pct, completed_at, subcontractor,
     cvr_job_budgets ( category, amount ),
     cvr_cost_entries ( id, category, amount, description, entry_date ),
     cvr_job_billing ( depus, certificat, facturat, incasat, data_facturii, target_invoice_date )

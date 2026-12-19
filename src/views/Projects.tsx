@@ -32,8 +32,9 @@ import { PageHeader, lunaCurenta } from '../components/Shell'
 import type { Selection } from '../lib/selection'
 import { SortableGrid } from '../components/SortableGrid'
 import { setProjectsOrder } from '../data/mutations'
+import { culoriClienti, fundalClient } from '../lib/clienti'
 
-type Filtru = 'active' | 'mici' | 'finalizate'
+type Filtru = 'toate' | 'active' | 'mici' | 'finalizate'
 
 /** Punctul pătrat din fața alertei — culoarea e verdictul, nu decor. */
 const DOT: Record<AlertTone, string> = {
@@ -75,10 +76,13 @@ function ProjectCard({
   p,
   onOpen,
   trackerJobs,
+  fundal,
 }: {
   p: ProjectWithKpis
   onOpen: () => void
   trackerJobs: Set<string>
+  /** fundalul pastel al clientului ('' = alb) */
+  fundal: string
 }) {
   const k = p.kpis
   // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
@@ -90,7 +94,7 @@ function ProjectCard({
   const lista = inLucru.length ? inLucru : p.jobs
 
   return (
-    <Card onClick={onOpen} className="!p-5">
+    <Card onClick={onOpen} className={`!p-5 ${fundal}`}>
       <h3 className="text-card font-semibold text-ink-1">{titlu}</h3>
       <p className="mt-0.5 text-sub text-ink-3">
         {p.jobs.length === 0
@@ -157,12 +161,14 @@ export function ProjectsView({
   )
   const grupe = useMemo(
     () => ({
+      toate: ordonate,
       active: ordonate.filter((p) => p.active && !p.is_small),
       mici: ordonate.filter((p) => p.active && p.is_small),
       finalizate: ordonate.filter((p) => !p.active),
     }),
     [ordonate]
   )
+  const culori = useMemo(() => culoriClienti(projects.map((p) => p.client)), [projects])
   const [eroareOrdine, setEroareOrdine] = useState<string | null>(null)
 
   /** Ai mutat un card: noua ordine a filei intră pe locurile ei din lista întreagă. */
@@ -359,6 +365,7 @@ export function ProjectsView({
           value={filtru}
           onChange={setFiltru}
           options={[
+            { value: 'toate', label: `Toate · ${grupe.toate.length}` },
             { value: 'active', label: `Active · ${grupe.active.length}` },
             { value: 'mici', label: `Mici · ${grupe.mici.length}` },
             { value: 'finalizate', label: `Finalizate · ${grupe.finalizate.length}` },
@@ -392,7 +399,7 @@ export function ProjectsView({
           >
             {q
               ? 'Încearcă alt cuvânt din nume sau din numele clientului.'
-              : filtru === 'active'
+              : filtru === 'active' || filtru === 'toate'
                 ? 'Proiectele mari și active apar aici. Începe cu „Proiect nou".'
                 : filtru === 'mici'
                   ? 'Proiectele bifate „proiect mic" apar aici, ca să nu încarce lista principală.'
@@ -408,7 +415,14 @@ export function ProjectsView({
             getId={(p) => p.id}
             disabled={q.trim() !== ''}
             onReorder={reordoneaza}
-            render={(p) => <ProjectCard p={p} trackerJobs={trackerJobs} onOpen={() => onOpen({ projectId: p.id })} />}
+            render={(p) => (
+              <ProjectCard
+                p={p}
+                trackerJobs={trackerJobs}
+                fundal={fundalClient(culori, p.client)}
+                onOpen={() => onOpen({ projectId: p.id })}
+              />
+            )}
           />
         </>
       )}

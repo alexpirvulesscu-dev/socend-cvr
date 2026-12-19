@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useProjectTree } from './data/projects'
 import { useVariations } from './data/variations'
-import { useAuth, signOut } from './lib/auth'
+import { poateEdita, useAuth, signOut } from './lib/auth'
+import { clientiFolositi } from './lib/clienti'
 import { resolveSelection, type Selection } from './lib/selection'
 import { Sidebar, type Nav } from './components/Shell'
 import { ErrorStrip, Skeleton, StatCardSkeleton } from './components/ui'
@@ -10,7 +11,7 @@ import { useTrackerList } from './data/tracker'
 import { ProjectPageView } from './views/ProjectPage'
 import { ConfigurareView } from './views/Configurare'
 import { StyleguideView } from './views/Styleguide'
-import { LoginView } from './views/Login'
+import { LoginView, ParolaNouaView } from './views/Login'
 import { SugestiiView } from './views/Sugestii'
 import { ComercialView } from './views/Comercial'
 import { useComercialAccess } from './data/comercial'
@@ -113,6 +114,8 @@ function OfficeApp({ email }: { email: string }) {
               setSel({ projectId: project.id, jobId })
             }}
             trackers={trackers}
+            canEdit={poateEdita(email)}
+            clienti={clientiFolositi(projects.map((x) => x.client))}
           />
         ) : (
           <ProjectsView
@@ -143,7 +146,7 @@ function OfficeApp({ email }: { email: string }) {
 }
 
 function App() {
-  const { session, role, loading } = useAuth()
+  const { session, role, loading, recovery, gataRecovery } = useAuth()
 
   if (loading) {
     return (
@@ -155,6 +158,9 @@ function App() {
   }
   if (!session) {
     return <LoginView />
+  }
+  if (recovery) {
+    return <ParolaNouaView onDone={gataRecovery} />
   }
 
   const email = session.user.email ?? ''
