@@ -14,22 +14,30 @@ export function roleFromSession(session: Session | null): Role {
   return raw === 'admin' || raw === 'finance' || raw === 'site' ? raw : null
 }
 
+// linkul din email are „type=recovery" în adresă; îl citim la pornire, înainte
+// ca Supabase să curețe adresa (evenimentul poate veni înainte de ascultător)
+const DIN_EMAIL_RESET =
+  typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  // ai intrat din emailul „Am uitat parola": întâi alegi parola nouă
+  const [recovery, setRecovery] = useState(DIN_EMAIL_RESET)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setLoading(false)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
       setSession(s)
     })
     return () => sub.subscription.unsubscribe()
   }, [])
 
-  return { session, role: roleFromSession(session), loading }
+  return { session, role: roleFromSession(session), loading, recovery, gataRecovery: () => setRecovery(false) }
 }
 
 export async function signIn(email: string, password: string): Promise<string | null> {
@@ -49,3 +57,15 @@ export async function signOut(): Promise<void> {
 const EDITORI = ['alex.pirvulescu@socend-construct.com']
 export const poateEdita = (email: string) =>
   EDITORI.includes(email.toLowerCase()) || (import.meta.env.DEV && email === 'admin@cvr.demo')
+
+/** „Am uitat parola": trimite emailul cu linkul care deschide aplicația. */
+export async function trimiteResetare(email: string): Promise<string | null> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+  return error ? error.message : null
+}
+
+/** Parola nouă, după ce ai deschis linkul din email. */
+export async function parolaNoua(password: string): Promise<string | null> {
+  const { error } = await supabase.auth.updateUser({ password })
+  return error ? error.message : null
+}
