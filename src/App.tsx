@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useProjectTree } from './data/projects'
 import { useVariations } from './data/variations'
-import { useAuth, signOut } from './lib/auth'
+import { poateEdita, useAuth, signOut } from './lib/auth'
+import { clientiFolositi } from './lib/clienti'
 import { resolveSelection, type Selection } from './lib/selection'
 import { Sidebar, type Nav } from './components/Shell'
 import { ErrorStrip, Skeleton, StatCardSkeleton } from './components/ui'
@@ -113,6 +114,8 @@ function OfficeApp({ email }: { email: string }) {
               setSel({ projectId: project.id, jobId })
             }}
             trackers={trackers}
+            canEdit={poateEdita(email)}
+            clienti={clientiFolositi(projects.map((x) => x.client))}
           />
         ) : (
           <ProjectsView

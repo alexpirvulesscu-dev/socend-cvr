@@ -40,3 +40,12 @@ export async function signIn(email: string, password: string): Promise<string | 
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut()
 }
+
+/**
+ * Cine poate edita proiectele și joburile (sugestia lui Alex, 18.12: „un singur
+ * cont, al meu"). Doar butonul „Editează" ține cont de asta, nu baza de date.
+ * Pe localhost și contul demo, pentru capturile de verificare.
+ */
+const EDITORI = ['alex.pirvulescu@socend-construct.com']
+export const poateEdita = (email: string) =>
+  EDITORI.includes(email.toLowerCase()) || (import.meta.env.DEV && email === 'admin@cvr.demo')

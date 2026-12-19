@@ -1,0 +1,182 @@
+// Fereastra „Editează" a proiectului (sugestia lui Alex, 18.12): proiectul
+// (nume, client, perioadă, proiect mic) și jobul deschis (nume, valoare,
+// perioadă, subcontractor). Butonul apare doar pentru contul lui Alex.
+import { useState } from 'react'
+import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../../data/projects'
+import { updateJobFields, updateProject } from '../../data/mutations'
+import { toNum } from '../../lib/format'
+import { toast } from '../../components/Toast'
+import { GhostButton, Modal, PrimaryButton } from '../../components/ui'
+
+const field =
+  'mt-1 h-10 w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-normal text-ink-1 transition-colors duration-[120ms] ease-std hover:border-line-3 focus:border-accent'
+const lbl = 'block text-sub font-semibold text-ink-2'
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
+const numRo = (n: number) => n.toLocaleString('ro-RO', { maximumFractionDigits: 2, useGrouping: false })
+
+export function Editare({
+  p,
+  job,
+  clienti,
+  patchEntity,
+  onClose,
+  onSaved,
+}: {
+  p: ProjectWithKpis
+  job: JobWithKpis | undefined
+  /** clienții deja folosiți, ca sugestii */
+  clienti: string[]
+  patchEntity: (patch: EntityPatch) => void
+  onClose: () => void
+  /** după salvare: trackerul se recitește (subcontractorul, numele) */
+  onSaved: () => void
+}) {
+  const [nume, setNume] = useState(p.name)
+  const [client, setClient] = useState(p.client ?? '')
+  const [start, setStart] = useState(p.start_date ?? '')
+  const [end, setEnd] = useState(p.end_date ?? '')
+  const [mic, setMic] = useState(p.is_small)
+  const [jNume, setJNume] = useState(job?.name ?? '')
+  const [jVal, setJVal] = useState(job ? numRo(Number(job.value)) : '')
+  const [jStart, setJStart] = useState(job?.start_date ?? '')
+  const [jEnd, setJEnd] = useState(job?.end_date ?? '')
+  const [jSub, setJSub] = useState(job?.subcontractor ?? '')
+  const [busy, setBusy] = useState(false)
+
+  const okP = nume.trim() !== '' && (!start || !end || end >= start)
+  const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart)
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (!okP || !okJ) return
+    setBusy(true)
+    try {
+      const pNou = { name: nume.trim(), client: client.trim() || null, start_date: start || null, end_date: end || null, is_small: mic }
+      if (
+        pNou.name !== p.name ||
+        pNou.client !== (p.client ?? null) ||
+        pNou.start_date !== (p.start_date ?? null) ||
+        pNou.end_date !== (p.end_date ?? null) ||
+        pNou.is_small !== p.is_small
+      ) {
+        await updateProject(p.id, {
+          name: pNou.name,
+          client: pNou.client ?? '',
+          billingMode: p.billing_mode === 'lunara' ? 'lunara' : 'stadii_fizice',
+          startDate: start,
+          endDate: end,
+          isSmall: mic,
+        })
+        patchEntity({ kind: 'project', id: p.id, patch: pNou })
+      }
+      if (job) {
+        const jNou = {
+          name: jNume.trim(),
+          value: toNum(jVal) || 0,
+          start_date: jStart,
+          end_date: jEnd,
+          subcontractor: jSub.trim() || null,
+        }
+        if (
+          jNou.name !== job.name ||
+          jNou.value !== Number(job.value) ||
+          jNou.start_date !== job.start_date ||
+          jNou.end_date !== job.end_date ||
+          jNou.subcontractor !== (job.subcontractor ?? null)
+        ) {
+          await updateJobFields(job.id, job.name, {
+            name: jNou.name,
+            value: jNou.value,
+            startDate: jStart,
+            endDate: jEnd,
+            subcontractor: jSub,
+          })
+          patchEntity({ kind: 'job', id: job.id, patch: jNou })
+        }
+      }
+      onSaved()
+    } catch (err) {
+      toast(`Nu s-a salvat: ${errMsg(err)}`)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Editează" onClose={onClose}>
+      <form onSubmit={save} className="space-y-5">
+        <fieldset className="space-y-3">
+          <legend className="mb-2 text-card font-semibold text-ink-1">Proiect</legend>
+          <label className={lbl}>
+            Nume proiect
+            <input autoFocus value={nume} onChange={(e) => setNume(e.target.value)} className={field} />
+          </label>
+          <label className={lbl}>
+            Client
+            <input
+              value={client}
+              onChange={(e) => setClient(e.target.value)}
+              list="clienti-folositi"
+              placeholder="fără client"
+              className={field}
+            />
+            <datalist id="clienti-folositi">
+              {clienti.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className={lbl}>
+              Început
+              <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={field} />
+            </label>
+            <label className={lbl}>
+              Sfârșit
+              <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} className={field} />
+            </label>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-row text-ink-2">
+            <input type="checkbox" checked={mic} onChange={(e) => setMic(e.target.checked)} className="h-4 w-4 accent-accent" />
+            Proiect mic
+          </label>
+        </fieldset>
+
+        {job && (
+          <fieldset className="space-y-3 border-t border-line-2 pt-4">
+            <legend className="sr-only">Job</legend>
+            <p className="text-card font-semibold text-ink-1">Job</p>
+            <label className={lbl}>
+              Nume job
+              <input value={jNume} onChange={(e) => setJNume(e.target.value)} className={field} />
+            </label>
+            <label className={lbl}>
+              Valoare (lei)
+              <input value={jVal} onChange={(e) => setJVal(e.target.value)} inputMode="decimal" className={`${field} tabular-nums`} />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className={lbl}>
+                Început
+                <input type="date" value={jStart} onChange={(e) => setJStart(e.target.value)} className={field} />
+              </label>
+              <label className={lbl}>
+                Sfârșit
+                <input type="date" value={jEnd} min={jStart || undefined} onChange={(e) => setJEnd(e.target.value)} className={field} />
+              </label>
+            </div>
+            <label className={lbl}>
+              Subcontractor
+              <input value={jSub} onChange={(e) => setJSub(e.target.value)} placeholder="fără subcontractor" className={field} />
+            </label>
+          </fieldset>
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <GhostButton onClick={onClose}>Renunță</GhostButton>
+          <PrimaryButton type="submit" disabled={!okP || !okJ || busy}>
+            {busy ? 'Se salvează…' : 'Salvează'}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Modal>
+  )
+}

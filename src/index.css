@@ -76,6 +76,14 @@
   --color-info-fill: #4c8fd6;
   --color-info-bg: #e9f0f6;
 
+  /* ── Clienți: fundalul foarte deschis al cardului de proiect ── */
+  --color-client-red: #fcefee;
+  --color-client-blue: #ecf3fb;
+  --color-client-green: #ecf6ee;
+  --color-client-yellow: #fbf7e4;
+  --color-client-purple: #f4effa;
+  --color-client-orange: #fcf2e8;
+
   /* ── Grafice ── */
   --color-chart-ink: #43463f; /* linia de cost */
   --color-cat-1: #2e9e6b; /* Materiale */
