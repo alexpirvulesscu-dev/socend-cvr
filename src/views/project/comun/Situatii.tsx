@@ -5,7 +5,7 @@
 // rândurile prin `SitModel` (domain/situatii).
 import { useRef, useState } from 'react'
 import { Card, SegmentedControl } from '../../../components/ui'
-import { addMeasurement, addPayment, deleteMeasurement, deletePayment } from '../../../data/fundatii'
+import { addMeasurement, deleteMeasurement } from '../../../data/fundatii'
 import {
   bani,
   contract,
@@ -27,7 +27,6 @@ import {
 import { DASH, num, toNum } from '../../../lib/format'
 import { dt, nr } from '../tracker/bits'
 
-const lei2 = (n: number) => `${num(n, 2)} lei`
 const errMsg = (e: unknown) =>
   e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e))
 
@@ -97,10 +96,9 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
   const stats: [string, number, boolean?][] = sub
     ? [
         ['Contract', c.sub.contract],
+        ['Executat', c.sub.executat],
         ['Măsurat', c.sub.masurat],
-        ['Plătit', c.sub.platit],
-        ['Rețineri', c.sub.retineri],
-        ['Rest de plată', c.sub.restDePlata, true],
+        ['Rămas de măsurat', r2(c.sub.contract - c.sub.masurat), true],
       ]
     : [
         ['Contract', c.client.contract],
@@ -300,7 +298,6 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
         />
       )}
 
-      {sub && <Plati t={t} />}
     </>
   )
 }
@@ -640,133 +637,6 @@ function Doc({
           </div>
         </div>
       </div>
-    </Card>
-  )
-}
-
-/** Plăți și rețineri către subcontractor: o listă și un formular. */
-function Plati({ t }: { t: SitProps }) {
-  const { today } = t
-  const plati = t.s.plati
-  const [date, setDate] = useState(today)
-  const [tip, setTip] = useState('plata')
-  const [suma, setSuma] = useState('')
-  const [nota, setNota] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [armed, setArmed] = useState<string | null>(null)
-  const list = [...plati].sort((a, b) => a.pay_date.localeCompare(b.pay_date))
-
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    const s = r2(toNum(suma))
-    if (!(s > 0) || !date) {
-      setErr('Scrie data și o sumă mai mare decât 0.')
-      return
-    }
-    setBusy(true)
-    try {
-      const row = await addPayment(t.trackerId, {
-        kind: tip === 'plata' ? 'plata' : 'retinere',
-        reason: tip === 'plata' ? null : tip,
-        pay_date: date,
-        amount: s,
-        note: nota.trim() || null,
-      })
-      t.setPlati([...plati, row])
-      setSuma('')
-      setNota('')
-      setErr(null)
-    } catch (e2) {
-      setErr(`Nu s-a salvat: ${errMsg(e2)}`)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function del(id: string) {
-    if (armed !== id) {
-      setArmed(id)
-      window.setTimeout(() => setArmed((a) => (a === id ? null : a)), 4000)
-      return
-    }
-    setArmed(null)
-    try {
-      await deletePayment(id)
-      t.setPlati(plati.filter((x) => x.id !== id))
-    } catch (e) {
-      setErr(`Nu s-a șters: ${errMsg(e)}`)
-    }
-  }
-
-  return (
-    <Card title="Plăți și rețineri">
-      {list.length > 0 ? (
-        <div className="-mx-2.5 mb-4 overflow-x-auto">
-          <table className="w-full text-row">
-            <thead>
-              <tr>
-                <th className={th}>Data</th>
-                <th className={th}>Tip</th>
-                <th className={th}>Notă</th>
-                <th className={`${th} !text-right`}>Suma (lei)</th>
-                <th className={th} />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => (
-                <tr key={p.id}>
-                  <td className={`${td} tabular-nums`}>{dt(p.pay_date)}</td>
-                  <td className={td}>{p.kind === 'plata' ? 'Plată' : `Reținere · ${p.reason ?? DASH}`}</td>
-                  <td className={`${td} text-ink-2`}>{p.note}</td>
-                  <td className={`${td} text-right tabular-nums`}>{lei2(p.amount)}</td>
-                  <td className={`${td} text-right`}>
-                    <button
-                      type="button"
-                      onClick={() => void del(p.id)}
-                      aria-label="Șterge rândul"
-                      className="rounded px-1.5 text-sub text-ink-3 hover:bg-neg-bg hover:text-neg"
-                    >
-                      {armed === p.id ? 'Sigur?' : '✕'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="mb-4 text-row text-ink-3">Nicio plată și nicio reținere.</p>
-      )}
-      <form onSubmit={(e) => void add(e)} className="flex flex-wrap items-end gap-2.5">
-        <label className="flex w-40 flex-col gap-1 text-sub text-ink-3">
-          Data
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
-        </label>
-        <label className="flex w-56 flex-col gap-1 text-sub text-ink-3">
-          Tip
-          <select value={tip} onChange={(e) => setTip(e.target.value)} className={field}>
-            <option value="plata">Plată</option>
-            <option value="Cazare">Reținere · Cazare</option>
-            <option value="Materiale">Reținere · Materiale</option>
-            <option value="Salarii">Reținere · Salarii</option>
-            <option value="Chirie">Reținere · Chirie</option>
-            <option value="Alte costuri">Reținere · Alte costuri</option>
-          </select>
-        </label>
-        <label className="flex w-32 flex-col gap-1 text-sub text-ink-3">
-          Suma (lei)
-          <input value={suma} onChange={(e) => setSuma(e.target.value)} inputMode="decimal" className={field} />
-        </label>
-        <label className="flex min-w-[160px] flex-1 flex-col gap-1 text-sub text-ink-3">
-          Notă
-          <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={120} className={field} />
-        </label>
-        <button type="submit" disabled={busy} className={btnP}>
-          Adaugă
-        </button>
-      </form>
-      {err && <p className="mt-2 text-row text-neg">{err}</p>}
     </Card>
   )
 }

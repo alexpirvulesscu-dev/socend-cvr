@@ -64,12 +64,7 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
             { label: 'Contract', v: c.sub.contract },
             { label: 'Executat', v: c.sub.executat, share: sh(c.sub.executat, c.sub.contract) },
             { label: 'Măsurat în situații', v: c.sub.masurat, share: sh(c.sub.masurat, c.sub.contract) },
-            {
-              label: 'Plătit + rețineri',
-              v: r2(c.sub.platit + c.sub.retineri),
-              share: sh(c.sub.platit + c.sub.retineri, c.sub.contract),
-            },
-            { label: 'Rest de plată acum', v: c.sub.restDePlata, total: true },
+            { label: 'Rămas de măsurat', v: r2(c.sub.contract - c.sub.masurat), total: true },
           ]}
         />
       </Card>}

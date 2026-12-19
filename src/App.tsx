@@ -14,6 +14,7 @@ import { StyleguideView } from './views/Styleguide'
 import { LoginView, ParolaNouaView } from './views/Login'
 import { SugestiiView } from './views/Sugestii'
 import { ComercialView } from './views/Comercial'
+import { SituatiiView } from './views/situatii/Situatii'
 import { useComercialAccess } from './data/comercial'
 import { Toasts } from './components/Toast'
 
@@ -128,6 +129,7 @@ function OfficeApp({ email }: { email: string }) {
           />
         ))}
 
+      {effScreen === 'situatii' && <SituatiiView projects={projects} />}
       {effScreen === 'sugestii' && <SugestiiView />}
       {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
