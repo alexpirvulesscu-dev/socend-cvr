@@ -24,7 +24,10 @@ import { todayIso } from '../../data/projects'
 import { num, toNum } from '../../lib/format'
 
 export type FisaState =
+  /** documentul situației */
   | { tip: 'sit'; id: string }
+  /** starea și banii ei */
+  | { tip: 'stare'; id: string }
   | { tip: 'nou'; jobId: string; party: Side }
   | { tip: 'plata'; party: Side; partener: string; sitId?: string }
   | { tip: 'ded'; partener: string }
@@ -75,10 +78,11 @@ export function Fisa(p: P) {
     return () => window.removeEventListener('keydown', k)
   }, [set])
 
-  if (st.tip === 'sit') return <FisaSit {...p} id={st.id} />
+  if (st.tip === 'sit') return <FisaDoc {...p} id={st.id} />
 
   let body: ReactNode = null
-  if (st.tip === 'nou') body = <FisaNou {...p} jobId={st.jobId} party={st.party} />
+  if (st.tip === 'stare') body = <FisaStare {...p} id={st.id} />
+  else if (st.tip === 'nou') body = <FisaNou {...p} jobId={st.jobId} party={st.party} />
   else if (st.tip === 'plata') body = <FisaMiscare {...p} kind="plata" party={st.party} partener={st.partener} sitId={st.sitId} />
   else if (st.tip === 'ded') body = <FisaMiscare {...p} kind="deducere" party="sub" partener={st.partener} />
   else body = <FisaAplica {...p} sitId={st.sitId} />
@@ -129,11 +133,9 @@ function useLucru(reload: () => Promise<void>) {
 
 // ── o situație ───────────────────────────────────────────────────────────
 
-function FisaSit({ vm, set, reload, id }: P & { id: string }) {
+/** Documentul situației, singur pe pagină: antet, tabel pe capitole, total. */
+function FisaDoc({ vm, set, id }: P & { id: string }) {
   const s = vm.sits.find((x) => x.id === id)
-  const { busy, run } = useLucru(reload)
-  const [err, setErr] = useState<string | null>(null)
-  const [factura, setFacturaForm] = useState(false)
   const pagina = useRef<HTMLDivElement>(null)
   if (!s) return null
   const j = vm.jobs.get(s.jobId)!
@@ -154,6 +156,53 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
     contracte: s.contracte ?? [],
     ciorna: s.stare !== 'semnata',
   }
+  const rotund =
+    'flex h-[32px] w-[32px] items-center justify-center rounded-full border border-line-2 bg-paper-0 text-ink-2 shadow-e1 hover:text-ink-1 active:scale-95 pointer-coarse:h-11 pointer-coarse:w-11'
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center bg-scrim backdrop-blur-[6px] sm:p-4" onClick={() => set(null)}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Situația de ${s.party === 'client' ? 'lucrări' : 'plată'} nr. ${s.nr}`}
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex h-full w-full max-w-[940px] flex-col overflow-hidden bg-paper-2 shadow-e2 sm:rounded-[22px]"
+      >
+        <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+          <button
+            type="button"
+            aria-label="Printează"
+            title="Printează"
+            className={rotund}
+            onClick={() => printeazaDoc(pagina.current, `Situație de ${s.party === 'client' ? 'lucrări' : 'plată'} nr. ${s.nr}`)}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 9V3h12v6" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <path d="M6 14h12v7H6z" />
+            </svg>
+          </button>
+          <button type="button" aria-label="Închide" title="Închide" className={rotund} onClick={() => set(null)}>
+            ✕
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto px-3 pb-5 pt-[54px] sm:px-6 sm:pb-7">
+          <div className="mx-auto w-full min-w-[720px] max-w-[860px] border border-line-2 bg-paper-0 px-8 py-9 shadow-e1 sm:px-11 sm:py-12">
+            <DocSituatie ref={pagina} d={doc} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Starea și banii unei situații: de aici se semnează, se facturează, se plătește. */
+function FisaStare({ vm, set, reload, id }: P & { id: string }) {
+  const s = vm.sits.find((x) => x.id === id)
+  const { busy, run } = useLucru(reload)
+  const [err, setErr] = useState<string | null>(null)
+  const [factura, setFacturaForm] = useState(false)
+  if (!s) return <p className="text-row text-ink-3">Situația nu mai există.</p>
+  const j = vm.jobs.get(s.jobId)!
   const cl = s.party === 'client'
   const f = vm.fin(s.party, s.partener)
   const r = s.stare === 'semnata' ? f.rows.find((x) => x.id === id) : undefined
@@ -186,32 +235,11 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
 
   const areDed = !cl && f.ded.some((d) => d.ramas > 0)
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-scrim backdrop-blur-[6px] sm:p-4" onClick={() => set(null)}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Situația de lucrări nr. ${s.nr}`}
-        onClick={(e) => e.stopPropagation()}
-        className="relative flex h-full w-full max-w-[1240px] flex-col overflow-y-auto bg-paper-2 shadow-e2 sm:rounded-[22px] lg:flex-row lg:overflow-hidden"
-      >
-        <div className="overflow-x-auto p-3 sm:p-6 lg:min-h-0 lg:flex-1 lg:overflow-auto">
-          <div className="mx-auto w-full min-w-[720px] max-w-[840px] border border-line-2 bg-paper-0 px-8 py-9 shadow-e1 sm:px-11 sm:py-12">
-            <DocSituatie ref={pagina} d={doc} />
-          </div>
-        </div>
-        <aside className="order-first flex w-full shrink-0 flex-col gap-[18px] border-b border-line-2 bg-paper-0 p-5 lg:order-none lg:w-[348px] lg:overflow-y-auto lg:border-b-0 lg:border-l">
-          <button
-            type="button"
-            onClick={() => set(null)}
-            aria-label="Închide"
-            className="absolute right-4 top-4 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-segment text-ink-2 hover:text-ink-1 active:scale-95"
-          >
-            ✕
-          </button>
+    <>
       <Cap
         sus={`${parteText(s.party)} · ${s.partener}`}
-        titlu={`Situația nr. ${s.nr}`}
-        jos={[`${j.proiect} · ${j.name}`, `Până la ${zi(s.date)}`]}
+        titlu={`Situația de ${cl ? 'lucrări' : 'plată'} nr. ${s.nr}`}
+        jos={[`${j.proiect} · ${j.name}`, `Lucrări executate până la ${zi(s.date)}`]}
       />
       <div className="flex flex-col gap-1.5">
         <span className="text-sub text-ink-3">Stare</span>
@@ -268,8 +296,8 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
         </dl>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <GhostButton onClick={() => printeazaDoc(pagina.current, `Situație de ${cl ? 'lucrări' : 'plată'} nr. ${s.nr}`)} className={r ? 'mr-auto' : ''}>
-          Printează
+        <GhostButton onClick={() => set({ tip: 'sit', id })} className="mr-auto">
+          Documentul
         </GhostButton>
         {!r && (
           <>
@@ -287,9 +315,7 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
           </>
         )}
       </div>
-        </aside>
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -378,7 +404,7 @@ function FisaNou({ vm, set, reload, jobId, party }: P & { jobId: string; party: 
       <input type="date" className={IN} value={date} onChange={(e) => setDate(e.target.value)} />
     </Camp>
   )
-  const gata = (id: string) => set({ tip: 'sit', id })
+  const gata = (id: string) => set({ tip: 'stare', id })
 
   if (j.s && j.trackerId)
     return <NouTracker j={j} party={party} nr={nr} date={date} cap={cap} data={data} busy={busy} dupa={ale.length ? ale.reduce((a, s) => (s.date > a ? s.date : a), '') : null} salveaza={(x) => {
@@ -566,7 +592,7 @@ function FisaMiscare({
         { party, partener, kind, data: date, document: doc.trim() || null, suma: v },
         s && r ? { sit: s, suma: Math.min(v, r.rest) } : undefined
       )
-    ).then((ok) => ok && set(s ? { tip: 'sit', id: s.id } : null))
+    ).then((ok) => ok && set(s ? { tip: 'stare', id: s.id } : null))
   }
 
   return (
@@ -621,7 +647,7 @@ function FisaAplica({ vm, set, reload, sitId }: P & { sitId: string }) {
               type="button"
               disabled={busy || rest <= 0}
               onClick={() =>
-                void run(() => addAlocare(d.id, s, Math.min(d.ramas, rest))).then((ok) => ok && set({ tip: 'sit', id: sitId }))
+                void run(() => addAlocare(d.id, s, Math.min(d.ramas, rest))).then((ok) => ok && set({ tip: 'stare', id: sitId }))
               }
               className="flex items-center justify-between gap-3 rounded-[12px] border border-line-2 bg-paper-0 px-3.5 py-3 text-left text-row transition-colors hover:border-accent hover:bg-accent-soft"
             >
@@ -636,7 +662,7 @@ function FisaAplica({ vm, set, reload, sitId }: P & { sitId: string }) {
           ))}
       </div>
       <div className="flex justify-end">
-        <GhostButton onClick={() => set({ tip: 'sit', id: sitId })}>Înapoi</GhostButton>
+        <GhostButton onClick={() => set({ tip: 'stare', id: sitId })}>Înapoi</GhostButton>
       </div>
     </>
   )

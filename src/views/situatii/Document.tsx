@@ -179,7 +179,8 @@ export const DocSituatie = forwardRef<HTMLDivElement, { d: DocData }>(function D
           </tr>
         </tfoot>
       </table>
-      <div className="sign mt-10 flex justify-between gap-6">
+      {/* semnăturile apar doar pe foaia printată */}
+      <div className="sign hidden">
         {sub ? (
           <>
             <Semn rol="Executant" cine={d.sub} nume={sem?.sub ? [sem.sub] : []} data={zi(d.date)} />

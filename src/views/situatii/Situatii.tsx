@@ -139,6 +139,28 @@ function Tabel({
 const SELECT =
   'h-9 rounded-btn border border-line-3 bg-paper-0 px-2.5 text-row font-medium text-ink-1 outline-none hover:border-ink-4 focus:border-accent'
 
+/** Starea unei situații, ca buton: deschide fișa de unde se semnează, se facturează, se plătește. */
+function StareBtn({ st, onClick }: { st: { text: string; tone: Parameters<typeof Pill>[0]['tone'] }; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title="Schimbă starea"
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      className="inline-flex items-center gap-1 rounded-full transition-transform hover:brightness-95 active:scale-95"
+    >
+      <Pill tone={st.tone}>
+        {st.text}
+        <span aria-hidden="true" className="ml-1 text-[9px]">
+          ▾
+        </span>
+      </Pill>
+    </button>
+  )
+}
+
 // ── ecranul ──────────────────────────────────────────────────────────────
 
 export function SituatiiView({ projects }: { projects: ProjectWithKpis[] }) {
@@ -518,7 +540,7 @@ function ListaSituatii({ vm, deschide, filtru, setFiltru }: { vm: SitVM; deschid
               <td className={`${TD} ${R} font-semibold text-ink-1`}>{lei2(s.val)}</td>
               <td className={`${TD} ${R} ${r && r.rest > 0 ? 'font-semibold text-ink-1' : 'text-ink-3'}`}>{r ? lei2(r.rest) : '–'}</td>
               <td className={`${TD} whitespace-nowrap`}>
-                <Pill tone={st.tone}>{st.text}</Pill>
+                <StareBtn st={st} onClick={() => deschide({ tip: 'stare', id: s.id })} />
               </td>
             </tr>
           )
@@ -654,7 +676,7 @@ function Financiar({
               <td className={`${TD} ${R} ${r && r.rest > 0 ? 'font-semibold text-ink-1' : 'text-ink-3'}`}>{r ? lei2(r.rest) : '–'}</td>
               <td className={`${TD} ${R} ${zile !== null && zile > 30 ? 'font-semibold text-neg' : 'text-ink-2'}`}>{zile ?? '–'}</td>
               <td className={`${TD} whitespace-nowrap`}>
-                <Pill tone={st.tone}>{st.text}</Pill>
+                <StareBtn st={st} onClick={() => deschide({ tip: 'stare', id: s.id })} />
               </td>
             </tr>,
             ...(r?.din ?? []).map((d, i) => (
