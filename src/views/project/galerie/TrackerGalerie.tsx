@@ -36,7 +36,7 @@ import { DonutPct, FracPill, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
 import { H, W, buildMap } from './vidraruMap'
 import { useTG, type TG } from './state'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri' | 'oferte'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
@@ -78,8 +78,12 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
         </FileRow>
       </div>
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'oferte' && x.oferte}
-      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={hours} />
+          {x.oferte?.()}
+        </div>
+      )}
       {fila === 'tracker' && <GGrila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
       {fila === 'situatii' && (

@@ -76,25 +76,3 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
     </div>
   )
 }
-
-export function Documente({ oferte }: { oferte: { fisier: string; ce: string; tip?: string; titlu?: string }[] }) {
-  const complet = useComplet()
-  if (!complet || !oferte.length) return null
-  return (
-    <Card title="Documente atașate">
-      <div className="space-y-2.5">
-        {oferte.map((o) => (
-          <div key={o.fisier} className="flex items-center gap-3">
-            <span className="rounded-[6px] bg-pos-bg px-1.5 py-1 text-meta font-bold text-pos-pill">{o.tip ?? 'XLSX'}</span>
-            <div className="min-w-0 text-row">
-              <p className="truncate text-ink-1">
-                <b className="font-semibold">{o.titlu ?? 'Ofertă'}</b> · {o.fisier}
-              </p>
-              <p className="text-sub text-ink-3">{o.ce}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </Card>
-  )
-}

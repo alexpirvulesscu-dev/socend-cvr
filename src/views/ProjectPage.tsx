@@ -139,10 +139,9 @@ export function ProjectPageView({
         remedieri: <Remedieri {...snags} readOnly={!complet} />,
         deschise: openCount(snags.items),
         finalizare: complet ? <Finalizare key={job.id} active onSet={() => setJobDone(job, true)} /> : undefined,
-        oferte: complet ? (
-          <OferteJob projectId={p.id} jobId={job.id} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} />
+        oferte: complet ? (vechi) => (
+          <OferteJob projectId={p.id} jobId={job.id} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} vechi={vechi} />
         ) : undefined,
-        nOferte: (oferte.items ?? []).filter((o) => o.project_id === p.id && (o.job_id === job.id || o.job_id === null)).length,
         faraBani: !complet,
       }
     : null
@@ -251,7 +250,7 @@ export function ProjectPageView({
 
 /** Job fără tracker: fila Tracker (goală) și lista de remedieri. */
 function FaraTracker({ name, sub, x }: { name: string; sub: string | null; x: JobExtras }) {
-  const [fila, setFila] = useState<'tracker' | 'remedieri' | 'oferte'>('tracker')
+  const [fila, setFila] = useState<'tracker' | 'remedieri'>('tracker')
   return (
     <div>
       <div className="mb-4 space-y-3">
@@ -261,17 +260,18 @@ function FaraTracker({ name, sub, x }: { name: string; sub: string | null; x: Jo
           </div>
         )}
         <FileRow x={x}>
-          <SegmentedControl value={fila} onChange={setFila} options={file<'tracker' | 'remedieri' | 'oferte'>(x, [{ value: 'tracker', label: 'Tracker' }, remTab(x)])} />
+          <SegmentedControl value={fila} onChange={setFila} options={file<'tracker' | 'remedieri'>(x, [{ value: 'tracker', label: 'Tracker' }, remTab(x)])} />
         </FileRow>
       </div>
       {fila === 'remedieri' ? (
         x.remedieri
-      ) : fila === 'oferte' ? (
-        x.oferte
       ) : (
-        <Card>
-          <EmptyState title={`${name}: fără tracker încă`} />
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <EmptyState title={`${name}: fără tracker încă`} />
+          </Card>
+          {x.oferte?.()}
+        </div>
       )}
     </div>
   )

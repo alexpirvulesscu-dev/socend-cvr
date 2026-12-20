@@ -12,7 +12,7 @@ import { Harta } from './Harta'
 import { useT2 } from './state'
 import { Sumar } from './Sumar'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri' | 'oferte'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
 export function TrackerV2({ trackerId, x, sub }: { trackerId: string; x: JobExtras; sub?: string | null }) {
   const { data, error, reload, setData } = useTrackerV2(trackerId)
@@ -65,8 +65,12 @@ function Ecran({ data, setData, x, sub }: { data: TrackerV2Data; setData: (d: Tr
       </div>
 
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'oferte' && x.oferte}
-      {fila === 'sumar' && <Sumar t={t} hours={ore} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={ore} />
+          {x.oferte?.()}
+        </div>
+      )}
       {fila === 'tracker' && <Grila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
     </div>

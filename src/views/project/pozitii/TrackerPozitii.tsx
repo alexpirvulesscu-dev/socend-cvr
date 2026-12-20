@@ -22,7 +22,7 @@ import {
 } from '../../../domain/pozitii'
 import { bani } from '../../../domain/situatii'
 import { DASH, num, pct } from '../../../lib/format'
-import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
+import { BaniCards, MarjaTile } from '../comun/Bani'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
 import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
@@ -30,7 +30,7 @@ import { PHarta } from './Harta'
 import { useTP, type PData, type TP } from './state'
 import { useComplet } from '../../../lib/nivel'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri' | 'oferte'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
@@ -74,8 +74,12 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
       </div>
 
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'oferte' && x.oferte}
-      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={hours} />
+          {x.oferte?.(cfg.oferte)}
+        </div>
+      )}
       {fila === 'tracker' && <PGrila t={t} />}
       {fila === 'harta' && cfg.harta && <PHarta t={t} />}
       {fila === 'situatii' && (
@@ -170,7 +174,6 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
         </div>
       </Card>
 
-      <Documente oferte={cfg.oferte} />
     </div>
   )
 }

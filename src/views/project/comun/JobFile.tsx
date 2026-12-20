@@ -1,7 +1,15 @@
 // Ce adaugă pagina proiectului la filele oricărui tracker: fila „Listă de
-// remedieri" a jobului, fila „Oferte" (doar nivelul complet) și butonul discret
-// „Marchează finalizat" din dreapta filelor.
+// remedieri" a jobului, cardul „Documente atașate" din josul Sumarului (doar
+// nivelul complet) și butonul discret „Marchează finalizat" din dreapta filelor.
 import type { ReactNode } from 'react'
+
+/** Un document vechi, doar cu numele scris în tracker (fără fișier). */
+export interface DocVechi {
+  fisier: string
+  ce: string
+  tip?: string
+  titlu?: string
+}
 
 export interface JobExtras {
   /** conținutul filei „Listă de remedieri" */
@@ -10,10 +18,8 @@ export interface JobExtras {
   deschise: number
   /** butonul de finalizare a jobului; lipsește la nivelul Execuție */
   finalizare?: ReactNode
-  /** conținutul filei „Oferte"; lipsește la nivelul Execuție */
-  oferte?: ReactNode
-  /** câte oferte are jobul */
-  nOferte?: number
+  /** cardul „Documente atașate" din josul Sumarului; lipsește la nivelul Execuție */
+  oferte?: (vechi?: DocVechi[]) => ReactNode
   /** nivelul Execuție: fără fila „Situații de lucrări" */
   faraBani?: boolean
 }
@@ -23,13 +29,12 @@ export const remTab = (x: JobExtras) => ({
   label: `Listă de remedieri${x.deschise > 0 ? ` · ${x.deschise}` : ''}`,
 })
 
-/** Filele unui tracker, potrivite nivelului: fără „Situații" la Execuție, cu „Oferte" la complet. */
+/** Filele unui tracker, potrivite nivelului: fără „Situații" la Execuție. */
 export function file<T extends string>(
   x: JobExtras,
   opts: { value: T; label: ReactNode; disabled?: boolean }[]
 ): { value: T; label: ReactNode; disabled?: boolean }[] {
-  const o = x.faraBani ? opts.filter((f) => f.value !== 'situatii') : opts
-  return x.oferte ? [...o, { value: 'oferte' as T, label: `Oferte${x.nOferte ? ` · ${x.nOferte}` : ''}` }] : o
+  return x.faraBani ? opts.filter((f) => f.value !== 'situatii') : opts
 }
 
 /** Rândul cu filele trackerului, iar în dreapta butonul de finalizare. */

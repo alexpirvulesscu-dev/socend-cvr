@@ -12,7 +12,7 @@ import { Situatii } from '../comun/Situatii'
 import { FSumar } from './Sumar'
 import { useTF } from './state'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri' | 'oferte'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
 export function TrackerFundatii({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
   const { data, error, reload, setData } = useFundatii(trackerId)
@@ -63,8 +63,12 @@ function Ecran({
       </div>
 
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'oferte' && x.oferte}
-      {fila === 'sumar' && <FSumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <FSumar t={t} hours={hours} />
+          {x.oferte?.(cfg.oferte)}
+        </div>
+      )}
       {fila === 'tracker' && <FGrila t={t} />}
       {fila === 'harta' && <FHarta t={t} />}
       {fila === 'situatii' && (

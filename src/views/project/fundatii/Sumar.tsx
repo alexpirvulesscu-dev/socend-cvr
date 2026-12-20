@@ -11,7 +11,7 @@ import {
   pasiTotalTip,
   progresTip,
 } from '../../../domain/fundatii'
-import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
+import { BaniCards, MarjaTile } from '../comun/Bani'
 import { DASH, num, pct } from '../../../lib/format'
 import { useComplet } from '../../../lib/nivel'
 import { DonutPct, FracPill, Tile } from '../tracker/bits'
@@ -86,7 +86,6 @@ export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
         </div>
       </Card>
 
-      <Documente oferte={cfg.oferte} />
     </div>
   )
 }

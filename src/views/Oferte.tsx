@@ -1,12 +1,13 @@
 // Ofertele unui job sau ale tuturor proiectelor: lista de fișiere (Excel, PDF),
-// cutia în care le tragi și ștergerea în doi pași. Aceeași listă stă în fila
-// „Oferte" a jobului și în „Comercial".
+// cutia în care le tragi și ștergerea în doi pași. Aceeași listă stă în josul
+// Sumarului unui job („Documente atașate") și în „Comercial".
 import { useState } from 'react'
 import { Card, DangerButton, EmptyState, ErrorStrip, Modal, NeutralPill, PrimaryButton, Skeleton } from '../components/ui'
 import { DropZone } from '../components/DropZone'
 import { toast } from '../components/Toast'
 import { addOferte, deleteOferta, extOf, openOferta, type Oferta } from '../data/oferte'
 import { dataRo, num } from '../lib/format'
+import type { DocVechi } from './project/comun/JobFile'
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const marime = (b: number | null) =>
@@ -94,42 +95,62 @@ function Urcare({ projectId, jobId, onDone }: { projectId: string; jobId: string
   )
 }
 
-/** Fila „Oferte" a unui job: ofertele jobului și cele puse pe tot proiectul. */
+/** Cardul „Documente atașate" din josul Sumarului: ofertele jobului și cele puse pe tot proiectul. */
 export function OferteJob({
   projectId,
   jobId,
   items,
   error,
   reload,
+  vechi = [],
 }: {
   projectId: string
   jobId: string
   items: Oferta[] | null
   error: string | null
   reload: () => void
+  /** documente trecute doar cu numele în tracker, fără fișier */
+  vechi?: DocVechi[]
 }) {
   const ale = (items ?? []).filter((o) => o.project_id === projectId && (o.job_id === jobId || o.job_id === null))
+  const n = ale.length + vechi.length
   return (
-    <div className="space-y-4">
-      <Card>
+    <Card title={`Documente atașate${n ? ` · ${n}` : ''}`}>
+      <div className="space-y-4">
+        {error ? (
+          <ErrorStrip message={`Documentele nu s-au încărcat: ${error}`} onRetry={reload} />
+        ) : items === null ? (
+          <Skeleton className="h-12 w-full" />
+        ) : (
+          n > 0 && (
+            <div>
+              {ale.length > 0 && (
+                <ListaOferte items={ale} reload={reload} eticheta={(o) => (o.job_id === null ? 'Tot proiectul' : null)} />
+              )}
+              {vechi.length > 0 && (
+                <ul className={`divide-y divide-line-1 ${ale.length ? 'border-t border-line-1' : ''}`}>
+                  {vechi.map((o) => (
+                    <li key={o.fisier} className="flex items-center gap-3 py-2.5">
+                      <span className="w-11 shrink-0 rounded-[6px] bg-pos-bg px-1.5 py-1 text-center text-meta font-bold uppercase text-pos-pill">
+                        {o.tip ?? 'XLSX'}
+                      </span>
+                      <div className="min-w-0 flex-1 text-row">
+                        <p className="truncate text-ink-1" title={o.fisier}>
+                          <b className="font-semibold">{o.titlu ?? 'Ofertă'}</b> · {o.fisier}
+                        </p>
+                        <p className="text-sub text-ink-3">{o.ce}</p>
+                      </div>
+                      <NeutralPill>Fără fișier</NeutralPill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )
+        )}
         <Urcare projectId={projectId} jobId={jobId} onDone={reload} />
-      </Card>
-      {error ? (
-        <ErrorStrip message={`Ofertele nu s-au încărcat: ${error}`} onRetry={reload} />
-      ) : items === null ? (
-        <Card>
-          <Skeleton className="h-16 w-full" />
-        </Card>
-      ) : ale.length === 0 ? (
-        <Card>
-          <EmptyState title="Nicio ofertă" />
-        </Card>
-      ) : (
-        <Card title={`Oferte · ${ale.length}`}>
-          <ListaOferte items={ale} reload={reload} eticheta={(o) => (o.job_id === null ? 'Tot proiectul' : null)} />
-        </Card>
-      )}
-    </div>
+      </div>
+    </Card>
   )
 }
 
