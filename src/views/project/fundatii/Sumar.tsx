@@ -11,8 +11,9 @@ import {
   pasiTotalTip,
   progresTip,
 } from '../../../domain/fundatii'
-import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
+import { BaniCards, MarjaTile } from '../comun/Bani'
 import { DASH, num, pct } from '../../../lib/format'
+import { useComplet } from '../../../lib/nivel'
 import { DonutPct, FracPill, Tile } from '../tracker/bits'
 import type { TF } from './state'
 
@@ -21,6 +22,7 @@ const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
 export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
   const { m } = t
+  const complet = useComplet()
   const cfg = m.cfg
   const c = cifreComune(m)
   const cuTalpa = cfg.tipuri.filter((x) => areTalpa(cfg, x.id))
@@ -38,7 +40,7 @@ export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
           bar={sh(c.fundatiiComplete, c.fundatiiTotal)}
           sub={`Tălpi turnate: ${talpi} / ${talpiTot}`}
         />
-        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
+        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
         <MarjaTile c={c} client={cfg.client} />
       </div>
 
@@ -84,7 +86,6 @@ export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
         </div>
       </Card>
 
-      <Documente oferte={cfg.oferte} />
     </div>
   )
 }

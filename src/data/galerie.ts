@@ -6,6 +6,7 @@
 //  · cvr_measurements, cvr_sub_payments: situațiile și plățile, ca la Fundații (addMeasurement, addPayment)
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { sursa } from '../lib/nivel'
 import type { Cell } from '../domain/trackerV2'
 import type { Adit, Measurement, Payment } from '../domain/situatii'
 import type { GConfig } from '../domain/galerie'
@@ -25,9 +26,9 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?:
 
 async function fetchAll(id: string): Promise<GalerieData> {
   const [t, c, a, n, m, p] = await Promise.all([
-    supabase.from('cvr_trackers').select('id, project_id, job_id, name, config').eq('id', id).single(),
+    supabase.from(sursa('cvr_trackers')).select('id, project_id, job_id, name, config').eq('id', id).single(),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
-    supabase.from('cvr_tracker_rows').select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from(sursa('cvr_tracker_rows')).select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
     supabase.from('cvr_tracker_segment_notes').select('id, segment_code, body, note_date').eq('tracker_id', id).order('note_date'),
     supabase.from('cvr_measurements').select('id, party, nr, date_from, date_to, lines, adit, manual').eq('tracker_id', id).order('nr'),
     supabase.from('cvr_sub_payments').select('id, kind, reason, pay_date, amount, note').eq('tracker_id', id).order('pay_date'),

@@ -30,7 +30,8 @@ import { listSt, tot } from '../../../domain/trackerV2'
 import { DASH, num, pct, toNum } from '../../../lib/format'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
-import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
+import { useComplet } from '../../../lib/nivel'
 import { DonutPct, FracPill, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
 import { H, W, buildMap } from './vidraruMap'
 import { useTG, type TG } from './state'
@@ -66,18 +67,23 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
           <SegmentedControl
             value={fila}
             onChange={setFila}
-            options={[
+            options={file<Fila>(x, [
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă' },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.sit },
               remTab(x),
-            ]}
+            ])}
           />
         </FileRow>
       </div>
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={hours} />
+          {x.oferte?.()}
+        </div>
+      )}
       {fila === 'tracker' && <GGrila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
       {fila === 'situatii' && (
@@ -102,6 +108,7 @@ const capName = (t: TG, id: string) => {
 
 function Sumar({ t, hours }: { t: TG; hours: number | null }) {
   const { v, ts } = t
+  const complet = useComplet()
   const cfg = t.data.tracker.config
   const ss = secs(cfg)
   const p = progres(v, ts)
@@ -116,7 +123,7 @@ function Sumar({ t, hours }: { t: TG; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p.p)} bar={p.p} sub={`${p.d} din ${p.n} lucrări`} />
         <Tile label="Secțiuni complete" value={`${gata} / ${ss.length}`} bar={ss.length ? gata / ss.length : 0} sub={`în lucru ${lucru}`} />
-        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
+        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
         <Tile label="Peste ofertă" value={nOver} sub={`din ${counted(ts).length} lucrări`} />
       </div>
 

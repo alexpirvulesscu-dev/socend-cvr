@@ -1,7 +1,7 @@
 // Fila „Comercial": contractele, actele adiționale și NDA-urile cu partenerii
 // (clienți și subcontractori). Fără contracte de muncă: acelea sunt în HR.
 // Un card pe partener; sub fiecare contract, actele lui adiționale.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { deleteDoc, deletePartner, openFile, saveDoc, savePartner, useComercial, type DocInput } from '../data/comercial'
 import {
   DOC_LABEL,
@@ -26,13 +26,20 @@ import { Card, DangerButton, EmptyState, ErrorStrip, GhostButton, Modal, Pill, P
 import { PageHeader } from '../components/Shell'
 import { toast } from '../components/Toast'
 import { DropZone } from '../components/DropZone'
+import { useOferte } from '../data/oferte'
+import { OferteComercial } from './Oferte'
+import { Acces } from './Acces'
 import { DASH, dataRo } from '../lib/format'
 
 /** Ce știe Comercial despre un proiect CVR. */
 interface ProjectOption {
   id: string
   name: string
+  client: string | null
+  jobs: { id: string; name: string }[]
 }
+
+type Sectiune = 'contracte' | 'oferte' | 'acces'
 
 const label = 'mb-1 block text-sub font-medium text-ink-3'
 const input = 'w-full rounded-btn border border-line-2 bg-paper-0 px-3 text-row text-ink-1 hover:border-line-3 focus:border-accent'
@@ -453,7 +460,37 @@ function Perioada({ d, all, today }: { d: ContractDoc; all: ContractDoc[]; today
   )
 }
 
+/** Comercial: contractele, ofertele și lista de acces a nivelului Execuție. */
 export function ComercialView({ projects }: { projects: ProjectOption[] }) {
+  const [sec, setSec] = useState<Sectiune>('contracte')
+  const oferte = useOferte()
+  const tabs = (
+    <SegmentedControl<Sectiune>
+      value={sec}
+      onChange={setSec}
+      className="mb-4"
+      options={[
+        { value: 'contracte', label: 'Contracte' },
+        { value: 'oferte', label: `Oferte${oferte.items?.length ? ` · ${oferte.items.length}` : ''}` },
+        { value: 'acces', label: 'Acces' },
+      ]}
+    />
+  )
+  if (sec === 'contracte') return <Contracte projects={projects} tabs={tabs} />
+  return (
+    <div className="px-4 py-6 sm:px-8">
+      <PageHeader title="Comercial" />
+      <div>{tabs}</div>
+      {sec === 'oferte' ? (
+        <OferteComercial projects={projects} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} />
+      ) : (
+        <Acces />
+      )}
+    </div>
+  )
+}
+
+function Contracte({ projects, tabs }: { projects: ProjectOption[]; tabs: ReactNode }) {
   const { partners, docs, error, reload } = useComercial()
   const [kind, setKind] = useState<PartnerKind | 'toti'>('toti')
   const [q, setQ] = useState('')
@@ -481,6 +518,8 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
           </div>
         }
       />
+
+      <div>{tabs}</div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SegmentedControl

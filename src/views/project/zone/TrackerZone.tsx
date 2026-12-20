@@ -4,7 +4,8 @@
 // până primește prețuri). Datele: 0046.
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Card, ErrorStrip, GhostButton, Modal, NeutralPill, PrimaryButton, SegmentedControl, Skeleton } from '../../../components/ui'
-import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
+import { useComplet } from '../../../lib/nivel'
 import { toast } from '../../../components/Toast'
 import { useZone, type ZoneData } from '../../../data/zone'
 import { tot } from '../../../domain/trackerV2'
@@ -59,18 +60,23 @@ function Ecran({ data, setData, hours, x, sub }: { data: ZoneData; setData: (d: 
           <SegmentedControl
             value={fila}
             onChange={setFila}
-            options={[
+            options={file<Fila>(x, [
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă', disabled: !cfg.harta },
               { value: 'situatii', label: 'Situații de lucrări', disabled: true },
               remTab(x),
-            ]}
+            ])}
           />
         </FileRow>
       </div>
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={hours} />
+          {x.oferte?.()}
+        </div>
+      )}
       {fila === 'tracker' && <ZGrila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
     </div>
@@ -84,6 +90,7 @@ const nameOf = (t: TZ, id: string) =>
 
 function Sumar({ t, hours }: { t: TZ; hours: number | null }) {
   const { data, v } = t
+  const complet = useComplet()
   const p = progres(v, data.items)
   const zs = zones(data.tracker.config, data.items)
   const gata = zs.filter((x) => listSt(v, x.l) === 'done').length
@@ -93,7 +100,7 @@ function Sumar({ t, hours }: { t: TZ; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p.p)} bar={p.p} sub={`${p.d} din ${p.n} lucrări`} />
         <Tile label="Zone complete" value={`${gata} / ${zs.length}`} bar={zs.length ? gata / zs.length : 0} sub={`în lucru ${lucru}`} />
-        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
+        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
         <Tile label="Lucrări rămase" value={p.n - p.d} />
       </div>
       <Card title="Progres pe zone">

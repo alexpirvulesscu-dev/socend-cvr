@@ -4,6 +4,7 @@
 // singur rând + recalcul local de KPI-uri, fără refetch de arbore la fiecare salvare.
 import { useCallback, useEffect, useReducer } from 'react'
 import { supabase } from '../lib/supabase'
+import { getNivel } from '../lib/nivel'
 import {
   eacCost,
   forecastMargin,
@@ -338,6 +339,7 @@ const TREE_SELECT = `
     Proiectele de regie (is_overhead: paza) nu sunt lucrări și nu apar în CVR —
     costul lor merge la overheads, iar Pontajul le folosește mai departe. */
 export async function fetchProjectTree(): Promise<ProjectWithKpis[]> {
+  if (getNivel() === 'executie') return fetchTreeExecutie()
   const { data, error } = await supabase
     .from('projects')
     .select(TREE_SELECT)
@@ -352,6 +354,39 @@ export async function fetchProjectTree(): Promise<ProjectWithKpis[]> {
 }
 
 // ── Reducer-ul arborelui + patch-uri optimiste ───────────────────────────
+
+/**
+ * Arborele pentru nivelul Execuție (0057): numele, datele și progresul, din
+ * vederile fără bani. Valorile, bugetele, costurile și facturarea vin goale.
+ */
+async function fetchTreeExecutie(): Promise<ProjectWithKpis[]> {
+  const [p, j] = await Promise.all([
+    supabase
+      .from('cvr_x_projects')
+      .select('id, name, client, billing_mode, contract_value, start_date, end_date, active, location, pnl_proiect_id, is_small, sort_order, retentie_pct, planned_hours')
+      .eq('is_overhead', false)
+      .order('sort_order')
+      .order('name'),
+    supabase
+      .from('cvr_x_jobs')
+      .select('id, project_id, name, start_date, end_date, sort_order, baseline_start_date, baseline_end_date, planned_hours, value, done_pct, completed_at, subcontractor'),
+  ])
+  if (p.error) throw p.error
+  if (j.error) throw j.error
+  const today = todayIso()
+  const jobs = (j.data ?? []) as (Omit<JobRow, 'cvr_job_budgets' | 'cvr_cost_entries' | 'cvr_job_billing'> & { project_id: string })[]
+  return ((p.data ?? []) as Omit<ProjectRow, 'jobs'>[]).map((pr) =>
+    decorateProject(
+      {
+        ...pr,
+        jobs: jobs
+          .filter((x) => x.project_id === pr.id)
+          .map((x) => ({ ...x, cvr_job_budgets: [], cvr_cost_entries: [], cvr_job_billing: null })),
+      },
+      today
+    )
+  )
+}
 
 /**
  * Un patch optimist pe UN rând din arbore. Se aplică imediat în memorie
@@ -447,7 +482,7 @@ export function useProjectTree() {
         // costurile P&L sunt un plus: dacă RPC-ul eșuează, arătăm arborele fără ele
         let pnlMap: Map<string, PnlCosts> | null = null
         try {
-          pnlMap = await fetchPnlCosts()
+          pnlMap = getNivel() === 'executie' ? null : await fetchPnlCosts()
         } catch {
           pnlMap = null
         }

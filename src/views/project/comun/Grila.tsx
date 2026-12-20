@@ -12,6 +12,7 @@ import type { Adit } from '../../../domain/situatii'
 import { tot, valOf, type Cell, type Values } from '../../../domain/trackerV2'
 import { num, pct, toNum } from '../../../lib/format'
 import { PctPill, ToggleBtn, dt, nr } from '../tracker/bits'
+import { useComplet } from '../../../lib/nivel'
 
 const errMsg = (e: unknown) =>
   e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e))
@@ -102,6 +103,9 @@ const cellBase = 'h-7 border-b border-r border-line-1 p-0 text-center align-midd
 
 export function Grila({ g: t }: { g: GridSpec }) {
   const { today, start } = t
+  // nivelul Execuție doar vede grila: fără celule de scris, fără adăugat sau șters
+  const complet = useComplet()
+  const ecell = complet ? 'cursor-cell hover:shadow-[inset_0_0_0_1px_var(--color-line-3)]' : ''
   const m = { v: t.v }
   const rowDone = (key: string) => {
     if (!key.startsWith('x|')) return t.rowDone(key)
@@ -162,7 +166,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
   const xRow = (a: Adit): GRow => ({
     key: `x|${a.id}`,
     label: a.label,
-    det: a.plain ? undefined : `adițional · ${num(a.pu, 2)} lei / ${a.um}`,
+    det: a.plain ? undefined : complet ? `adițional · ${num(a.pu, 2)} lei / ${a.um}` : 'adițional',
     um: a.um,
     cant: a.cant,
     full: a.label,
@@ -178,12 +182,12 @@ export function Grila({ g: t }: { g: GridSpec }) {
           {
             id: 'adit',
             label: 'Lucrări adiționale',
-            rows: libere.map((a) => ({ ...xRow(a), det: `${num(a.pu, 2)} lei / ${a.um}` })),
+            rows: libere.map((a) => ({ ...xRow(a), det: complet ? `${num(a.pu, 2)} lei / ${a.um}` : undefined })),
           },
         ]
       : []),
   ]
-  const canAdd = !!(t.addItem || t.adit)
+  const canAdd = complet && !!(t.addItem || t.adit)
   const nDone = grupuri.flatMap((g) => g.rows).filter((r) => rowDone(r.key)).length
   const shown = grupuri
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !(hideDone && rowDone(r.key))) }))
@@ -202,6 +206,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
   })
 
   function open(key: string, col: string) {
+    if (!complet) return
     const x = valOf(m.v, key)
     const cur = col === 'ant' ? x.ant : (x.d[col] ?? 0)
     setPos({ key, col })
@@ -478,7 +483,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
                     {g.um ?? ''}
                   </td>
                   <td style={left[2]} className={`${gcell} ${g.qty ? '!p-0' : ''}`}>
-                    {g.qty ? qtyCell(g.qty, g.label, 'h-[29px] font-semibold') : g.cant !== undefined ? nr(g.cant) : ''}
+                    {g.qty && complet ? qtyCell(g.qty, g.label, 'h-[29px] font-semibold') : g.qty ? nr(g.qty.value) : g.cant !== undefined ? nr(g.cant) : ''}
                   </td>
                   <td style={left[3]} className={gcell}>
                     {g.exec !== undefined ? nr(g.exec) : ''}
@@ -521,7 +526,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
                               <span className="min-w-0 truncate">{r.label}</span>
                               {r.det && <span className="min-w-0 shrink truncate text-sub text-ink-4 max-sm:hidden">{r.det}</span>}
                               <span className="flex-1" />
-                              {r.aditId && t.adit && (
+                              {complet && r.aditId && t.adit && (
                                 <button
                                   type="button"
                                   onClick={() => setMoving(r.aditId!)}
@@ -532,7 +537,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
                                   ⇅
                                 </button>
                               )}
-                              {(r.aditId || (r.removable && t.removeRow)) && (
+                              {complet && (r.aditId || (r.removable && t.removeRow)) && (
                                 <button
                                   type="button"
                                   onClick={() => void onRemove(r)}
@@ -554,8 +559,8 @@ export function Grila({ g: t }: { g: GridSpec }) {
                       <td style={left[1]} className={`bg-paper-0 ${cellBase} text-ink-3`}>
                         {r.um}
                       </td>
-                      <td style={left[2]} className={`bg-paper-0 ${cellBase} ${r.qty ? '!p-0' : ''}`}>
-                        {r.qty ? qtyCell(r.qty, r.full, 'h-[27px]') : r.cant ? nr(r.cant) : ''}
+                      <td style={left[2]} className={`bg-paper-0 ${cellBase} ${r.qty && complet ? '!p-0' : ''}`}>
+                        {r.qty && complet ? qtyCell(r.qty, r.full, 'h-[27px]') : r.cant ? nr(r.cant) : ''}
                       </td>
                       <td style={left[3]} className={`bg-paper-0 ${cellBase} font-semibold`}>
                         {nr(total)}
@@ -565,7 +570,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
                       </td>
                       <td
                         style={left[5]}
-                        className={`bg-paper-0 ${cellBase} cursor-cell border-r-2 border-r-line-2 hover:shadow-[inset_0_0_0_1px_var(--color-line-3)]`}
+                        className={`bg-paper-0 ${cellBase} ${ecell} border-r-2 border-r-line-2`}
                         onClick={() => open(r.key, 'ant')}
                       >
                         {ed === 'ant' ? editor : val.ant ? nr(val.ant) : ''}
@@ -576,7 +581,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
                           <td
                             key={z.d}
                             onClick={() => open(r.key, z.d)}
-                            className={`${cellBase} cursor-cell hover:shadow-[inset_0_0_0_1px_var(--color-line-3)] ${
+                            className={`${cellBase} ${ecell} ${
                               x ? 'bg-pos-bg' : z.we ? 'bg-paper-2' : 'bg-paper-0'
                             } ${z.d === today ? 'shadow-[inset_2px_0_0_var(--color-accent),inset_-2px_0_0_var(--color-accent)]' : ''}`}
                           >
@@ -608,7 +613,7 @@ export function Grila({ g: t }: { g: GridSpec }) {
         </table>
       </div>
 
-      {t.adit && !t.faraPret && <AdaugaAdit a={t.adit} />}
+      {complet && t.adit && !t.faraPret && <AdaugaAdit a={t.adit} />}
     </div>
   )
 }

@@ -2,7 +2,7 @@
 // Tracker (grila pe zile), Hartă și Situații de lucrări. Datele: 0044.
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
-import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
 import { useFundatii, type FundatiiData } from '../../../data/fundatii'
 import { sitOf, totalBuc } from '../../../domain/fundatii'
 import { dt } from '../tracker/bits'
@@ -51,19 +51,24 @@ function Ecran({
           <SegmentedControl
             value={fila}
             onChange={setFila}
-            options={[
+            options={file<Fila>(x, [
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă' },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
               remTab(x),
-            ]}
+            ])}
           />
         </FileRow>
       </div>
 
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'sumar' && <FSumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <FSumar t={t} hours={hours} />
+          {x.oferte?.(cfg.oferte)}
+        </div>
+      )}
       {fila === 'tracker' && <FGrila t={t} />}
       {fila === 'harta' && <FHarta t={t} />}
       {fila === 'situatii' && (

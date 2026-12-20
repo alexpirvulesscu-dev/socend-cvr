@@ -157,6 +157,8 @@ export function sitOf(m: PModel): SitModel {
           id: l.id,
           short: l.scurt,
           sub: `Cap. ${c.nr}`,
+          cap: { nr: String(c.nr), nume: c.nume },
+          nume: l.den,
           den: `${l.den} (${c.nume})`,
           um: l.umOf ?? l.um,
           cant: l.pe ? r2(l.cant * pe) : l.cant,

@@ -6,6 +6,7 @@
 //  · cvr_tracker_rows (grp 'adi'): lucrările adiționale, ca la Fundații
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { sursa } from '../lib/nivel'
 import type { Cell } from '../domain/trackerV2'
 import type { Adit } from '../domain/situatii'
 import { ADIT, toAdit } from './fundatii'
@@ -43,11 +44,11 @@ const toItem = (r: ItemRow): ZItem => ({
 
 async function fetchAll(id: string): Promise<ZoneData> {
   const [t, p, c, n, a] = await Promise.all([
-    supabase.from('cvr_trackers').select('id, project_id, job_id, name, config').eq('id', id).single(),
+    supabase.from(sursa('cvr_trackers')).select('id, project_id, job_id, name, config').eq('id', id).single(),
     supabase.from('cvr_tracker_points').select(ITEM).eq('tracker_id', id).order('sort_order'),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
     supabase.from('cvr_tracker_segment_notes').select(NOTE).eq('tracker_id', id).order('note_date'),
-    supabase.from('cvr_tracker_rows').select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from(sursa('cvr_tracker_rows')).select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
   ])
   for (const r of [t, p, c, n, a]) if (r.error) throw r.error
   return {

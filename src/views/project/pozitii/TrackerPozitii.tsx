@@ -3,7 +3,7 @@
 // Situații de lucrări. Datele: aceleași tabele ca Fundații (0044, 0046).
 import { useState } from 'react'
 import { Card, ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
-import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
 import { useFundatii } from '../../../data/fundatii'
 import {
   antCap,
@@ -22,12 +22,13 @@ import {
 } from '../../../domain/pozitii'
 import { bani } from '../../../domain/situatii'
 import { DASH, num, pct } from '../../../lib/format'
-import { BaniCards, Documente, MarjaTile } from '../comun/Bani'
+import { BaniCards, MarjaTile } from '../comun/Bani'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
 import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
 import { PHarta } from './Harta'
 import { useTP, type PData, type TP } from './state'
+import { useComplet } from '../../../lib/nivel'
 
 type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
@@ -61,19 +62,24 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
           <SegmentedControl
             value={fila}
             onChange={setFila}
-            options={[
+            options={file<Fila>(x, [
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă', disabled: !cfg.harta },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.situatii },
               remTab(x),
-            ]}
+            ])}
           />
         </FileRow>
       </div>
 
       {fila === 'remedieri' && x.remedieri}
-      {fila === 'sumar' && <Sumar t={t} hours={hours} />}
+      {fila === 'sumar' && (
+        <div className="space-y-4">
+          <Sumar t={t} hours={hours} />
+          {x.oferte?.(cfg.oferte)}
+        </div>
+      )}
       {fila === 'tracker' && <PGrila t={t} />}
       {fila === 'harta' && cfg.harta && <PHarta t={t} />}
       {fila === 'situatii' && (
@@ -96,13 +102,14 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
   const p = progres(m)
   const n = terminate(m)
   const nt = linii(cfg).length
+  const complet = useComplet()
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p)} bar={p} sub={`media celor ${nt} poziții`} />
         <Tile label="Poziții terminate" value={`${n} / ${nt}`} bar={nt ? n / nt : 0} />
-        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
-        {cfg.sub ? (
+        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
+        {!complet ? null : cfg.sub ? (
           <MarjaTile c={c} client={cfg.client} />
         ) : (
           <Tile
@@ -167,7 +174,6 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
         </div>
       </Card>
 
-      <Documente oferte={cfg.oferte} />
     </div>
   )
 }
@@ -175,6 +181,7 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
 function PGrila({ t }: { t: TP }) {
   const { m, data } = t
   const cfg = m.cfg
+  const complet = useComplet()
   return (
     <Grila
       g={{
@@ -192,7 +199,13 @@ function PGrila({ t }: { t: TP }) {
           rows: k.linii.map((l) => ({
             key: lKey(l.id),
             label: l.scurt,
-            det: l.pe ? `${nr(l.pe)} ${l.umOf} / buc · ${num(l.pu, 2)} lei / ${l.umOf}` : `${num(l.pu, 2)} lei / ${l.um}`,
+            det: !complet
+              ? l.pe
+                ? `${nr(l.pe)} ${l.umOf} / buc`
+                : undefined
+              : l.pe
+                ? `${nr(l.pe)} ${l.umOf} / buc · ${num(l.pu, 2)} lei / ${l.umOf}`
+                : `${num(l.pu, 2)} lei / ${l.um}`,
             um: l.um,
             cant: l.cant,
             full: `${k.nume} · ${l.scurt}`,

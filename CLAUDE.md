@@ -25,6 +25,7 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - First action on the DB: read-only inspection (`list_tables` on all schemas). Never modify existing P&L or Pontaj tables.
 - All schema changes via migration files, additive only. New tables prefixed `cvr_` except the shared skeleton: `projects`, `jobs`, `tasks`, `deliverables` (create only if they do not exist; if they exist, extend additively).
 - RLS ON for every table this project creates. Roles via auth user metadata: `admin` (all), `finance` (all except settings), `site` (read skeleton, insert/update daily entries only). No anonymous access.
+- Two access levels (0057). Complet = roles `admin`/`finance`. Execuție = email listed in `cvr_acces` (Comercial → Acces): view-only, reads the `cvr_x_*` views where prices and values are 0, has no policy on any money table. In the app read `projects`, `jobs`, `cvr_trackers`, `cvr_tracker_rows` through `sursa()` from `src/lib/nivel.ts`. A new tracker kind must be added to `cvr_config_fara_preturi`, and a new money table gets no policy for Execuție.
 - Labour-today comes from a view `labour_today(project_id, task_id, workers)`. For now it reads a stub table `cvr_labour_stub`; later it will be repointed to real Pontaj tables. Never build Pontaj logic here.
 - `jobs.value` and `jobs.done_pct` are the leaf numbers (0039). A human types them on the job card. Nothing computes them.
 - Seed data lives in one clearly named migration (`seed_demo_termoficare`) so it can be removed in one step.

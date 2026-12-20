@@ -5,6 +5,7 @@
 // Secțiunile, căminele și comentariile rămân în tabelele lor din v1.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { sursa } from '../lib/nivel'
 import type { Segment, Stare } from '../domain/tracker'
 import type { Cell, ExtraRow, PlanRow, PointV2 } from '../domain/trackerV2'
 import type { SegNote, TrackerRow } from './tracker'
@@ -23,7 +24,7 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?:
 
 async function fetchAll(id: string): Promise<TrackerV2Data> {
   const [t, s, p, n, c, x, pl] = await Promise.all([
-    supabase.from('cvr_trackers').select('id, project_id, job_id, name, subtitle, config').eq('id', id).single(),
+    supabase.from(sursa('cvr_trackers')).select('id, project_id, job_id, name, subtitle, config').eq('id', id).single(),
     supabase
       .from('cvr_tracker_segments')
       .select('code, from_pt, to_pt, part, parts, length_m, kind, note, sort_order')
@@ -36,7 +37,7 @@ async function fetchAll(id: string): Promise<TrackerV2Data> {
       .order('sort_order'),
     supabase.from('cvr_tracker_segment_notes').select('id, segment_code, body, created_at').eq('tracker_id', id).limit(10000),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
-    supabase.from('cvr_tracker_rows').select('id, grp, label, um, cant, custom, sort_order, section').eq('tracker_id', id).order('sort_order'),
+    supabase.from(sursa('cvr_tracker_rows')).select('id, grp, label, um, cant, custom, sort_order, section').eq('tracker_id', id).order('sort_order'),
     supabase.from('cvr_tracker_plan').select('row_key, people, days, start_date, after_key').eq('tracker_id', id),
   ])
   for (const r of [t, s, p, n, c, x, pl]) if (r.error) throw r.error

@@ -4,6 +4,7 @@ import { Card, ProgressBar } from '../../../components/ui'
 import { r2, type bani } from '../../../domain/situatii'
 import { num, pct } from '../../../lib/format'
 import { Donut } from '../tracker/bits'
+import { useComplet } from '../../../lib/nivel'
 
 type Bani = ReturnType<typeof bani>
 
@@ -28,7 +29,9 @@ function Ledger({ rows }: { rows: { label: string; v: number; share?: number; to
 }
 
 export function MarjaTile({ c, client }: { c: Bani; client: string }) {
+  const complet = useComplet()
   const pm = c.client.contract ? c.marja / c.client.contract : 0
+  if (!complet) return null
   return (
     <div className="flex flex-col gap-1 rounded-card border border-line-2 bg-paper-0 p-5 shadow-e1">
       <p className="text-sub font-medium text-ink-3">Marjă pe contract</p>
@@ -46,6 +49,8 @@ export function MarjaTile({ c, client }: { c: Bani; client: string }) {
 }
 
 export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: string }) {
+  const complet = useComplet()
+  if (!complet) return null
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title={`Încasăm de la ${client}`}>
@@ -64,36 +69,10 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
             { label: 'Contract', v: c.sub.contract },
             { label: 'Executat', v: c.sub.executat, share: sh(c.sub.executat, c.sub.contract) },
             { label: 'Măsurat în situații', v: c.sub.masurat, share: sh(c.sub.masurat, c.sub.contract) },
-            {
-              label: 'Plătit + rețineri',
-              v: r2(c.sub.platit + c.sub.retineri),
-              share: sh(c.sub.platit + c.sub.retineri, c.sub.contract),
-            },
-            { label: 'Rest de plată acum', v: c.sub.restDePlata, total: true },
+            { label: 'Rămas de măsurat', v: r2(c.sub.contract - c.sub.masurat), total: true },
           ]}
         />
       </Card>}
     </div>
-  )
-}
-
-export function Documente({ oferte }: { oferte: { fisier: string; ce: string; tip?: string; titlu?: string }[] }) {
-  if (!oferte.length) return null
-  return (
-    <Card title="Documente atașate">
-      <div className="space-y-2.5">
-        {oferte.map((o) => (
-          <div key={o.fisier} className="flex items-center gap-3">
-            <span className="rounded-[6px] bg-pos-bg px-1.5 py-1 text-meta font-bold text-pos-pill">{o.tip ?? 'XLSX'}</span>
-            <div className="min-w-0 text-row">
-              <p className="truncate text-ink-1">
-                <b className="font-semibold">{o.titlu ?? 'Ofertă'}</b> · {o.fisier}
-              </p>
-              <p className="text-sub text-ink-3">{o.ce}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </Card>
   )
 }

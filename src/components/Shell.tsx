@@ -4,12 +4,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { signOut } from '../lib/auth'
 
-export type Nav = 'proiecte' | 'comercial' | 'sugestii' | 'styleguide'
+export type Nav = 'proiecte' | 'situatii' | 'comercial' | 'sugestii' | 'styleguide'
 
 // O singură intrare: Proiecte. Tot ce ține de un proiect stă în filele lui
 // (Program, Variații, Costuri), nu în meniu. „Comercial" se adaugă ca a doua
 // doar pentru cine are acces: e un loc de lucru, nu o privire rară.
-const NAV_ITEMS: { key: Nav; label: string }[] = [{ key: 'proiecte', label: 'Proiecte' }]
+const NAV_ITEMS: { key: Nav; label: string }[] = [
+  { key: 'proiecte', label: 'Proiecte' },
+  { key: 'situatii', label: 'Situații' },
+]
 
 /** Serif — DOAR pentru titluri de pagină și pentru wordmark. */
 export const SERIF = 'var(--font-serif)'
@@ -17,8 +20,8 @@ export const SERIF = 'var(--font-serif)'
 // „Comercial" apare doar pentru emailurile din lista de acces (cvr_comercial_access)
 const COMERCIAL_ITEM: { key: Nav; label: string } = { key: 'comercial', label: 'Comercial' }
 
-function NavList({ active, onNav, comercial }: { active: Nav; onNav: (n: Nav) => void; comercial: boolean }) {
-  const items = comercial ? [...NAV_ITEMS, COMERCIAL_ITEM] : NAV_ITEMS
+function NavList({ active, onNav, comercial, executie }: { active: Nav; onNav: (n: Nav) => void; comercial: boolean; executie: boolean }) {
+  const items = executie ? NAV_ITEMS.slice(0, 1) : comercial ? [...NAV_ITEMS, COMERCIAL_ITEM] : NAV_ITEMS
   return (
     <nav className="flex-1 space-y-0.5 px-3">
       {items.map((i) => {
@@ -94,12 +97,15 @@ export function Sidebar({
   onNav,
   email,
   comercial = false,
+  executie = false,
 }: {
   active: Nav
   onNav: (n: Nav) => void
   email: string
   /** arată fila „Comercial" (doar pentru lista de acces) */
   comercial?: boolean
+  /** nivelul Execuție: doar „Proiecte" în meniu */
+  executie?: boolean
 }) {
   const [open, setOpen] = useState(false)
   // sertarul se închide singur când schimbi ecranul
@@ -112,8 +118,8 @@ export function Sidebar({
         <div className="px-6 pb-6 pt-6">
           <img src="/logo-socend.png" alt="Socend Construct" className="h-9 w-auto" />
         </div>
-        <NavList active={active} onNav={onNav} comercial={comercial} />
-        <IdeasButton active={active} onNav={onNav} />
+        <NavList active={active} onNav={onNav} comercial={comercial} executie={executie} />
+        {!executie && <IdeasButton active={active} onNav={onNav} />}
         <UserChip email={email} />
       </aside>
 
@@ -141,8 +147,8 @@ export function Sidebar({
             <div className="px-6 pb-6 pt-6">
               <img src="/logo-socend.png" alt="Socend Construct" className="h-9 w-auto" />
             </div>
-            <NavList active={active} onNav={onNav} comercial={comercial} />
-            <IdeasButton active={active} onNav={onNav} />
+            <NavList active={active} onNav={onNav} comercial={comercial} executie={executie} />
+            {!executie && <IdeasButton active={active} onNav={onNav} />}
             <UserChip email={email} />
           </div>
         </div>

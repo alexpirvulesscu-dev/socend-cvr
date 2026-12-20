@@ -28,7 +28,10 @@ import { TrackerFundatii } from './project/fundatii/TrackerFundatii'
 import { TrackerPozitii } from './project/pozitii/TrackerPozitii'
 import { TrackerZone } from './project/zone/TrackerZone'
 import { TrackerGalerie } from './project/galerie/TrackerGalerie'
-import { FileRow, remTab, type JobExtras } from './project/comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from './project/comun/JobFile'
+import { useComplet } from '../lib/nivel'
+import { useOferte } from '../data/oferte'
+import { OferteJob } from './Oferte'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 import { Editare } from './project/Editare'
@@ -86,6 +89,8 @@ export function ProjectPageView({
   /** clienții deja folosiți, ca sugestii în „Editează" */
   clienti?: string[]
 }) {
+  const complet = useComplet()
+  const oferte = useOferte(complet)
   const own = trackers.filter((t) => t.project_id === p.id)
   const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
   const inLucru = p.jobs.filter((j) => !j.completed_at)
@@ -98,7 +103,7 @@ export function ProjectPageView({
   const veziArhiva = arhiva || (!job && finalizate.length > 0)
   // orele de pe tot proiectul: aproape toate pontajele stau pe proiect, nu pe job
   const { hours } = useLabourHours()
-  const ore = job ? hoursOf(hours, p.id).total : null
+  const ore = job && complet ? hoursOf(hours, p.id).total : null
 
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   const setActive = (active: boolean) =>
@@ -131,9 +136,13 @@ export function ProjectPageView({
   const [rev, setRev] = useState(0)
   const x: JobExtras | null = job
     ? {
-        remedieri: <Remedieri {...snags} />,
+        remedieri: <Remedieri {...snags} readOnly={!complet} />,
         deschise: openCount(snags.items),
-        finalizare: <Finalizare key={job.id} active onSet={() => setJobDone(job, true)} />,
+        finalizare: complet ? <Finalizare key={job.id} active onSet={() => setJobDone(job, true)} /> : undefined,
+        oferte: complet ? (vechi) => (
+          <OferteJob projectId={p.id} jobId={job.id} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} vechi={vechi} />
+        ) : undefined,
+        faraBani: !complet,
       }
     : null
 
@@ -145,7 +154,12 @@ export function ProjectPageView({
       <PageHeader
         title={p.client ? `${p.client} - ${p.name}` : p.name}
         back={<BackLink label={backLabel} onClick={onBack} />}
-        pill={p.active ? undefined : <NeutralPill>Finalizat</NeutralPill>}
+        pill={
+          <>
+            {!p.active && <NeutralPill>Finalizat</NeutralPill>}
+            {!complet && <NeutralPill>Doar vizualizare</NeutralPill>}
+          </>
+        }
         action={canEdit ? <GhostButton onClick={() => setEditez(true)}>Editează</GhostButton> : undefined}
       />
 
@@ -187,13 +201,15 @@ export function ProjectPageView({
             ]}
           />
         )}
-        <button
-          type="button"
-          onClick={() => setJobNou(true)}
-          className="shrink-0 rounded-btn px-3 py-1.5 text-row font-semibold whitespace-nowrap text-ink-3 transition-colors duration-[120ms] ease-std hover:bg-paper-1 hover:text-ink-1"
-        >
-          + Job
-        </button>
+        {complet && (
+          <button
+            type="button"
+            onClick={() => setJobNou(true)}
+            className="shrink-0 rounded-btn px-3 py-1.5 text-row font-semibold whitespace-nowrap text-ink-3 transition-colors duration-[120ms] ease-std hover:bg-paper-1 hover:text-ink-1"
+          >
+            + Job
+          </button>
+        )}
       </div>
 
       {jobNou && (
@@ -210,7 +226,7 @@ export function ProjectPageView({
       )}
 
       {veziArhiva ? (
-        <JoburiFinalizate jobs={finalizate} onReopen={(j) => setJobDone(j, false)} />
+        <JoburiFinalizate jobs={finalizate} onReopen={complet ? (j) => setJobDone(j, false) : undefined} />
       ) : !job || !x ? (
         <Card>
           <EmptyState title="Proiectul nu are joburi" />
@@ -244,22 +260,25 @@ function FaraTracker({ name, sub, x }: { name: string; sub: string | null; x: Jo
           </div>
         )}
         <FileRow x={x}>
-          <SegmentedControl value={fila} onChange={setFila} options={[{ value: 'tracker', label: 'Tracker' }, remTab(x)]} />
+          <SegmentedControl value={fila} onChange={setFila} options={file<'tracker' | 'remedieri'>(x, [{ value: 'tracker', label: 'Tracker' }, remTab(x)])} />
         </FileRow>
       </div>
       {fila === 'remedieri' ? (
         x.remedieri
       ) : (
-        <Card>
-          <EmptyState title={`${name}: fără tracker încă`} />
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <EmptyState title={`${name}: fără tracker încă`} />
+          </Card>
+          {x.oferte?.()}
+        </div>
       )}
     </div>
   )
 }
 
 /** Joburile finalizate ale proiectului, cu data și „Redeschide". */
-function JoburiFinalizate({ jobs, onReopen }: { jobs: JobWithKpis[]; onReopen: (j: JobWithKpis) => void }) {
+function JoburiFinalizate({ jobs, onReopen }: { jobs: JobWithKpis[]; onReopen?: (j: JobWithKpis) => void }) {
   return (
     <Card title="Joburi finalizate">
       <ul className="divide-y divide-line-1">
@@ -271,7 +290,7 @@ function JoburiFinalizate({ jobs, onReopen }: { jobs: JobWithKpis[]; onReopen: (
                 finalizat {dataRo(new Date(j.completed_at!).toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' }))}
               </p>
             </div>
-            <Finalizare active={false} onSet={() => onReopen(j)} />
+            {onReopen && <Finalizare active={false} onSet={() => onReopen(j)} />}
           </li>
         ))}
       </ul>

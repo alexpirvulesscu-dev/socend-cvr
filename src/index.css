@@ -154,6 +154,14 @@
 }
 
 /* Scheletele de încărcare: bloc line-1 care pulsează spre paper-1 */
+/* panoul lateral al jobului intră din dreapta */
+@keyframes cl-peek {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
 @keyframes cl-shimmer {
   0%,
   100% {

@@ -20,6 +20,7 @@ import { pct, toNum } from '../../../lib/format'
 import { ProgressBar } from '../../../components/ui'
 import { PctPill, ToggleBtn, dt, nr } from './bits'
 import type { T2 } from './state'
+import { useComplet } from '../../../lib/nivel'
 
 const LUNI = ['Ianuarie', 'Februarie', 'Martie', 'Aprilie', 'Mai', 'Iunie', 'Iulie', 'August', 'Septembrie', 'Octombrie', 'Noiembrie', 'Decembrie']
 const ZI = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
@@ -80,6 +81,9 @@ const GridRow = memo(function GridRow({
   onMove?: (r: Row, section: string | null) => void
 }) {
   const [moving, setMoving] = useState(false)
+  // nivelul Execuție doar vede grila
+  const complet = useComplet()
+  const ecell = complet ? 'cursor-cell hover:shadow-[inset_0_0_0_1px_var(--color-line-3)]' : ''
   const total = val.ant + Object.values(val.d).reduce((a, b) => a + b, 0)
   const k = 'bg-paper-0'
   return (
@@ -108,7 +112,7 @@ const GridRow = memo(function GridRow({
           ) : (
             <>
               <span className="min-w-0 flex-1 truncate">{r.label}</span>
-              {r.extra?.custom && moveTo && (
+              {complet && r.extra?.custom && moveTo && (
                 <button
                   type="button"
                   onClick={() => setMoving(true)}
@@ -119,7 +123,7 @@ const GridRow = memo(function GridRow({
                   ⇅
                 </button>
               )}
-              {r.extra?.custom && (
+              {complet && r.extra?.custom && (
                 <button
                   type="button"
                   onClick={() => onDel(r)}
@@ -150,8 +154,8 @@ const GridRow = memo(function GridRow({
       </td>
       <td
         style={left[5]}
-        className={`${k} ${cellBase} cursor-cell border-r-2 border-r-line-2 hover:shadow-[inset_0_0_0_1px_var(--color-line-3)]`}
-        onClick={() => onCell(r.key, 'ant')}
+        className={`${k} ${cellBase} ${ecell} border-r-2 border-r-line-2`}
+        onClick={complet ? () => onCell(r.key, 'ant') : undefined}
       >
         {edit === 'ant' ? editor : val.ant ? nr(val.ant) : ''}
       </td>
@@ -160,8 +164,8 @@ const GridRow = memo(function GridRow({
         return (
           <td
             key={z.d}
-            onClick={() => onCell(r.key, z.d)}
-            className={`${cellBase} cursor-cell hover:shadow-[inset_0_0_0_1px_var(--color-line-3)] ${
+            onClick={complet ? () => onCell(r.key, z.d) : undefined}
+            className={`${cellBase} ${ecell} ${
               x ? 'bg-pos-bg' : z.we ? 'bg-paper-2' : 'bg-paper-0'
             } ${z.d === today ? 'shadow-[inset_2px_0_0_var(--color-accent),inset_-2px_0_0_var(--color-accent)]' : ''}`}
           >
@@ -175,6 +179,7 @@ const GridRow = memo(function GridRow({
 
 export function Grila({ t }: { t: T2 }) {
   const { model, values: v, today, start, data } = t
+  const complet = useComplet()
   const [compact, setCompact] = useState(false)
   const [hideDone, setHideDone] = useState(false)
   const [pos, setPos] = useState<Pos | null>(null)
@@ -461,7 +466,7 @@ export function Grila({ t }: { t: T2 }) {
                       <span className="shrink-0 text-ink-1">{g.name}</span>
                       {g.sub && <span className="truncate text-sub font-normal text-ink-3">{g.sub}</span>}
                       <span className="flex-1" />
-                      {g.kind !== 'x' && (
+                      {complet && g.kind !== 'x' && (
                         <button
                           type="button"
                           onClick={() => setAdding(adding === g.id ? null : g.id)}
@@ -522,7 +527,7 @@ export function Grila({ t }: { t: T2 }) {
         </table>
       </div>
 
-      <AdaugaLucrare t={t} />
+      {complet && <AdaugaLucrare t={t} />}
     </div>
   )
 }
