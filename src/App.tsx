@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useProjectTree } from './data/projects'
 import { useVariations } from './data/variations'
-import { poateEdita, useAuth, signOut } from './lib/auth'
+import { poateEdita, useAuth, useNivel, signOut } from './lib/auth'
+import { NivelCtx, setNivel } from './lib/nivel'
+import { ProiecteExecutie } from './views/ProiecteExecutie'
 import { clientiFolositi } from './lib/clienti'
 import { resolveSelection, type Selection } from './lib/selection'
 import { Sidebar, type Nav } from './components/Shell'
@@ -149,10 +151,57 @@ function OfficeApp({ email }: { email: string }) {
   )
 }
 
+/** Aplicația nivelului Execuție: proiectele și trackerele lor, doar de văzut. */
+function ExecutieApp({ email }: { email: string }) {
+  const [sel, setSel] = useState<Selection>({})
+  const { projects, loading, error, refetch, patchEntity } = useProjectTree()
+  const trackers = useTrackerList()
+
+  const shell = (content: React.ReactNode) => (
+    <>
+      <Sidebar active="proiecte" onNav={() => setSel({})} email={email} executie />
+      <main className="pt-14 md:pl-[212px] md:pt-0">{content}</main>
+    </>
+  )
+  if (loading && projects.length === 0) return shell(<PageSkeleton />)
+  if (error) {
+    return shell(
+      <div className="mx-auto max-w-[1500px] px-8 py-6">
+        <ErrorStrip message={`Nu am putut încărca proiectele: ${error}`} onRetry={refetch} />
+      </div>
+    )
+  }
+  const resolved = resolveSelection(projects, sel)
+  const project = resolved.projectId ? projects.find((p) => p.id === resolved.projectId) : undefined
+  return shell(
+    project ? (
+      <ProjectPageView
+        key={project.id}
+        p={project}
+        sel={resolved}
+        onSelect={setSel}
+        onBack={() => setSel({})}
+        patchEntity={patchEntity}
+        onJobAdded={() => undefined}
+        trackers={trackers}
+      />
+    ) : (
+      <ProiecteExecutie
+        projects={projects}
+        trackerJobs={new Set(trackers.flatMap((t) => (t.job_id ? [t.job_id] : [])))}
+        onOpen={setSel}
+      />
+    )
+  )
+}
+
 function App() {
   const { session, role, loading, recovery, gataRecovery } = useAuth()
+  const birou = role === 'admin' || role === 'finance'
+  // biroul își știe nivelul din rol; ceilalți îl află din bază (lista de acces)
+  const nivel = useNivel(birou ? null : session)
 
-  if (loading) {
+  if (loading || (session && !birou && nivel === null)) {
     return (
       <div className="mx-auto max-w-lg px-4 py-10">
         <Skeleton className="h-8 w-40" />
@@ -168,12 +217,22 @@ function App() {
   }
 
   const email = session.user.email ?? ''
-  if (role === 'admin' || role === 'finance') {
+  if (birou) {
+    setNivel('complet')
     return (
       <>
         <OfficeApp email={email} />
         <Toasts />
       </>
+    )
+  }
+  if (nivel === 'executie') {
+    setNivel('executie')
+    return (
+      <NivelCtx.Provider value="executie">
+        <ExecutieApp email={email} />
+        <Toasts />
+      </NivelCtx.Provider>
     )
   }
   // Utilizator autentificat dar fără loc în CVR. Aici ajunge și rolul „site":

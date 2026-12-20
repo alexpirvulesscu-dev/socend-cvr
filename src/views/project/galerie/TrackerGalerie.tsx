@@ -30,12 +30,13 @@ import { listSt, tot } from '../../../domain/trackerV2'
 import { DASH, num, pct, toNum } from '../../../lib/format'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
-import { FileRow, remTab, type JobExtras } from '../comun/JobFile'
+import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
+import { useComplet } from '../../../lib/nivel'
 import { DonutPct, FracPill, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
 import { H, W, buildMap } from './vidraruMap'
 import { useTG, type TG } from './state'
 
-type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
+type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri' | 'oferte'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
@@ -66,17 +67,18 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
           <SegmentedControl
             value={fila}
             onChange={setFila}
-            options={[
+            options={file<Fila>(x, [
               { value: 'sumar', label: 'Sumar' },
               { value: 'tracker', label: 'Tracker' },
               { value: 'harta', label: 'Hartă' },
               { value: 'situatii', label: 'Situații de lucrări', disabled: !cfg.sit },
               remTab(x),
-            ]}
+            ])}
           />
         </FileRow>
       </div>
       {fila === 'remedieri' && x.remedieri}
+      {fila === 'oferte' && x.oferte}
       {fila === 'sumar' && <Sumar t={t} hours={hours} />}
       {fila === 'tracker' && <GGrila t={t} />}
       {fila === 'harta' && <Harta t={t} />}
@@ -102,6 +104,7 @@ const capName = (t: TG, id: string) => {
 
 function Sumar({ t, hours }: { t: TG; hours: number | null }) {
   const { v, ts } = t
+  const complet = useComplet()
   const cfg = t.data.tracker.config
   const ss = secs(cfg)
   const p = progres(v, ts)
@@ -116,7 +119,7 @@ function Sumar({ t, hours }: { t: TG; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p.p)} bar={p.p} sub={`${p.d} din ${p.n} lucrări`} />
         <Tile label="Secțiuni complete" value={`${gata} / ${ss.length}`} bar={ss.length ? gata / ss.length : 0} sub={`în lucru ${lucru}`} />
-        <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />
+        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
         <Tile label="Peste ofertă" value={nOver} sub={`din ${counted(ts).length} lucrări`} />
       </div>
 

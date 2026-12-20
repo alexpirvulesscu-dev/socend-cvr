@@ -3,6 +3,7 @@
 // Tabelele vechi (bife, jurnal zilnic, puncte de control) rămân în bază, necitite.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { sursa } from '../lib/nivel'
 import type { TrackerConfig } from '../domain/tracker'
 
 export interface TrackerRow {
@@ -28,7 +29,7 @@ export function useTrackerList() {
   useEffect(() => {
     let live = true
     void supabase
-      .from('cvr_trackers')
+      .from(sursa('cvr_trackers'))
       .select('id, project_id, job_id, kind')
       .then(({ data }) => {
         if (live && data) setList(data)

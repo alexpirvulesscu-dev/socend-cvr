@@ -4,6 +4,7 @@ import { Card, ProgressBar } from '../../../components/ui'
 import { r2, type bani } from '../../../domain/situatii'
 import { num, pct } from '../../../lib/format'
 import { Donut } from '../tracker/bits'
+import { useComplet } from '../../../lib/nivel'
 
 type Bani = ReturnType<typeof bani>
 
@@ -28,7 +29,9 @@ function Ledger({ rows }: { rows: { label: string; v: number; share?: number; to
 }
 
 export function MarjaTile({ c, client }: { c: Bani; client: string }) {
+  const complet = useComplet()
   const pm = c.client.contract ? c.marja / c.client.contract : 0
+  if (!complet) return null
   return (
     <div className="flex flex-col gap-1 rounded-card border border-line-2 bg-paper-0 p-5 shadow-e1">
       <p className="text-sub font-medium text-ink-3">Marjă pe contract</p>
@@ -46,6 +49,8 @@ export function MarjaTile({ c, client }: { c: Bani; client: string }) {
 }
 
 export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: string }) {
+  const complet = useComplet()
+  if (!complet) return null
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title={`Încasăm de la ${client}`}>
@@ -73,7 +78,8 @@ export function BaniCards({ c, client, sub }: { c: Bani; client: string; sub: st
 }
 
 export function Documente({ oferte }: { oferte: { fisier: string; ce: string; tip?: string; titlu?: string }[] }) {
-  if (!oferte.length) return null
+  const complet = useComplet()
+  if (!complet || !oferte.length) return null
   return (
     <Card title="Documente atașate">
       <div className="space-y-2.5">

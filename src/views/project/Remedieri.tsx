@@ -26,18 +26,22 @@ export interface RemedieriProps {
   setStatus: (s: Snag, st: SnagSt) => void
   remove: (s: Snag) => void
   reload: () => void
+  /** nivelul Execuție: lista se vede, nu se schimbă */
+  readOnly?: boolean
 }
 
-export function Remedieri({ items, loading, error, add, setStatus, remove, reload }: RemedieriProps) {
+export function Remedieri({ items, loading, error, add, setStatus, remove, reload, readOnly = false }: RemedieriProps) {
   const rank = (s: Snag) => (s.status === 'done' ? 1 : 0)
   const list = [...items].sort((a, b) => rank(a) - rank(b) || a.created_at.localeCompare(b.created_at))
   const gata = items.filter((s) => s.status === 'done').length
 
   return (
     <div className="space-y-4">
-      <Card>
-        <Adauga add={add} />
-      </Card>
+      {!readOnly && (
+        <Card>
+          <Adauga add={add} />
+        </Card>
+      )}
 
       {error && <ErrorStrip message={`Lista nu s-a încărcat: ${error}`} onRetry={reload} />}
 
@@ -64,7 +68,7 @@ export function Remedieri({ items, loading, error, add, setStatus, remove, reloa
               </thead>
               <tbody>
                 {list.map((s) => (
-                  <Rand key={s.id} s={s} setStatus={setStatus} remove={remove} />
+                  <Rand key={s.id} s={s} setStatus={setStatus} remove={remove} readOnly={readOnly} />
                 ))}
               </tbody>
             </table>
@@ -115,7 +119,7 @@ function Adauga({ add }: { add: RemedieriProps['add'] }) {
   )
 }
 
-function Rand({ s, setStatus, remove }: { s: Snag; setStatus: RemedieriProps['setStatus']; remove: (s: Snag) => void }) {
+function Rand({ s, setStatus, remove, readOnly }: { s: Snag; setStatus: RemedieriProps['setStatus']; remove: (s: Snag) => void; readOnly: boolean }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     if (!armed) return
@@ -130,6 +134,9 @@ function Rand({ s, setStatus, remove }: { s: Snag; setStatus: RemedieriProps['se
       <td className={`${td} text-ink-2`}>{s.description}</td>
       <td className={`${td} text-ink-2`}>{s.location}</td>
       <td className={td}>
+        {readOnly ? (
+          <span className={`inline-block rounded-full px-3 py-1 text-sub font-semibold ${st.cls}`}>{st.label}</span>
+        ) : (
         <select
           value={s.status}
           onChange={(e) => setStatus(s, e.target.value as SnagSt)}
@@ -142,9 +149,10 @@ function Rand({ s, setStatus, remove }: { s: Snag; setStatus: RemedieriProps['se
             </option>
           ))}
         </select>
+        )}
       </td>
       <td className={`${td} text-right`}>
-        <button
+        {!readOnly && <button
           type="button"
           onClick={() => (armed ? remove(s) : setArmed(true))}
           aria-label={`Șterge ${s.body}`}
@@ -153,7 +161,7 @@ function Rand({ s, setStatus, remove }: { s: Snag; setStatus: RemedieriProps['se
           }`}
         >
           {armed ? 'Sigur?' : '✕'}
-        </button>
+        </button>}
       </td>
     </tr>
   )

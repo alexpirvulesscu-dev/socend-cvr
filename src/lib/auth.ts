@@ -40,6 +40,30 @@ export function useAuth() {
   return { session, role: roleFromSession(session), loading, recovery, gataRecovery: () => setRecovery(false) }
 }
 
+/**
+ * Nivelul celui logat, întrebat în bază (cvr_nivel, 0057): null cât se verifică,
+ * 'fara' = contul nu are loc în CVR.
+ */
+export function useNivel(session: Session | null): 'complet' | 'executie' | 'fara' | null {
+  const [n, setN] = useState<'complet' | 'executie' | 'fara' | null>(null)
+  const uid = session?.user.id ?? null
+  useEffect(() => {
+    if (!uid) {
+      setN(null)
+      return
+    }
+    let viu = true
+    setN(null)
+    void supabase.rpc('cvr_nivel').then(({ data }) => {
+      if (viu) setN(data === 'complet' || data === 'executie' ? data : 'fara')
+    })
+    return () => {
+      viu = false
+    }
+  }, [uid])
+  return n
+}
+
 export async function signIn(email: string, password: string): Promise<string | null> {
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   return error ? error.message : null

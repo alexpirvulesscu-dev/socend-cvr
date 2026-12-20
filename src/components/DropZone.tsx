@@ -3,9 +3,28 @@
 // Fișierele care nu sunt de tipul acceptat sau sunt prea mari sunt sărite, cu mesaj.
 import { useRef, useState, type DragEvent } from 'react'
 
-const OK_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
-const OK_EXT = /\.(pdf|jpe?g|png)$/i
 const MAX = 25 * 1024 * 1024
+
+/** Ce fișiere primește cutia: documente semnate (implicit) sau oferte. */
+const FEL = {
+  documente: {
+    types: ['application/pdf', 'image/jpeg', 'image/png'],
+    ext: /\.(pdf|jpe?g|png)$/i,
+    accept: 'application/pdf,image/jpeg,image/png',
+    text: 'PDF, JPG, PNG',
+  },
+  oferte: {
+    types: [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'application/vnd.ms-excel.sheet.macroEnabled.12',
+    ],
+    ext: /\.(xlsx|xlsm|xls|pdf)$/i,
+    accept: '.xlsx,.xlsm,.xls,.pdf',
+    text: 'Excel sau PDF',
+  },
+} as const
 
 /** Citește toate fișierele dintr-un dosar tras în cutie, cu tot cu subdosare. */
 async function readEntry(entry: FileSystemEntry): Promise<File[]> {
@@ -24,12 +43,21 @@ async function readEntry(entry: FileSystemEntry): Promise<File[]> {
   return (await Promise.all(all.map(readEntry))).flat()
 }
 
-export function DropZone({ onFiles, onSkipped }: { onFiles: (f: File[]) => void; onSkipped: (names: string[]) => void }) {
+export function DropZone({
+  onFiles,
+  onSkipped,
+  fel = 'documente',
+}: {
+  onFiles: (f: File[]) => void
+  onSkipped: (names: string[]) => void
+  fel?: keyof typeof FEL
+}) {
+  const F = FEL[fel]
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
   function accept(files: File[]) {
-    const good = files.filter((f) => (OK_TYPES.includes(f.type) || OK_EXT.test(f.name)) && f.size <= MAX)
+    const good = files.filter((f) => ((F.types as readonly string[]).includes(f.type) || F.ext.test(f.name)) && f.size <= MAX)
     const bad = files.filter((f) => !good.includes(f) && !f.name.startsWith('.'))
     if (good.length) onFiles(good)
     if (bad.length) onSkipped(bad.map((f) => f.name))
@@ -65,12 +93,12 @@ export function DropZone({ onFiles, onSkipped }: { onFiles: (f: File[]) => void;
         <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
       </svg>
       <p className="text-row font-semibold text-ink-1">Trage aici fișierele sau dosarul întreg</p>
-      <p className="text-sub text-ink-3">sau apasă pentru a alege · PDF, JPG, PNG, până la 25 MB fiecare</p>
+      <p className="text-sub text-ink-3">sau apasă pentru a alege · {F.text}, până la 25 MB fiecare</p>
       <input
         ref={input}
         type="file"
         multiple
-        accept="application/pdf,image/jpeg,image/png"
+        accept={F.accept}
         className="hidden"
         onChange={(e) => {
           accept([...(e.target.files ?? [])])

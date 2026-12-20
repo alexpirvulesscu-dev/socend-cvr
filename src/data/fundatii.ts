@@ -7,6 +7,7 @@
 //  · cvr_tracker_map: starea și numele fundațiilor de pe hartă
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { sursa } from '../lib/nivel'
 import type { Cell } from '../domain/trackerV2'
 import type { Adit, FConfig, Measurement, Payment, Side } from '../domain/fundatii'
 
@@ -47,11 +48,11 @@ export const platite = (l: Adit[]) => l.filter((a) => !a.plain)
 
 async function fetchAll<C>(id: string): Promise<FundatiiData<C>> {
   const [t, c, m, p, a, h] = await Promise.all([
-    supabase.from('cvr_trackers').select('id, project_id, job_id, name, config').eq('id', id).single(),
+    supabase.from(sursa('cvr_trackers')).select('id, project_id, job_id, name, config').eq('id', id).single(),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
     supabase.from('cvr_measurements').select(MAS).eq('tracker_id', id).order('nr'),
     supabase.from('cvr_sub_payments').select(PAY).eq('tracker_id', id).order('pay_date'),
-    supabase.from('cvr_tracker_rows').select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
+    supabase.from(sursa('cvr_tracker_rows')).select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
     supabase.from('cvr_tracker_map').select('item_id, name, done').eq('tracker_id', id),
   ])
   for (const r of [t, c, m, p, a, h]) if (r.error) throw r.error

@@ -1,5 +1,6 @@
 // Ce adaugă pagina proiectului la filele oricărui tracker: fila „Listă de
-// remedieri" a jobului și butonul discret „Marchează finalizat" din dreapta filelor.
+// remedieri" a jobului, fila „Oferte" (doar nivelul complet) și butonul discret
+// „Marchează finalizat" din dreapta filelor.
 import type { ReactNode } from 'react'
 
 export interface JobExtras {
@@ -7,14 +8,29 @@ export interface JobExtras {
   remedieri: ReactNode
   /** câte remedieri nefinalizate are jobul */
   deschise: number
-  /** butonul de finalizare a jobului */
-  finalizare: ReactNode
+  /** butonul de finalizare a jobului; lipsește la nivelul Execuție */
+  finalizare?: ReactNode
+  /** conținutul filei „Oferte"; lipsește la nivelul Execuție */
+  oferte?: ReactNode
+  /** câte oferte are jobul */
+  nOferte?: number
+  /** nivelul Execuție: fără fila „Situații de lucrări" */
+  faraBani?: boolean
 }
 
 export const remTab = (x: JobExtras) => ({
   value: 'remedieri' as const,
   label: `Listă de remedieri${x.deschise > 0 ? ` · ${x.deschise}` : ''}`,
 })
+
+/** Filele unui tracker, potrivite nivelului: fără „Situații" la Execuție, cu „Oferte" la complet. */
+export function file<T extends string>(
+  x: JobExtras,
+  opts: { value: T; label: ReactNode; disabled?: boolean }[]
+): { value: T; label: ReactNode; disabled?: boolean }[] {
+  const o = x.faraBani ? opts.filter((f) => f.value !== 'situatii') : opts
+  return x.oferte ? [...o, { value: 'oferte' as T, label: `Oferte${x.nOferte ? ` · ${x.nOferte}` : ''}` }] : o
+}
 
 /** Rândul cu filele trackerului, iar în dreapta butonul de finalizare. */
 export function FileRow({ x, children }: { x: JobExtras; children: ReactNode }) {
