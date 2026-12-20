@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { peCapitole, titluCap } from './situatii'
+import { peCapitole, titluCap, type SitCap } from './situatii'
 
 describe('peCapitole', () => {
   it('ține ordinea din tracker și adună liniile aceluiași capitol', () => {
@@ -10,7 +10,8 @@ describe('peCapitole', () => {
     expect(titluCap(g[0].cap!)).toBe('I. Rosturi de lucru')
   })
   it('fără capitole rămâne un singur grup', () => {
-    const g = peCapitole([{ id: 'F1' }, { id: 'F2' }])
+    const rows: { id: string; cap?: SitCap }[] = [{ id: 'F1' }, { id: 'F2' }]
+    const g = peCapitole(rows)
     expect(g).toHaveLength(1)
     expect(g[0].cap).toBeUndefined()
   })
