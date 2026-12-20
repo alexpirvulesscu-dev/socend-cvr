@@ -2,7 +2,8 @@
 //  · sus: patru cifre și trei file (Proiecte, Parteneri, Situații de plată)
 //  · proiectul: cifrele lui, un bloc pe job, situația financiară cu beneficiarul
 //    și cu fiecare subcontractor
-//  · jobul: panou lateral (trei sferturi) care se poate întinde pe toată pagina;
+//  · jobul: panou lateral ca în Notion (trei sferturi; blocurile joburilor rămân
+//    în stânga, mai mici) care se poate întinde pe toată pagina;
 //    are tot ce ține de job: rezumat, situația financiară, cantitățile pe situații
 //  · o situație: fișa din Fise.tsx (de acolo se schimbă și starea)
 // De la proiect în jos sunt tabele de lucru, nu carduri.
@@ -25,7 +26,7 @@ import { useLabourHours } from '../../data/labour'
 import { todayIso, type ProjectWithKpis } from '../../data/projects'
 import { mesaj, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
 import { stadiu, stareSit, type Cifre, type Side, type Sit, type Stadiu } from '../../domain/sitfin'
-import { contract, linesOf, masAditCum, masCum, masOf, r2, valEarned, valMas } from '../../domain/situatii'
+import { contract, linesOf, masAditCum, masCum, masOf, r2, titluCap, valEarned, valMas } from '../../domain/situatii'
 import { culoriClienti, fundalClient } from '../../lib/clienti'
 import { compact, dataRo, num, toNum } from '../../lib/format'
 import { nr as cant } from '../project/tracker/bits'
@@ -789,31 +790,12 @@ function Proiect({
         panou
       ) : (
         <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] xl:gap-5">
-          <nav aria-label="Joburi" className="hidden overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1 lg:sticky lg:top-4 lg:block">
-            {jobs.map((j) => {
-              const c = vm.cifre(j.id, 'client')!
-              const s = vm.cifre(j.id, 'sub')
-              const on = j.id === sel.id
-              return (
-                <button
-                  key={j.id}
-                  type="button"
-                  aria-current={on}
-                  onClick={() => alege(j.id)}
-                  className={`block w-full border-b border-l-[3px] border-b-line-1 px-3 py-2.5 text-left last:border-b-0 active:bg-paper-2 ${
-                    on ? 'border-l-accent bg-accent-soft' : 'border-l-transparent hover:bg-paper-1'
-                  }`}
-                >
-                  <b className="block truncate text-row font-semibold text-ink-1">{j.name}</b>
-                  <span className={`mt-0.5 block text-sub tabular-nums ${on ? 'text-ink-2' : 'text-ink-3'}`}>
-                    {compact(c.produs)} produs{s ? ` · ${compact(s.produs)} sub.` : ''}
-                    {c.wip > 0 && <span className={on ? 'font-semibold' : 'text-warn-pill'}> · {compact(c.wip)} în lucru</span>}
-                  </span>
-                </button>
-              )
-            })}
+          <nav aria-label="Joburi" className="hidden max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-y-auto p-0.5 lg:sticky lg:top-4 lg:flex">
+            {jobs.map((j) => (
+              <JobBlocMic key={j.id} j={j} vm={vm} on={j.id === sel.id} onClick={() => alege(j.id)} />
+            ))}
           </nav>
-          {panou}
+          <div className="min-w-0 motion-safe:animate-[cl-peek_.22s_ease-out]">{panou}</div>
         </div>
       )}
     </>
@@ -854,6 +836,84 @@ function JobBloc({ j, vm, onClick }: { j: JobInfo; vm: SitVM; onClick: () => voi
   )
 }
 
+/** Același bloc, mic, în coloana din stânga cât e deschis panoul unui job. */
+function JobBlocMic({ j, vm, on, onClick }: { j: JobInfo; vm: SitVM; on: boolean; onClick: () => void }) {
+  const c = vm.cifre(j.id, 'client')!
+  const s = vm.cifre(j.id, 'sub')
+  const rand = (label: string, v: ReactNode) => (
+    <span className="flex items-baseline justify-between gap-2">
+      <span className="text-sub text-ink-3">{label}</span>
+      <span className="font-semibold tabular-nums text-ink-1">{v}</span>
+    </span>
+  )
+  return (
+    <button
+      type="button"
+      aria-current={on}
+      onClick={onClick}
+      className={`block w-full shrink-0 rounded-card border bg-paper-0 p-3.5 text-left shadow-e1 transition-transform active:scale-[0.985] ${
+        on ? 'border-accent outline outline-2 outline-accent/30' : 'border-line-2 hover:border-line-3'
+      }`}
+    >
+      <b className="line-clamp-2 text-row font-semibold leading-snug text-ink-1">{j.name}</b>
+      {(j.sub || j.gata) && (
+        <span className="mt-1.5 flex flex-wrap gap-1">
+          {j.sub && <Pill>{j.sub}</Pill>}
+          {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
+        </span>
+      )}
+      <span className="mt-2 flex flex-col gap-0.5 text-row">
+        {rand('Produs', val(c.produs))}
+        {rand('Subcontractor', s ? val(s.produs) : NIL)}
+        {rand('În lucru', c.wip > 0 ? <span className="text-warn-pill">{k(c.wip)}</span> : <span className="font-medium text-ink-3">0 lei</span>)}
+      </span>
+      <span className="mt-2.5 block">
+        <Bara x={c} />
+      </span>
+    </button>
+  )
+}
+
+/** Buton doar cu iconiță (extinde, restrânge, ascunde panoul). */
+function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-btn text-ink-2 hover:bg-paper-2 hover:text-ink-1 active:scale-95 active:bg-line-1 pointer-coarse:h-11 pointer-coarse:w-11"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {children}
+      </svg>
+    </button>
+  )
+}
+const ICO_ASCUNDE = (
+  <>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M15 3v18" />
+    <path d="m8 9 3 3-3 3" />
+  </>
+)
+const ICO_EXTINDE = (
+  <>
+    <path d="M15 3h6v6" />
+    <path d="M9 21H3v-6" />
+    <path d="M21 3l-7 7" />
+    <path d="M3 21l7-7" />
+  </>
+)
+const ICO_RESTRANGE = (
+  <>
+    <path d="M4 14h6v6" />
+    <path d="M20 10h-6V4" />
+    <path d="M14 10l7-7" />
+    <path d="M3 21l7-7" />
+  </>
+)
+
 // ── jobul: tot ce ține de el, într-un panou ──────────────────────────────
 
 function JobPanel({
@@ -884,15 +944,20 @@ function JobPanel({
   return (
     <div className="min-w-0 space-y-4">
       <section className="overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-2 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-2 py-2.5 pl-2 pr-4">
+          <span className="flex items-center gap-0.5">
+            <IconBtn label="Ascunde panoul" onClick={inchide}>
+              {ICO_ASCUNDE}
+            </IconBtn>
+            <span className="hidden lg:block">
+              <IconBtn label={full ? 'Restrânge' : 'Extinde pe toată pagina'} onClick={() => setFull(!full)}>
+                {full ? ICO_RESTRANGE : ICO_EXTINDE}
+              </IconBtn>
+            </span>
+          </span>
           <h2 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.015em] text-ink-1">{j.name}</h2>
           {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
           {ore > 0 && <Pill>{num(ore)} ore manoperă proprie</Pill>}
-          <span className="flex-1" />
-          <span className="hidden lg:block">
-            <GhostButton onClick={() => setFull(!full)}>{full ? 'Restrânge' : 'Extinde'}</GhostButton>
-          </span>
-          <GhostButton onClick={inchide}>✕ Închide</GhostButton>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-row" style={{ minWidth: 660 }}>
@@ -990,7 +1055,8 @@ function Matrice({ j, side, vm, deschide, action }: { j: JobInfo; side: Side; vm
     ...linesOf(s, side).map((l) => ({
       id: l.id,
       adit: false,
-      den: l.sub ? `${l.short} · ${l.sub}` : l.short,
+      grup: l.cap ? titluCap(l.cap) : '',
+      den: l.cap || !l.sub ? l.short : `${l.short} · ${l.sub}`,
       um: l.um,
       pret: l.pret[side],
       contract: l.cant,
@@ -998,7 +1064,7 @@ function Matrice({ j, side, vm, deschide, action }: { j: JobInfo; side: Side; vm
       exec: l.liber ? null : s.earned(side, l.id),
     })),
     ...(side === 'client'
-      ? s.adit.map((a) => ({ id: a.id, adit: true, den: a.label, um: a.um, pret: a.pu, contract: a.cant, cum: masAditCum(s, a.id), exec: s.aditExec(a.id) as number | null }))
+      ? s.adit.map((a) => ({ id: a.id, adit: true, grup: 'Lucrări adiționale', den: a.label, um: a.um, pret: a.pu, contract: a.cant, cum: masAditCum(s, a.id), exec: s.aditExec(a.id) as number | null }))
       : []),
   ]
   const ctr = contract(s, side)
@@ -1029,15 +1095,21 @@ function Matrice({ j, side, vm, deschide, action }: { j: JobInfo; side: Side; vm
         </tr>
       </thead>
       <tbody>
-        {linii.map((l) => {
+        {linii.map((l, i) => {
           const wip = l.exec === null ? null : s.rq(Math.max(0, l.exec - l.cum))
-          return (
+          const cap = l.grup && l.grup !== linii[i - 1]?.grup
+          return [
+            cap && (
+              <tr key={`c${l.grup}`}>
+                <td className="sticky left-0 z-[5] border-b border-line-1 bg-paper-1 py-2 pl-4 pr-2 font-semibold text-ink-1">
+                  <div className="w-[38vw] md:w-[190px] xl:w-[300px]">{l.grup}</div>
+                </td>
+                <td className="border-b border-line-1 bg-paper-1" colSpan={7 + M.length} />
+              </tr>
+            ),
             <tr key={`${l.adit ? 'a' : 'l'}${l.id}`} className="group hover:bg-paper-1">
               <td className={`${TD} ${C1} text-ink-1`}>
-                <div className="w-[38vw] md:w-[230px] xl:w-[300px]">
-                  {l.den}
-                  {l.adit && <span className="ml-1.5 text-sub text-ink-3">adițional</span>}
-                </div>
+                <div className={`w-[38vw] md:w-[190px] xl:w-[300px] ${l.grup ? 'pl-3' : ''}`}>{l.den}</div>
               </td>
               <td className={`${TD} text-ink-3`}>{l.um}</td>
               <td className={`${TD} ${R} text-ink-2`}>{lei2(l.pret)}</td>
@@ -1051,8 +1123,8 @@ function Matrice({ j, side, vm, deschide, action }: { j: JobInfo; side: Side; vm
               <td className={`${TD} ${R} text-ink-2`}>{cant(s.rq(l.contract - l.cum))}</td>
               <td className={`${TD} ${R} text-ink-2`}>{l.exec === null ? '–' : cant(l.exec)}</td>
               <td className={`${TD} ${R} ${wip ? 'font-semibold text-warn-pill' : 'text-ink-3'}`}>{wip === null ? '–' : cant(wip)}</td>
-            </tr>
-          )
+            </tr>,
+          ]
         })}
       </tbody>
       <tfoot>

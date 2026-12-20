@@ -13,8 +13,18 @@ export type { Adit, Measurement, Payment, Side }
 export const r2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100
 export const r3 = (x: number) => Math.round((x + Number.EPSILON) * 1000) / 1000
 
+/** Capitolul din tracker al unei linii („I. Rosturi de lucru"). */
+export interface SitCap {
+  nr: string
+  nume: string
+}
+
 export interface SitLine {
   id: string
+  /** capitolul din tracker; trackerele fără capitole (fundații pe bucată) nu au */
+  cap?: SitCap
+  /** denumirea din ofertă, fără capitol (documentul o pune sub rândul capitolului) */
+  nume?: string
   /** eticheta scurtă din tabel („F1", „Cofraje") */
   short: string
   /** a doua parte a etichetei, ascunsă pe telefon („Descărcătoare 110 kV") */
@@ -63,6 +73,22 @@ export interface SitModel {
 }
 
 const lineOf = (s: SitModel, id: string) => s.lines.find((l) => l.id === id)!
+
+/** Rândurile, grupate pe capitole, în ordinea din tracker. Fără capitole = un singur grup. */
+export function peCapitole<T extends { cap?: SitCap }>(rows: T[]): { cap?: SitCap; rows: T[] }[] {
+  const out: { cap?: SitCap; rows: T[] }[] = []
+  const idx = new Map<string, number>()
+  for (const r of rows) {
+    const k = r.cap?.nr ?? ''
+    if (!idx.has(k)) {
+      idx.set(k, out.length)
+      out.push({ cap: r.cap, rows: [] })
+    }
+    out[idx.get(k)!].rows.push(r)
+  }
+  return out
+}
+export const titluCap = (c: SitCap) => `${c.nr}. ${c.nume}`
 
 /** Liniile din situația unei părți. */
 export const linesOf = (s: SitModel, side: Side) => s.lines.filter((l) => !l.doar || l.doar === side)

@@ -1,6 +1,6 @@
 // Fișele din modulul „Situații": o situație de lucrări, situația nouă,
 // plata, deducerea și aplicarea unei deduceri. Toate se deschid peste pagină.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DangerButton, GhostButton, Pill, PrimaryButton, SegmentedControl } from '../../components/ui'
 import { toast } from '../../components/Toast'
 import {
@@ -18,7 +18,8 @@ import {
   type SitVM,
 } from '../../data/situatii'
 import { stadiu, stareSit, type Side, type Sit, type Stadiu as Pas } from '../../domain/sitfin'
-import { linesOf, propunere, r2 } from '../../domain/situatii'
+import { linesOf, propunere, r2, titluCap } from '../../domain/situatii'
+import { DocSituatie, printeazaDoc, type DocData } from './Document'
 import { todayIso } from '../../data/projects'
 import { num, toNum } from '../../lib/format'
 
@@ -59,32 +60,6 @@ function Cap({ sus, titlu, jos }: { sus: string; titlu: string; jos?: (string | 
   )
 }
 
-function Lucrari({ s }: { s: Sit }) {
-  if (!s.lucrari.length && !s.text) return null
-  return (
-    <div>
-      <p className="text-th font-semibold uppercase tracking-[0.06em] text-ink-3">Lucrări</p>
-      {s.lucrari.length ? (
-        <ul className="mt-1 divide-y divide-line-1">
-          {s.lucrari.map((l, i) => (
-            <li key={i} className="flex items-start justify-between gap-4 py-2.5 text-row">
-              <span className="min-w-0 text-ink-1">
-                {l.den}
-                <span className="block text-sub text-ink-3 tabular-nums">
-                  {num(l.cant, 2)} {l.um} × {lei2(l.pret)}
-                </span>
-              </span>
-              <span className="shrink-0 font-semibold tabular-nums text-ink-1">{lei2(l.val)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-row text-ink-1">{s.text}</p>
-      )}
-    </div>
-  )
-}
-
 interface P {
   st: FisaState
   vm: SitVM
@@ -100,9 +75,10 @@ export function Fisa(p: P) {
     return () => window.removeEventListener('keydown', k)
   }, [set])
 
+  if (st.tip === 'sit') return <FisaSit {...p} id={st.id} />
+
   let body: ReactNode = null
-  if (st.tip === 'sit') body = <FisaSit {...p} id={st.id} />
-  else if (st.tip === 'nou') body = <FisaNou {...p} jobId={st.jobId} party={st.party} />
+  if (st.tip === 'nou') body = <FisaNou {...p} jobId={st.jobId} party={st.party} />
   else if (st.tip === 'plata') body = <FisaMiscare {...p} kind="plata" party={st.party} partener={st.partener} sitId={st.sitId} />
   else if (st.tip === 'ded') body = <FisaMiscare {...p} kind="deducere" party="sub" partener={st.partener} />
   else body = <FisaAplica {...p} sitId={st.sitId} />
@@ -158,8 +134,26 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
   const { busy, run } = useLucru(reload)
   const [err, setErr] = useState<string | null>(null)
   const [factura, setFacturaForm] = useState(false)
-  if (!s) return <p className="text-row text-ink-3">Situația nu mai există.</p>
+  const pagina = useRef<HTMLDivElement>(null)
+  if (!s) return null
   const j = vm.jobs.get(s.jobId)!
+  const mas = s.src === 'mas' ? j.s?.mas.find((m) => m.id === s.id) : undefined
+  const doc: DocData = {
+    side: s.party,
+    nr: s.nr,
+    date: s.date,
+    proiect: j.s?.head.proiect || j.proiect,
+    job: j.s?.head.job || j.name,
+    client: j.s?.head.client || j.client,
+    sub: s.party === 'sub' ? s.partener : (j.sub ?? ''),
+    s: mas ? j.s : null,
+    lines: mas?.lines ?? {},
+    adit: mas?.adit ?? {},
+    text: s.text ?? s.lucrari.map((l) => l.den).join('; '),
+    val: s.val,
+    contracte: s.contracte ?? [],
+    ciorna: s.stare !== 'semnata',
+  }
   const cl = s.party === 'client'
   const f = vm.fin(s.party, s.partener)
   const r = s.stare === 'semnata' ? f.rows.find((x) => x.id === id) : undefined
@@ -192,11 +186,32 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
 
   const areDed = !cl && f.ded.some((d) => d.ramas > 0)
   return (
-    <>
+    <div className="fixed inset-0 z-50 flex justify-center bg-scrim backdrop-blur-[6px] sm:p-4" onClick={() => set(null)}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Situația de lucrări nr. ${s.nr}`}
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex h-full w-full max-w-[1240px] flex-col overflow-y-auto bg-paper-2 shadow-e2 sm:rounded-[22px] lg:flex-row lg:overflow-hidden"
+      >
+        <div className="overflow-x-auto p-3 sm:p-6 lg:min-h-0 lg:flex-1 lg:overflow-auto">
+          <div className="mx-auto w-full min-w-[720px] max-w-[840px] border border-line-2 bg-paper-0 px-8 py-9 shadow-e1 sm:px-11 sm:py-12">
+            <DocSituatie ref={pagina} d={doc} />
+          </div>
+        </div>
+        <aside className="order-first flex w-full shrink-0 flex-col gap-[18px] border-b border-line-2 bg-paper-0 p-5 lg:order-none lg:w-[348px] lg:overflow-y-auto lg:border-b-0 lg:border-l">
+          <button
+            type="button"
+            onClick={() => set(null)}
+            aria-label="Închide"
+            className="absolute right-4 top-4 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-segment text-ink-2 hover:text-ink-1 active:scale-95"
+          >
+            ✕
+          </button>
       <Cap
         sus={`${parteText(s.party)} · ${s.partener}`}
-        titlu={`Situația de lucrări nr. ${s.nr}`}
-        jos={[`${j.proiect} · ${j.name}`, `Lucrări executate până la ${zi(s.date)}`]}
+        titlu={`Situația nr. ${s.nr}`}
+        jos={[`${j.proiect} · ${j.name}`, `Până la ${zi(s.date)}`]}
       />
       <div className="flex flex-col gap-1.5">
         <span className="text-sub text-ink-3">Stare</span>
@@ -252,11 +267,13 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
           ))}
         </dl>
       )}
-      <Lucrari s={s} />
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <GhostButton onClick={() => printeazaDoc(pagina.current, `Situație de ${cl ? 'lucrări' : 'plată'} nr. ${s.nr}`)} className={r ? 'mr-auto' : ''}>
+          Printează
+        </GhostButton>
         {!r && (
           <>
-            <DangerButton label="Șterge" armedLabel="Sigur?" onConfirmed={() => void run(() => stergeSit(s)).then((ok) => ok && set(null))} className="mr-auto" />
+            <DangerButton label="Șterge" armedLabel="Sigur?" onConfirmed={() => void run(() => stergeSit(s)).then((ok) => ok && set(null))} />
             <PrimaryButton disabled={busy} onClick={() => schimba('semnata')}>
               Semnează
             </PrimaryButton>
@@ -270,7 +287,9 @@ function FisaSit({ vm, set, reload, id }: P & { id: string }) {
           </>
         )}
       </div>
-    </>
+        </aside>
+      </div>
+    </div>
   )
 }
 
@@ -402,8 +421,20 @@ function NouTracker({
   // Ce e deja măsurat rămâne măsurat: o linie nu se propune niciodată cu minus.
   const prop = useMemo(() => propunere(s, party, date || todayIso()), [s, party, date])
   const rows = useMemo(() => {
-    const l = linesOf(s, party).map((x) => ({ key: `l|${x.id}`, id: x.id, adit: false, den: x.den, um: x.um, pret: x.pret[party], q: Math.max(0, prop.lines[x.id] ?? 0) }))
-    const a = party === 'client' ? s.adit.map((x) => ({ key: `a|${x.id}`, id: x.id, adit: true, den: x.label, um: x.um, pret: x.pu, q: Math.max(0, prop.adit[x.id] ?? 0) })) : []
+    const l = linesOf(s, party).map((x) => ({
+      key: `l|${x.id}`,
+      id: x.id,
+      adit: false,
+      grup: x.cap ? titluCap(x.cap) : '',
+      den: x.cap ? (x.nume ?? x.den) : x.den,
+      um: x.um,
+      pret: x.pret[party],
+      q: Math.max(0, prop.lines[x.id] ?? 0),
+    }))
+    const a =
+      party === 'client'
+        ? s.adit.map((x) => ({ key: `a|${x.id}`, id: x.id, adit: true, grup: 'Lucrări adiționale', den: x.label, um: x.um, pret: x.pu, q: Math.max(0, prop.adit[x.id] ?? 0) }))
+        : []
     return [...l, ...a]
   }, [s, party, prop])
   const [scris, setScris] = useState<Record<string, string>>({})
@@ -432,8 +463,10 @@ function NouTracker({
       {cap}
       {data}
       <ul className="divide-y divide-line-1 border-t border-line-1">
-        {arat.map((r) => (
-          <li key={r.key} className="flex items-center justify-between gap-3 py-2.5 text-row">
+        {arat.map((r, i) => (
+          <li key={r.key} className="py-2.5 text-row">
+            {r.grup && r.grup !== arat[i - 1]?.grup && <p className="-mx-1 mb-2 rounded-chip bg-paper-1 px-2 py-1 font-semibold text-ink-1">{r.grup}</p>}
+            <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 text-ink-1">
               {r.den}
               <span className="block text-sub text-ink-3 tabular-nums">
@@ -448,6 +481,7 @@ function NouTracker({
               placeholder="0"
               onChange={(e) => setScris((m) => ({ ...m, [r.key]: e.target.value }))}
             />
+            </div>
           </li>
         ))}
       </ul>
