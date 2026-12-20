@@ -1,8 +1,11 @@
-// Modulul „Situații": toate situațiile de lucrări și banii lor, pe straturi.
-//  1. toate proiectele (sau partenerii, sau lista tuturor situațiilor)
-//  2. un proiect, cu joburile lui
-//  3. un job, cu beneficiarul și subcontractorul față în față
-//  4. o situație (fișa din Fise.tsx)
+// Modulul „Situații": situațiile de lucrări și banii lor.
+//  · sus: patru cifre și trei file (Proiecte, Parteneri, Situații de plată)
+//  · proiectul: cifrele lui, un bloc pe job, situația financiară cu beneficiarul
+//    și cu fiecare subcontractor
+//  · jobul: panou lateral (trei sferturi) care se poate întinde pe toată pagina;
+//    are tot ce ține de job: rezumat, situația financiară, cantitățile pe situații
+//  · o situație: fișa din Fise.tsx (de acolo se schimbă și starea)
+// De la proiect în jos sunt tabele de lucru, nu carduri.
 import { useMemo, useState, type ReactNode } from 'react'
 import { PageHeader } from '../../components/Shell'
 import {
@@ -20,31 +23,31 @@ import {
 import { toast } from '../../components/Toast'
 import { useLabourHours } from '../../data/labour'
 import { todayIso, type ProjectWithKpis } from '../../data/projects'
-import { mesaj, setGarantie, stergeMiscare, useSituatii, type SitVM } from '../../data/situatii'
-import { stareSit, type Cifre, type Side, type Sit } from '../../domain/sitfin'
+import { mesaj, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
+import { stadiu, stareSit, type Cifre, type Side, type Sit, type Stadiu } from '../../domain/sitfin'
+import { contract, linesOf, masAditCum, masCum, masOf, r2, valEarned, valMas } from '../../domain/situatii'
 import { culoriClienti, fundalClient } from '../../lib/clienti'
 import { compact, dataRo, num, toNum } from '../../lib/format'
+import { nr as cant } from '../project/tracker/bits'
 import { Fisa, lei2, parteText, zi, type FisaState } from './Fise'
 
 type View =
   | { t: 'top' }
-  | { t: 'proiect'; id: string }
-  | { t: 'job'; id: string }
+  | { t: 'proiect'; id: string; job?: string; full?: boolean }
   | { t: 'partener'; party: Side; nume: string }
 type Tab = 'proiecte' | 'parteneri' | 'situatii'
-type PTab = 'sit' | 'plati' | 'ded'
 
 const nSit = (n: number) => `${n} ${n === 1 ? 'situație' : 'situații'}`
 const k = (x: number) => `${compact(x)} lei`
 const NIL = <span className="text-ink-4">–</span>
 const val = (x: number) => (x ? k(x) : NIL)
 const titlu = (p: ProjectWithKpis) => (p.client ? `${p.client} - ${p.name}` : p.name)
+const numeParte = (j: JobInfo, party: Side) => (party === 'client' ? j.client : (j.sub ?? 'Subcontractor'))
+/** „Contract nr. 241 / 19.08.2026" → „241 / 19.08.2026" (coloana se numește deja „Contract"). */
+const ctrScurt = (c: string) => c.replace(/^contract(ul)?\s*(nr\.?)?\s*/i, '')
+const zileDe = (iso: string) => Math.max(0, Math.floor((Date.parse(todayIso()) - Date.parse(iso)) / 864e5))
 
-const Chev = () => (
-  <svg width="7" height="12" viewBox="0 0 7 12" aria-hidden className="shrink-0 text-ink-4">
-    <path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
+// ── bucăți comune ────────────────────────────────────────────────────────
 
 /** Bara unei părți: măsurat (verde) + în lucru (galben), din contract. */
 function Bara({ x }: { x: Cifre }) {
@@ -58,23 +61,16 @@ function Bara({ x }: { x: Cifre }) {
   )
 }
 
-/** Rândul mic de sub o sumă: ce mai e de încasat / de plătit și ce e în lucru. */
-function Sub({ x, party, wip = false }: { x: Cifre; party: Side; wip?: boolean }) {
+/** Rândul mic de sub o sumă: ce mai e de încasat / de plătit. */
+function Sub({ x, party }: { x: Cifre; party: Side }) {
   const cl = party === 'client'
-  const a =
-    x.rest > 0 ? (
-      <span>
-        {compact(x.rest)} {cl ? 'de încasat' : 'de plătit'}
-      </span>
-    ) : x.sem > 0 ? (
-      <span className="text-pos">{cl ? 'încasat' : 'plătit'}</span>
-    ) : null
-  const b = wip && x.wip > 0 ? <span className="text-warn">{compact(x.wip)} în lucru</span> : null
   return (
-    <span className="mt-0.5 flex min-h-[17px] flex-wrap gap-x-1.5 text-sub text-ink-3 tabular-nums">
-      {a}
-      {a && b && <span aria-hidden>·</span>}
-      {b}
+    <span className="mt-0.5 block min-h-[17px] text-sub text-ink-3 tabular-nums">
+      {x.rest > 0 ? (
+        `${compact(x.rest)} ${cl ? 'de încasat' : 'de plătit'}`
+      ) : x.sem > 0 ? (
+        <span className="text-pos-pill">✓ {cl ? 'încasat' : 'plătit'}</span>
+      ) : null}
     </span>
   )
 }
@@ -89,24 +85,76 @@ function Cifra({ label, children, sub }: { label: string; children: ReactNode; s
   )
 }
 
-const TH = 'text-th font-semibold uppercase tracking-[0.07em] text-ink-3'
+function Celula({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-sub font-medium text-ink-3">{label}</p>
+      <p className="mt-0.5 text-[19px] font-bold tracking-[-0.02em] tabular-nums text-ink-1">{children}</p>
+      {sub}
+    </div>
+  )
+}
+
+// Tabelul de lucru: antetul și prima coloană rămân pe loc la derulare.
+const TH =
+  'sticky top-0 z-10 whitespace-nowrap border-b border-line-2 bg-paper-1 px-2 py-2 text-th font-semibold uppercase tracking-[0.06em] text-ink-3'
+const TD = 'border-b border-line-1 px-2 py-2 first:pl-4 last:pr-4'
+const C1 = 'sticky left-0 z-[5] bg-paper-0 group-hover:bg-paper-1'
+const TH1 = `${TH} left-0 !z-20 !pl-4 text-left`
+const R = 'text-right tabular-nums'
+const TF = 'border-t border-line-2 bg-paper-1 px-2 py-2 font-semibold text-ink-1 first:pl-4 last:pr-4'
+
+function Tabel({
+  titlu,
+  action,
+  children,
+  minW = 720,
+  jos,
+}: {
+  titlu?: ReactNode
+  action?: ReactNode
+  children: ReactNode
+  minW?: number
+  jos?: ReactNode
+}) {
+  return (
+    <section className="overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1">
+      {(titlu || action) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-2 px-4 py-2.5">
+          <h3 className="text-card font-semibold text-ink-1">{titlu}</h3>
+          {action}
+        </div>
+      )}
+      <div className="max-h-[72vh] overflow-auto">
+        <table className="w-full border-separate border-spacing-0 text-row" style={{ minWidth: minW }}>
+          {children}
+        </table>
+      </div>
+      {jos}
+    </section>
+  )
+}
+
+const SELECT =
+  'h-9 rounded-btn border border-line-3 bg-paper-0 px-2.5 text-row font-medium text-ink-1 outline-none hover:border-ink-4 focus:border-accent'
+
+// ── ecranul ──────────────────────────────────────────────────────────────
 
 export function SituatiiView({ projects }: { projects: ProjectWithKpis[] }) {
   const { vm, error, reload } = useSituatii(projects)
   const { hours } = useLabourHours()
   const [view, setView] = useState<View>({ t: 'top' })
   const [tab, setTab] = useState<Tab>('proiecte')
-  const [ptab, setPtab] = useState<PTab>('sit')
   const [fisa, setFisa] = useState<FisaState | null>(null)
   const go = (v: View) => {
     setView(v)
-    setPtab('sit')
-    window.scrollTo(0, 0)
+    // în același proiect (deschid sau închid un job) pagina rămâne pe loc
+    if (!(v.t === 'proiect' && view.t === 'proiect' && v.id === view.id)) window.scrollTo(0, 0)
   }
   const ps = useMemo(() => projects.filter((p) => p.jobs.length > 0), [projects])
   const culori = useMemo(() => culoriClienti(projects.map((p) => p.client)), [projects])
 
-  let body: ReactNode
+  let body: ReactNode = null
   if (error && !vm) body = <ErrorStrip message={error} onRetry={() => void reload()} />
   else if (!vm)
     body = (
@@ -118,18 +166,14 @@ export function SituatiiView({ projects }: { projects: ProjectWithKpis[] }) {
     )
   else if (view.t === 'proiect') {
     const p = ps.find((x) => x.id === view.id)
-    body = p ? <Proiect p={p} vm={vm} go={go} /> : null
-  } else if (view.t === 'job') {
-    body = vm.jobs.has(view.id) ? (
-      <Job id={view.id} vm={vm} go={go} ore={hours.byJob[view.id] ?? 0} deschide={setFisa} reload={reload} />
-    ) : null
+    if (p) body = <Proiect p={p} view={view} vm={vm} go={go} ore={hours.byJob} deschide={setFisa} reload={reload} />
   } else if (view.t === 'partener')
-    body = <PartenerPage party={view.party} nume={view.nume} vm={vm} go={go} tab={ptab} setTab={setPtab} deschide={setFisa} reload={reload} />
-  else body = <Top ps={ps} vm={vm} go={go} tab={tab} setTab={setTab} culori={culori} deschide={setFisa} />
+    body = <PartenerPage party={view.party} nume={view.nume} vm={vm} go={go} deschide={setFisa} reload={reload} />
+  if (!body && vm) body = <Top ps={ps} vm={vm} go={go} tab={tab} setTab={setTab} culori={culori} deschide={setFisa} />
 
   return (
     <div className="mx-auto max-w-[1500px] px-5 py-6 md:px-8">
-      {body ?? <Top ps={ps} vm={vm!} go={go} tab={tab} setTab={setTab} culori={culori} deschide={setFisa} />}
+      {body}
       {fisa && vm && <Fisa st={fisa} vm={vm} set={setFisa} reload={reload} />}
     </div>
   )
@@ -139,8 +183,9 @@ interface Nav {
   vm: SitVM
   go: (v: View) => void
 }
+type Deschide = (f: FisaState) => void
 
-// ── stratul 1: toate proiectele ──────────────────────────────────────────
+// ── sus: toate proiectele ────────────────────────────────────────────────
 
 function Top({
   ps,
@@ -150,32 +195,43 @@ function Top({
   setTab,
   culori,
   deschide,
-}: Nav & {
-  ps: ProjectWithKpis[]
-  tab: Tab
-  setTab: (t: Tab) => void
-  culori: Map<string, string>
-  deschide: (f: FisaState) => void
-}) {
+}: Nav & { ps: ProjectWithKpis[]; tab: Tab; setTab: (t: Tab) => void; culori: Map<string, string>; deschide: Deschide }) {
   const all = vm.total(ps.flatMap((p) => p.jobs.map((j) => j.id)))
   const dedR = vm.parteneri.filter((p) => p.party === 'sub').reduce((a, p) => a + vm.fin('sub', p.nume).tot.dedRamas, 0)
-  const pills = (x: Cifre) => [
-    { text: `${compact(x.masurat)} măsurat` },
-    ...(x.wip > 0 ? [{ text: `${compact(x.wip)} în lucru`, tone: 'warn' as const }] : []),
-  ]
+  const warn = (on: boolean, text: string) => (on ? [{ text, tone: 'warn' as const }] : [])
+  const [filtru, setFiltru] = useState<Filtru>({ parte: 'toate', stare: 'toate' })
   return (
     <>
       <PageHeader title="Situații" pill={dataRo(todayIso())} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Produs" value={k(all.client.produs)} pills={pills(all.client)} />
-        <StatCard label="Subcontractori" value={k(all.sub.produs)} pills={pills(all.sub)} />
-        <StatCard label="De încasat" value={k(all.client.rest)} pills={[{ text: nSit(all.client.n) }]} />
+        <StatCard
+          label="Produs"
+          value={k(all.client.produs)}
+          pills={[{ text: `${compact(all.client.masurat)} măsurat` }, ...warn(all.client.wip > 0, `${compact(all.client.wip)} în lucru`)]}
+        />
+        <StatCard
+          label="Subcontractori"
+          value={k(all.sub.produs)}
+          pills={[{ text: `${compact(all.sub.masurat)} măsurat` }, ...warn(all.sub.wip > 0, `${compact(all.sub.wip)} în lucru`)]}
+        />
+        <StatCard
+          label="De încasat"
+          value={k(all.client.rest)}
+          pills={[{ text: nSit(all.client.n) }, ...warn(all.client.deFacturat > 0, `${compact(all.client.deFacturat)} de facturat`)]}
+        />
         <StatCard
           label="De plătit"
           value={k(all.sub.rest)}
-          pills={[{ text: nSit(all.sub.n) }, ...(dedR > 0 ? [{ text: `${compact(dedR)} de dedus`, tone: 'warn' as const }] : [])]}
+          pills={[{ text: nSit(all.sub.n) }, ...warn(dedR > 0, `${compact(dedR)} de dedus`)]}
         />
       </div>
+      <Stadii
+        vm={vm}
+        alege={(f) => {
+          setFiltru(f)
+          setTab('situatii')
+        }}
+      />
       <div className="mb-4 mt-6 max-w-full overflow-x-auto">
         <SegmentedControl
           value={tab}
@@ -183,12 +239,12 @@ function Top({
           options={[
             { value: 'proiecte', label: `Proiecte · ${ps.length}` },
             { value: 'parteneri', label: `Parteneri · ${vm.parteneri.length}` },
-            { value: 'situatii', label: `Situații · ${vm.sits.length}` },
+            { value: 'situatii', label: `Situații de plată · ${vm.sits.length}` },
           ]}
         />
       </div>
       {tab === 'situatii' ? (
-        <Toate vm={vm} deschide={deschide} />
+        <ListaSituatii vm={vm} deschide={deschide} filtru={filtru} setFiltru={setFiltru} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tab === 'proiecte'
@@ -197,20 +253,6 @@ function Top({
         </div>
       )}
     </>
-  )
-}
-
-function Pereche({ children }: { children: ReactNode }) {
-  return <div className="mt-4 grid grid-cols-2 gap-4">{children}</div>
-}
-
-function Celula({ label, children, sub }: { label: string; children: ReactNode; sub?: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-sub font-medium text-ink-3">{label}</p>
-      <p className="mt-0.5 text-[19px] font-bold tracking-[-0.02em] tabular-nums text-ink-1">{children}</p>
-      {sub}
-    </div>
   )
 }
 
@@ -225,14 +267,14 @@ function ProiectCard({ p, vm, go, fundal }: Nav & { p: ProjectWithKpis; fundal: 
         {p.jobs.length} {p.jobs.length === 1 ? 'job' : 'joburi'}
         {gata > 0 && ` · ${gata} ${gata === 1 ? 'finalizat' : 'finalizate'}`}
       </p>
-      <Pereche>
+      <div className="mt-4 grid grid-cols-2 gap-4">
         <Celula label="Produs" sub={<Sub x={c} party="client" />}>
           {val(c.produs)}
         </Celula>
         <Celula label="Subcontractori" sub={<Sub x={t.sub} party="sub" />}>
           {val(t.sub.produs)}
         </Celula>
-      </Pereche>
+      </div>
       <div className="mt-3">
         <Bara x={c} />
       </div>
@@ -275,323 +317,772 @@ function PartenerCard({ party, nume, vm, go }: Nav & { party: Side; nume: string
       <p className="mt-0.5 text-sub text-ink-3">
         {parteText(party)} · {nSit(f.rows.length)}
       </p>
-      <Pereche>
+      <div className="mt-4 grid grid-cols-2 gap-4">
         <Celula label="Situații" sub={<span className="mt-0.5 block min-h-[17px] text-sub text-ink-3 tabular-nums">{jos}</span>}>
           {val(f.tot.val)}
         </Celula>
         <Celula
           label={cl ? 'De încasat' : 'De plătit'}
           sub={
-            <span className="mt-0.5 block min-h-[17px] text-sub text-warn tabular-nums">
+            <span className="mt-0.5 block min-h-[17px] text-sub text-warn-pill tabular-nums">
               {f.tot.dedRamas > 0 && `${compact(f.tot.dedRamas)} de dedus`}
             </span>
           }
         >
-          {f.tot.rest > 0 ? k(f.tot.rest) : <span className="text-ink-4">0 lei</span>}
+          {f.tot.rest > 0 ? k(f.tot.rest) : <span className="text-ink-3">0 lei</span>}
         </Celula>
-      </Pereche>
-    </Card>
-  )
-}
-
-// ── tabelul de situații (lista mare și pagina partenerului) ──────────────
-
-function SitTabel({
-  vm,
-  sits,
-  deschide,
-  partener,
-  rest,
-}: {
-  vm: SitVM
-  sits: Sit[]
-  deschide: (f: FisaState) => void
-  /** coloana „Partener" (lista mare) */
-  partener?: boolean
-  /** coloana „Rest" (pagina partenerului) */
-  rest?: string
-}) {
-  const cols = partener
-    ? 'md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_86px_120px_92px]'
-    : 'md:grid-cols-[minmax(0,1.7fr)_86px_120px_130px_92px]'
-  const grid = `grid grid-cols-[minmax(0,1fr)_72px_92px] items-center gap-x-3 px-5 md:gap-x-4 ${cols}`
-  return (
-    <Card className="!p-0 overflow-hidden">
-      <div className={`${grid} border-b border-line-1 py-2.5 ${TH}`}>
-        <span>Situație de lucrări</span>
-        {partener && <span className="hidden md:block">Partener</span>}
-        <span>Data</span>
-        <span className={`text-right ${rest ? 'hidden md:block' : ''}`}>Valoare</span>
-        {rest && <span className="text-right">{rest}</span>}
-        <span className="hidden md:block" />
       </div>
-      {sits.length === 0 && <p className="px-5 py-6 text-row text-ink-3">Nicio situație</p>}
-      {sits.map((s) => {
-        const j = vm.jobs.get(s.jobId)!
-        const r = vm.row(s)
-        const st = stareSit(s, r)
-        return (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => deschide({ tip: 'sit', id: s.id })}
-            className={`${grid} w-full border-b border-line-1 py-3 text-left text-row transition-colors last:border-b-0 hover:bg-paper-1`}
-          >
-            <span className="min-w-0">
-              <b className="flex font-semibold text-ink-1">
-                <span className="truncate">{j.name}</span>
-                <span className="shrink-0 whitespace-pre"> · nr. {s.nr}</span>
-              </b>
-              <span className="block truncate text-sub text-ink-3">
-                {partener ? (
-                  <>
-                    <span className="md:hidden">{s.partener}</span>
-                    <span className="hidden md:inline">{j.proiect}</span>
-                  </>
-                ) : (
-                  j.proiect
-                )}
-              </span>
-            </span>
-            {partener && (
-              <span className="hidden min-w-0 md:block">
-                <span className="block truncate text-ink-1">{s.partener}</span>
-                <span className="block text-sub text-ink-3">{parteText(s.party)}</span>
-              </span>
-            )}
-            <span className="tabular-nums text-ink-2">{zi(s.date)}</span>
-            <span className="flex flex-col items-end gap-1 md:contents">
-              <span className={`text-right tabular-nums ${rest ? 'hidden text-ink-2 md:block' : 'font-semibold text-ink-1'}`}>
-                {lei2(s.val)}
-              </span>
-              {rest && <span className="text-right font-semibold tabular-nums text-ink-1">{r ? lei2(r.rest) : '–'}</span>}
-              <span className="text-right">
-                <Pill tone={st.tone}>{st.text}</Pill>
-              </span>
-            </span>
-          </button>
-        )
-      })}
     </Card>
   )
 }
 
-function Toate({ vm, deschide }: { vm: SitVM; deschide: (f: FisaState) => void }) {
-  const sits = useMemo(() => [...vm.sits].sort((a, b) => b.date.localeCompare(a.date) || b.nr - a.nr), [vm])
-  return <SitTabel vm={vm} sits={sits} deschide={deschide} partener />
+// ── situațiile pe stadii: ce așteaptă semnătură, factură sau bani ────────
+
+const STADII: { key: Exclude<Stadiu, 'platita'>; label: string }[] = [
+  { key: 'ciorna', label: 'Ciornă' },
+  { key: 'semnata', label: 'Semnată' },
+  { key: 'facturata', label: 'Facturată' },
+]
+
+/** Câte situații sunt în fiecare stadiu și cât valorează. Cele plătite nu apar: sunt închise. */
+function Stadii({ vm, alege }: { vm: SitVM; alege: (f: Filtru) => void }) {
+  const cel = (party: Side, st: Stadiu) => {
+    const l = vm.sits.map((s) => ({ s, r: vm.row(s) })).filter((x) => x.s.party === party && stadiu(x.s, x.r) === st)
+    return { n: l.length, v: r2(l.reduce((a, x) => a + (st === 'facturata' ? (x.r?.rest ?? 0) : x.s.val), 0)) }
+  }
+  return (
+    <section className="mt-4 overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1">
+      <div className="overflow-x-auto">
+        <table className="w-full border-separate border-spacing-0 text-row" style={{ minWidth: 520 }}>
+          <thead>
+            <tr>
+              <th className={TH1}>Situații pe stadii</th>
+              {STADII.map((x) => (
+                <th key={x.key} className={`${TH} !px-4 text-right`}>
+                  {x.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(['client', 'sub'] as Side[]).map((party) => (
+              <tr key={party} className="group">
+                <td className={`${TD} ${C1} font-semibold text-ink-1`}>{party === 'client' ? 'Beneficiari' : 'Subcontractori'}</td>
+                {STADII.map((x) => {
+                  const c = cel(party, x.key)
+                  return (
+                    <td key={x.key} className={`${TD} !p-0 text-right`}>
+                      <button
+                        type="button"
+                        onClick={() => alege({ parte: party, stare: x.key })}
+                        className="flex w-full items-baseline justify-end gap-2 px-4 py-2.5 tabular-nums hover:bg-paper-1 active:bg-paper-2"
+                      >
+                        {c.n > 0 ? (
+                          <>
+                            <b className="text-card font-bold text-ink-1">{c.n}</b>
+                            <span className="text-ink-2">{lei2(c.v)} lei</span>
+                          </>
+                        ) : (
+                          <span className="text-ink-3">0</span>
+                        )}
+                      </button>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }
 
-// ── stratul 2: proiectul ─────────────────────────────────────────────────
+// ── fila „Situații de plată": toate situațiile, într-un tabel ────────────
 
-function Proiect({ p, vm, go }: Nav & { p: ProjectWithKpis }) {
-  const t = vm.total(p.jobs.map((j) => j.id))
-  const cols = 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_10px]'
+type FParte = 'toate' | Side
+type FStare = 'toate' | Stadiu
+const LUNI = ['ian.', 'feb.', 'mar.', 'apr.', 'mai', 'iun.', 'iul.', 'aug.', 'sept.', 'oct.', 'nov.', 'dec.']
+const luna = (ym: string) => `${LUNI[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
+
+/** Lucrările dintr-o situație, pe scurt. */
+function lucrariScurt(s: Sit): string {
+  if (!s.lucrari.length) return s.text ?? ''
+  const d = s.lucrari.map((l) => l.den)
+  return d.length > 2 ? `${d.slice(0, 2).join(', ')} + ${d.length - 2}` : d.join(', ')
+}
+
+interface Filtru {
+  parte: FParte
+  stare: FStare
+}
+
+function ListaSituatii({ vm, deschide, filtru, setFiltru }: { vm: SitVM; deschide: Deschide; filtru: Filtru; setFiltru: (f: Filtru) => void }) {
+  const { parte, stare } = filtru
+  const setParte = (p: FParte) => setFiltru({ ...filtru, parte: p })
+  const setStare = (s: FStare) => setFiltru({ ...filtru, stare: s })
+  const [per, setPer] = useState('toate')
+  const luni = useMemo(() => [...new Set(vm.sits.map((s) => s.date.slice(0, 7)))].sort().reverse(), [vm])
+  const rows = useMemo(
+    () =>
+      vm.sits
+        .map((s) => ({ s, r: vm.row(s) }))
+        .filter(({ s, r }) => {
+          if (parte !== 'toate' && s.party !== parte) return false
+          if (per !== 'toate' && !s.date.startsWith(per)) return false
+          return stare === 'toate' || stadiu(s, r) === stare
+        })
+        .sort((a, b) => b.s.date.localeCompare(a.s.date) || b.s.nr - a.s.nr),
+    [vm, parte, stare, per]
+  )
+  const tVal = r2(rows.reduce((a, x) => a + x.s.val, 0))
+  const tRest = r2(rows.reduce((a, x) => a + (x.r?.rest ?? 0), 0))
   return (
-    <>
-      <PageHeader title={titlu(p)} back={<BackLink label="Situații" onClick={() => go({ t: 'top' })} />} />
-      <Card>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-          <Cifra label="Produs" sub={t.client.wip > 0 && <span className="text-warn">{compact(t.client.wip)} în lucru</span>}>
-            {val(t.client.produs)}
-          </Cifra>
-          <Cifra label="Subcontractori" sub={t.sub.wip > 0 && <span className="text-warn">{compact(t.sub.wip)} în lucru</span>}>
-            {val(t.sub.produs)}
-          </Cifra>
-          <Cifra label="De încasat" sub={t.client.n > 0 && nSit(t.client.n)}>
-            {k(t.client.rest)}
-          </Cifra>
-          <Cifra label="De plătit" sub={t.sub.n > 0 && nSit(t.sub.n)}>
-            {k(t.sub.rest)}
-          </Cifra>
-        </div>
-      </Card>
-      <Card className="mt-4 !p-0 overflow-hidden">
-        <div className={`hidden gap-x-4 border-b border-line-1 px-5 py-2.5 md:grid ${cols} ${TH}`}>
-          <span>Job</span>
-          <span>Produs</span>
-          <span>Subcontractor</span>
-          <span />
-        </div>
-        {p.jobs.map((jr) => {
-          const j = vm.jobs.get(jr.id)
-          if (!j) return null
-          const c = vm.cifre(j.id, 'client')!
-          const s = vm.cifre(j.id, 'sub')
+    <Tabel
+      minW={900}
+      titlu={
+        <span className="flex flex-wrap items-center gap-2">
+          <SegmentedControl<FParte>
+            value={parte}
+            onChange={setParte}
+            options={[
+              { value: 'toate', label: 'Toate' },
+              { value: 'client', label: 'Beneficiari' },
+              { value: 'sub', label: 'Subcontractori' },
+            ]}
+          />
+          <select aria-label="Stare" className={SELECT} value={stare} onChange={(e) => setStare(e.target.value as FStare)}>
+            <option value="toate">Toate stările</option>
+            <option value="ciorna">Ciorne</option>
+            <option value="semnata">Semnate</option>
+            <option value="facturata">Facturate</option>
+            <option value="platita">Plătite sau încasate</option>
+          </select>
+          <select aria-label="Luna" className={SELECT} value={per} onChange={(e) => setPer(e.target.value)}>
+            <option value="toate">Toate lunile</option>
+            {luni.map((m) => (
+              <option key={m} value={m}>
+                {luna(m)}
+              </option>
+            ))}
+          </select>
+        </span>
+      }
+    >
+      <thead>
+        <tr>
+          <th className={TH1}>Proiect</th>
+          <th className={`${TH} text-right`}>Nr.</th>
+          <th className={`${TH} text-left`}>Job</th>
+          <th className={`${TH} text-left`}>Lucrări</th>
+          <th className={`${TH} text-left`}>Partener</th>
+          <th className={`${TH} text-left`}>Data</th>
+          <th className={`${TH} text-right`}>Valoare</th>
+          <th className={`${TH} text-right`}>Rest</th>
+          <th className={`${TH} text-left`}>Stare</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={9} className="px-3 py-6 text-ink-3">
+              Nicio situație
+            </td>
+          </tr>
+        )}
+        {rows.map(({ s, r }) => {
+          const j = vm.jobs.get(s.jobId)!
+          const st = stareSit(s, r)
           return (
-            <button
-              key={j.id}
-              type="button"
-              onClick={() => go({ t: 'job', id: j.id })}
-              className={`grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10px] items-center gap-x-4 gap-y-2 border-b border-line-1 px-5 py-3.5 text-left transition-colors last:border-b-0 hover:bg-paper-1 ${cols}`}
-            >
-              <span className="col-span-3 min-w-0 md:col-span-1">
-                <b className="block truncate text-card font-semibold text-ink-1">{j.name}</b>
-                {(j.sub || j.gata) && (
-                  <span className="mt-1 flex flex-wrap gap-1.5">
-                    {j.sub && <Pill>{j.sub}</Pill>}
-                    {j.gata && <Pill tone="pos">Finalizat</Pill>}
-                  </span>
-                )}
-              </span>
-              <Bani label="Produs" v={c.produs} sub={<Sub x={c} party="client" wip />} />
-              {s ? <Bani label="Subcontractor" v={s.produs} sub={<Sub x={s} party="sub" wip />} /> : <Bani label="Subcontractor" v={0} />}
-              <Chev />
-            </button>
+            <tr key={s.id} onClick={() => deschide({ tip: 'sit', id: s.id })} className="group cursor-pointer hover:bg-paper-1 active:bg-paper-2">
+              <td className={`${TD} ${C1} font-medium text-ink-1`}>
+                <div className="max-w-[34vw] truncate md:max-w-[150px] xl:max-w-[240px]">{j.proiect}</div>
+              </td>
+              <td className={`${TD} ${R}`}>
+                <button type="button" className="font-semibold text-accent-ink hover:underline">
+                  {s.nr}
+                </button>
+              </td>
+              <td className={`${TD} text-ink-1`}>
+                <div className="max-w-[150px] truncate xl:max-w-[220px]">{j.name}</div>
+              </td>
+              <td className={`${TD} text-ink-2`} title={s.lucrari.map((l) => l.den).join('\n') || undefined}>
+                <div className="max-w-[150px] truncate xl:max-w-[300px]">{lucrariScurt(s) || NIL}</div>
+              </td>
+              <td className={`${TD} whitespace-nowrap`}>
+                <span className="block text-ink-1">{s.partener}</span>
+                <span className="block text-sub text-ink-3">{parteText(s.party)}</span>
+              </td>
+              <td className={`${TD} whitespace-nowrap tabular-nums text-ink-2`}>{zi(s.date)}</td>
+              <td className={`${TD} ${R} font-semibold text-ink-1`}>{lei2(s.val)}</td>
+              <td className={`${TD} ${R} ${r && r.rest > 0 ? 'font-semibold text-ink-1' : 'text-ink-3'}`}>{r ? lei2(r.rest) : '–'}</td>
+              <td className={`${TD} whitespace-nowrap`}>
+                <Pill tone={st.tone}>{st.text}</Pill>
+              </td>
+            </tr>
           )
         })}
-      </Card>
-    </>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td className={`${TF} sticky left-0`} colSpan={6}>
+            Total · {nSit(rows.length)}
+          </td>
+          <td className={`${TF} ${R}`}>{lei2(tVal)}</td>
+          <td className={`${TF} ${R}`}>{lei2(tRest)}</td>
+          <td className={TF} />
+        </tr>
+      </tfoot>
+    </Tabel>
   )
 }
 
-function Bani({ label, v, sub }: { label: string; v: number; sub?: ReactNode }) {
+// ── situația financiară cu un partener (ca în Excel) ─────────────────────
+
+/**
+ * Un rând pe situație: valoare, factură, ce s-a încasat sau plătit (cu
+ * documentele dedesubt), rest, vechime, stare. Jos, totalul.
+ */
+function Financiar({
+  vm,
+  party,
+  partener,
+  sits,
+  deschide,
+  go,
+  cuJob,
+  cuProiect,
+  action,
+}: Nav & {
+  party: Side
+  partener: string
+  sits: Sit[]
+  deschide: Deschide
+  cuJob?: boolean
+  cuProiect?: boolean
+  action?: ReactNode
+}) {
+  const cl = party === 'client'
+  const f = vm.fin(party, partener)
+  const rows = [...sits].sort((a, b) => a.date.localeCompare(b.date) || a.nr - b.nr).map((s) => ({ s, r: vm.row(s) }))
+  const cuCtr = rows.some((x) => x.s.contracte?.length)
+  const cuGar = rows.some((x) => (x.r?.gar ?? 0) > 0)
+  const sum = (g: (x: (typeof rows)[number]) => number) => r2(rows.reduce((a, x) => a + g(x), 0))
+  const inainte = 3 + (cuGar ? 1 : 0) + 1 // coloanele dinaintea banilor
+  const total = inainte + (cl ? 1 : 2) + 3
   return (
-    <span className="block min-w-0">
-      <span className="block text-meta text-ink-3 md:hidden">{label}</span>
-      <b className="block text-card font-semibold tabular-nums text-ink-1">{val(v)}</b>
-      {sub}
-    </span>
+    <Tabel
+      minW={cl ? 640 : 720}
+      titlu={
+        <>
+          Situație financiară ·{' '}
+          <button type="button" onClick={() => go({ t: 'partener', party, nume: partener })} className="text-accent-ink hover:underline">
+            {partener}
+          </button>
+        </>
+      }
+      action={action}
+      jos={
+        (f.tot.dedRamas > 0 || f.avans > 0) && (
+          <button
+            type="button"
+            onClick={() => go({ t: 'partener', party, nume: partener })}
+            className="flex w-full flex-wrap gap-x-5 border-t border-line-2 bg-warn-bg px-4 py-2 text-left text-row font-semibold text-ink-1 hover:underline"
+          >
+            {f.tot.dedRamas > 0 && <span>De dedus: {lei2(f.tot.dedRamas)} lei</span>}
+            {f.avans > 0 && <span>Avans: {lei2(f.avans)} lei</span>}
+          </button>
+        )
+      }
+    >
+      <thead>
+        <tr>
+          <th className={TH1}>Situație</th>
+          <th className={`${TH} text-left`}>Data</th>
+          <th className={`${TH} text-right`}>Valoare</th>
+          {cuGar && <th className={`${TH} text-right`}>Garanție</th>}
+          <th className={`${TH} text-left`}>Factură</th>
+          <th className={`${TH} text-right`}>{cl ? 'Încasat' : 'Plătit'}</th>
+          {!cl && <th className={`${TH} text-right`}>Dedus</th>}
+          <th className={`${TH} text-right`}>Rest</th>
+          <th className={`${TH} text-right`}>Zile</th>
+          <th className={`${TH} text-left`}>Stare</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={total} className="px-3 py-5 text-ink-3">
+              Nicio situație
+            </td>
+          </tr>
+        )}
+        {rows.map(({ s, r }) => {
+          const j = vm.jobs.get(s.jobId)!
+          const st = stareSit(s, r)
+          const zile = r && r.rest > 0 ? zileDe(s.facturaData ?? s.date) : null
+          return [
+            <tr key={s.id} onClick={() => deschide({ tip: 'sit', id: s.id })} className="group cursor-pointer hover:bg-paper-1 active:bg-paper-2">
+              <td className={`${TD} ${C1}`}>
+                <div className="max-w-[40vw] md:max-w-[300px]">
+                <button type="button" className="flex max-w-full text-left font-semibold text-ink-1 hover:underline">
+                  <span className="shrink-0 whitespace-pre text-accent-ink">S{s.nr}</span>
+                  {cuJob && <span className="truncate whitespace-pre"> · {j.name}</span>}
+                </button>
+                {cuProiect && <span className="block truncate text-sub text-ink-3">{j.proiect}</span>}
+                {cuCtr && !!s.contracte?.length && (
+                  <span className="block truncate text-sub text-ink-3">Contract {s.contracte.map(ctrScurt).join(', ')}</span>
+                )}
+                </div>
+              </td>
+              <td className={`${TD} whitespace-nowrap tabular-nums text-ink-2`}>{zi(s.date)}</td>
+              <td className={`${TD} ${R} font-semibold text-ink-1`}>{lei2(s.val)}</td>
+              {cuGar && <td className={`${TD} ${R} text-ink-2`}>{r?.gar ? lei2(r.gar) : '–'}</td>}
+              <td className={`${TD} whitespace-nowrap text-ink-2`}>
+                {s.facturaNr ? (
+                  <>
+                    <span className="text-ink-1">{s.facturaNr}</span>
+                    {s.facturaData && <span className="ml-1.5 tabular-nums text-ink-3">{zi(s.facturaData)}</span>}
+                  </>
+                ) : (
+                  '–'
+                )}
+              </td>
+              <td className={`${TD} ${R} text-ink-1`}>{r ? lei2(r.platit) : '–'}</td>
+              {!cl && <td className={`${TD} ${R} text-ink-1`}>{r ? lei2(r.dedus) : '–'}</td>}
+              <td className={`${TD} ${R} ${r && r.rest > 0 ? 'font-semibold text-ink-1' : 'text-ink-3'}`}>{r ? lei2(r.rest) : '–'}</td>
+              <td className={`${TD} ${R} ${zile !== null && zile > 30 ? 'font-semibold text-neg' : 'text-ink-2'}`}>{zile ?? '–'}</td>
+              <td className={`${TD} whitespace-nowrap`}>
+                <Pill tone={st.tone}>{st.text}</Pill>
+              </td>
+            </tr>,
+            ...(r?.din ?? []).map((d, i) => (
+              <tr key={`${s.id}-${i}`} className="group text-sub text-ink-3">
+                <td className={`${TD} ${C1} !py-1 pl-7`} colSpan={inainte}>
+                  ↳ {d.text}
+                  {d.camp === 'dedus' && ' · deducere'}
+                </td>
+                <td className={`${TD} ${R} !py-1`}>{d.camp === 'platit' ? lei2(d.v) : ''}</td>
+                {!cl && <td className={`${TD} ${R} !py-1`}>{d.camp === 'dedus' ? lei2(d.v) : ''}</td>}
+                <td className={`${TD} !py-1`} colSpan={3} />
+              </tr>
+            )),
+          ]
+        })}
+      </tbody>
+      {rows.length > 0 && (
+        <tfoot>
+          <tr>
+            <td className={`${TF} sticky left-0`} colSpan={2}>
+              Total
+            </td>
+            <td className={`${TF} ${R}`}>{lei2(sum((x) => x.s.val))}</td>
+            {cuGar && <td className={`${TF} ${R}`}>{lei2(sum((x) => x.r?.gar ?? 0))}</td>}
+            <td className={TF} />
+            <td className={`${TF} ${R}`}>{lei2(sum((x) => x.r?.platit ?? 0))}</td>
+            {!cl && <td className={`${TF} ${R}`}>{lei2(sum((x) => x.r?.dedus ?? 0))}</td>}
+            <td className={`${TF} ${R}`}>{lei2(sum((x) => x.r?.rest ?? 0))}</td>
+            <td className={TF} colSpan={2} />
+          </tr>
+        </tfoot>
+      )}
+    </Tabel>
   )
 }
 
-// ── stratul 3: jobul ─────────────────────────────────────────────────────
+// ── proiectul ────────────────────────────────────────────────────────────
 
-function Job({
-  id,
+function Proiect({
+  p,
+  view,
   vm,
   go,
   ore,
   deschide,
   reload,
-}: Nav & { id: string; ore: number; deschide: (f: FisaState) => void; reload: () => Promise<void> }) {
-  const j = vm.jobs.get(id)!
+}: Nav & {
+  p: ProjectWithKpis
+  view: Extract<View, { t: 'proiect' }>
+  ore: Record<string, number>
+  deschide: Deschide
+  reload: () => Promise<void>
+}) {
+  const ids = p.jobs.map((j) => j.id)
+  const idSet = new Set(ids)
+  const t = vm.total(ids)
+  const jobs = ids.map((id) => vm.jobs.get(id)).filter((j): j is JobInfo => !!j)
+  const sel = view.job ? vm.jobs.get(view.job) : undefined
+  const aleProiectului = vm.sits.filter((s) => idSet.has(s.jobId))
+  const client = jobs[0]?.client ?? p.name
+  const subs = [...new Map(aleProiectului.filter((s) => s.party === 'sub').map((s) => [s.partener.trim().toLowerCase(), s.partener])).values()]
+  const warn = (x: number, text: string) => x > 0 && <span className="text-warn-pill">{compact(x)} {text}</span>
+  const alege = (id: string) => go({ t: 'proiect', id: p.id, job: id, full: view.full })
+
+  const panou = sel && (
+    <JobPanel
+      j={sel}
+      vm={vm}
+      go={go}
+      ore={ore[sel.id] ?? 0}
+      deschide={deschide}
+      reload={reload}
+      full={!!view.full}
+      setFull={(full) => go({ t: 'proiect', id: p.id, job: sel.id, full })}
+      inchide={() => go({ t: 'proiect', id: p.id })}
+    />
+  )
+
   return (
     <>
-      <PageHeader
-        title={j.name}
-        back={<BackLink label={j.proiect} onClick={() => go({ t: 'proiect', id: j.projectId })} />}
-        pill={
-          (j.gata || ore > 0) && (
-            <span className="flex flex-wrap gap-1.5">
-              {j.gata && <Pill tone="pos">Finalizat</Pill>}
-              {ore > 0 && <Pill>{num(ore)} ore manoperă proprie</Pill>}
-            </span>
-          )
-        }
-      />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Parte id={id} party="client" vm={vm} go={go} deschide={deschide} reload={reload} />
-        {j.sub || vm.cifre(id, 'sub') ? (
-          <Parte id={id} party="sub" vm={vm} go={go} deschide={deschide} reload={reload} />
-        ) : (
-          <div className="flex min-h-[120px] items-center justify-center rounded-card border border-dashed border-line-3 text-row font-semibold text-ink-3">
-            Fără subcontractor
+      <PageHeader title={titlu(p)} back={<BackLink label="Situații" onClick={() => go({ t: 'top' })} />} />
+      {!(sel && view.full) && (
+        <Card className={sel ? 'hidden lg:block' : ''}>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+            <Cifra label="Produs" sub={warn(t.client.wip, 'în lucru')}>
+              {val(t.client.produs)}
+            </Cifra>
+            <Cifra label="Subcontractori" sub={warn(t.sub.wip, 'în lucru')}>
+              {val(t.sub.produs)}
+            </Cifra>
+            <Cifra
+              label="De încasat"
+              sub={
+                <>
+                  {t.client.n > 0 && nSit(t.client.n)}
+                  {t.client.deFacturat > 0 && <> · {warn(t.client.deFacturat, 'de facturat')}</>}
+                </>
+              }
+            >
+              {k(t.client.rest)}
+            </Cifra>
+            <Cifra label="De plătit" sub={t.sub.n > 0 && nSit(t.sub.n)}>
+              {k(t.sub.rest)}
+            </Cifra>
           </div>
-        )}
-      </div>
+        </Card>
+      )}
+
+      {!sel ? (
+        <>
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {jobs.map((j) => (
+              <JobBloc key={j.id} j={j} vm={vm} onClick={() => alege(j.id)} />
+            ))}
+          </div>
+          <div className="mt-4 space-y-4">
+            <Financiar vm={vm} go={go} party="client" partener={client} sits={aleProiectului.filter((s) => s.party === 'client')} deschide={deschide} cuJob />
+            {subs.map((nume) => (
+              <Financiar
+                key={nume}
+                vm={vm}
+                go={go}
+                party="sub"
+                partener={nume}
+                sits={aleProiectului.filter((s) => s.party === 'sub' && s.partener.trim().toLowerCase() === nume.trim().toLowerCase())}
+                deschide={deschide}
+                cuJob
+              />
+            ))}
+          </div>
+        </>
+      ) : view.full ? (
+        panou
+      ) : (
+        <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] xl:gap-5">
+          <nav aria-label="Joburi" className="hidden overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1 lg:sticky lg:top-4 lg:block">
+            {jobs.map((j) => {
+              const c = vm.cifre(j.id, 'client')!
+              const s = vm.cifre(j.id, 'sub')
+              const on = j.id === sel.id
+              return (
+                <button
+                  key={j.id}
+                  type="button"
+                  aria-current={on}
+                  onClick={() => alege(j.id)}
+                  className={`block w-full border-b border-l-[3px] border-b-line-1 px-3 py-2.5 text-left last:border-b-0 active:bg-paper-2 ${
+                    on ? 'border-l-accent bg-accent-soft' : 'border-l-transparent hover:bg-paper-1'
+                  }`}
+                >
+                  <b className="block truncate text-row font-semibold text-ink-1">{j.name}</b>
+                  <span className={`mt-0.5 block text-sub tabular-nums ${on ? 'text-ink-2' : 'text-ink-3'}`}>
+                    {compact(c.produs)} produs{s ? ` · ${compact(s.produs)} sub.` : ''}
+                    {c.wip > 0 && <span className={on ? 'font-semibold' : 'text-warn-pill'}> · {compact(c.wip)} în lucru</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+          {panou}
+        </div>
+      )}
     </>
   )
 }
 
-function Parte({
-  id,
-  party,
-  vm,
-  go,
-  deschide,
-  reload,
-}: Nav & { id: string; party: Side; deschide: (f: FisaState) => void; reload: () => Promise<void> }) {
-  const j = vm.jobs.get(id)!
-  const x = vm.cifre(id, party)!
-  const cl = party === 'client'
-  const nume = cl ? j.client : (j.sub ?? 'Subcontractor')
-  const sits = vm.sits.filter((s) => s.jobId === id && s.party === party).sort((a, b) => a.nr - b.nr)
-  const gol = !x.contract && !x.produs
-  const row = 'grid grid-cols-[minmax(0,1fr)_72px_92px_8px] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_84px_110px_86px_8px]'
+/** Blocul unui job pe pagina proiectului: produs, subcontractor, în lucru. */
+function JobBloc({ j, vm, onClick }: { j: JobInfo; vm: SitVM; onClick: () => void }) {
+  const c = vm.cifre(j.id, 'client')!
+  const s = vm.cifre(j.id, 'sub')
   return (
-    <Card>
-      <p className="text-sub text-ink-3">
-        {parteText(party)} ·{' '}
-        <button type="button" onClick={() => go({ t: 'partener', party, nume })} className="font-semibold text-accent-ink hover:underline">
-          {nume}
-        </button>
-      </p>
-      {gol ? (
-        <p className="mt-2 text-[30px] font-bold text-ink-4">–</p>
-      ) : (
-        <>
-          <p className="mt-2 text-[30px] font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-ink-1">
-            {lei2(x.produs)}
-            <span className="ml-1.5 text-row font-medium tracking-normal text-ink-3">lei produs</span>
-          </p>
-          <div className="mt-3">
-            <Bara x={x} />
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-3 text-row">
-            <Tri t="Contract" v={x.contract ? lei2(x.contract) : '–'} />
-            <Tri t="Măsurat" v={lei2(x.masurat)} />
-            <Tri t="În lucru" v={lei2(x.wip)} warn={x.wip > 0} />
-          </dl>
-        </>
-      )}
-      {sits.length > 0 && (
-        <div className="mt-4">
-          <div className={`${row} border-b border-line-1 pb-2 ${TH}`}>
-            <span>Situație</span>
-            <span>Data</span>
-            <span className="text-right">Valoare</span>
-            <span className="hidden sm:block" />
-            <span />
-          </div>
-          {sits.map((s) => {
-            const st = stareSit(s, vm.row(s))
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => deschide({ tip: 'sit', id: s.id })}
-                className={`${row} -mx-2 w-[calc(100%+16px)] rounded-chip border-b border-line-1 px-2 py-2.5 text-left text-row transition-colors last:border-b-0 hover:bg-paper-1`}
-              >
-                <b className="truncate font-semibold text-ink-1">Situația {s.nr}</b>
-                <span className="tabular-nums text-ink-2">{zi(s.date)}</span>
-                <span className="flex flex-col items-end gap-1 sm:contents">
-                  <span className="text-right font-semibold tabular-nums text-ink-1">{lei2(s.val)}</span>
-                  <span className="text-right">
-                    <Pill tone={st.tone}>{st.text}</Pill>
-                  </span>
-                </span>
-                <Chev />
-              </button>
-            )
-          })}
-        </div>
-      )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <Garantie key={vm.gar(id, party)} jobId={id} party={party} pct={vm.gar(id, party)} reload={reload} />
-        {x.wip > 0 ? (
-          <PrimaryButton onClick={() => deschide({ tip: 'nou', jobId: id, party })}>Situație nouă</PrimaryButton>
-        ) : (
-          <GhostButton onClick={() => deschide({ tip: 'nou', jobId: id, party })}>Situație nouă</GhostButton>
-        )}
+    <Card onClick={onClick}>
+      <h3 className="truncate text-card font-semibold text-ink-1">{j.name}</h3>
+      <div className="mt-1 flex min-h-[22px] flex-wrap gap-1.5">
+        {j.sub && <Pill>{j.sub}</Pill>}
+        {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        <Celula label="Produs" sub={<Sub x={c} party="client" />}>
+          {val(c.produs)}
+        </Celula>
+        <Celula label="Subcontractor" sub={s ? <Sub x={s} party="sub" /> : undefined}>
+          {s ? val(s.produs) : NIL}
+        </Celula>
+        <Celula
+          label="În lucru"
+          sub={
+            <span className="mt-0.5 block min-h-[17px] text-sub text-ink-3 tabular-nums">{s && s.wip > 0 ? `${compact(s.wip)} la sub.` : ''}</span>
+          }
+        >
+          {c.wip > 0 ? <span className="text-warn-pill">{k(c.wip)}</span> : <span className="text-ink-3">0 lei</span>}
+        </Celula>
+      </div>
+      <div className="mt-3">
+        <Bara x={c} />
       </div>
     </Card>
   )
 }
 
-function Tri({ t, v, warn }: { t: string; v: string; warn?: boolean }) {
+// ── jobul: tot ce ține de el, într-un panou ──────────────────────────────
+
+function JobPanel({
+  j,
+  vm,
+  go,
+  ore,
+  deschide,
+  reload,
+  full,
+  setFull,
+  inchide,
+}: Nav & {
+  j: JobInfo
+  ore: number
+  deschide: Deschide
+  reload: () => Promise<void>
+  full: boolean
+  setFull: (f: boolean) => void
+  inchide: () => void
+}) {
+  const [parte, setParte] = useState<Side>('client')
+  const sub = vm.cifre(j.id, 'sub')
+  const parti: Side[] = sub ? ['client', 'sub'] : ['client']
+  const side: Side = sub ? parte : 'client'
+  const ale = (party: Side) => vm.sits.filter((s) => s.jobId === j.id && s.party === party)
+  const nou = (party: Side) => deschide({ tip: 'nou', jobId: j.id, party })
   return (
-    <div className="min-w-0">
-      <dt className="text-sub text-ink-3">{t}</dt>
-      <dd className={`mt-0.5 truncate font-semibold tabular-nums ${warn ? 'text-warn' : 'text-ink-1'}`}>{v}</dd>
+    <div className="min-w-0 space-y-4">
+      <section className="overflow-hidden rounded-card border border-line-2 bg-paper-0 shadow-e1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-2 px-4 py-3">
+          <h2 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.015em] text-ink-1">{j.name}</h2>
+          {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
+          {ore > 0 && <Pill>{num(ore)} ore manoperă proprie</Pill>}
+          <span className="flex-1" />
+          <span className="hidden lg:block">
+            <GhostButton onClick={() => setFull(!full)}>{full ? 'Restrânge' : 'Extinde'}</GhostButton>
+          </span>
+          <GhostButton onClick={inchide}>✕ Închide</GhostButton>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-row" style={{ minWidth: 660 }}>
+            <thead>
+              <tr>
+                <th className={TH1}>Parte</th>
+                <th className={`${TH} text-right`}>Contract</th>
+                <th className={`${TH} text-right`}>Produs</th>
+                <th className={`${TH} text-right`}>Măsurat</th>
+                <th className={`${TH} text-right`}>În lucru</th>
+                <th className={`${TH} text-right`}>Fără factură</th>
+                <th className={`${TH} text-right`}>Rest</th>
+                <th className={`${TH} text-right`}>Garanție</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parti.map((party) => {
+                const x = vm.cifre(j.id, party)!
+                const nume = numeParte(j, party)
+                return (
+                  <tr key={party} className="group">
+                    <td className={`${TD} ${C1} whitespace-nowrap`}>
+                      <span className="block text-sub text-ink-3">{parteText(party)}</span>
+                      <button type="button" onClick={() => go({ t: 'partener', party, nume })} className="font-semibold text-accent-ink hover:underline">
+                        {nume}
+                      </button>
+                    </td>
+                    <td className={`${TD} ${R} text-ink-2`}>{x.contract ? lei2(x.contract) : '–'}</td>
+                    <td className={`${TD} ${R} font-semibold text-ink-1`}>{lei2(x.produs)}</td>
+                    <td className={`${TD} ${R} text-ink-1`}>{lei2(x.masurat)}</td>
+                    <td className={`${TD} ${R} ${x.wip > 0 ? 'font-semibold text-warn-pill' : 'text-ink-3'}`}>{lei2(x.wip)}</td>
+                    <td className={`${TD} ${R} ${x.deFacturat > 0 ? 'font-semibold text-warn-pill' : 'text-ink-3'}`}>{lei2(x.deFacturat)}</td>
+                    <td className={`${TD} ${R} ${x.rest > 0 ? 'font-semibold text-ink-1' : 'text-ink-3'}`}>{lei2(x.rest)}</td>
+                    <td className={`${TD} text-right`}>
+                      <Garantie key={vm.gar(j.id, party)} jobId={j.id} party={party} pct={vm.gar(j.id, party)} reload={reload} />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {parti.map((party) => (
+        <Financiar
+          key={party}
+          vm={vm}
+          go={go}
+          party={party}
+          partener={numeParte(j, party)}
+          sits={ale(party)}
+          deschide={deschide}
+          action={
+            (vm.cifre(j.id, party)?.wip ?? 0) > 0 ? (
+              <PrimaryButton onClick={() => nou(party)}>Situație nouă</PrimaryButton>
+            ) : (
+              <GhostButton onClick={() => nou(party)}>Situație nouă</GhostButton>
+            )
+          }
+        />
+      ))}
+
+      {j.s && (
+        <Matrice
+          j={j}
+          side={side}
+          vm={vm}
+          deschide={deschide}
+          action={
+            sub && (
+              <SegmentedControl<Side>
+                value={side}
+                onChange={setParte}
+                options={[
+                  { value: 'client', label: `Beneficiar · ${j.client}` },
+                  { value: 'sub', label: `Subcontractor · ${numeParte(j, 'sub')}` },
+                ]}
+              />
+            )
+          }
+        />
+      )}
     </div>
+  )
+}
+
+/** Cantitățile jobului, pe situații: contract, fiecare situație, cumulat, rest, executat, în lucru. */
+function Matrice({ j, side, vm, deschide, action }: { j: JobInfo; side: Side; vm: SitVM; deschide: Deschide; action: ReactNode }) {
+  const s = j.s!
+  const M = masOf(s, side)
+  const x = vm.cifre(j.id, side)!
+  const stari = new Map(vm.sits.filter((z) => z.jobId === j.id && z.party === side).map((z) => [z.id, z]))
+  const linii = [
+    ...linesOf(s, side).map((l) => ({
+      id: l.id,
+      adit: false,
+      den: l.sub ? `${l.short} · ${l.sub}` : l.short,
+      um: l.um,
+      pret: l.pret[side],
+      contract: l.cant,
+      cum: masCum(s, side, l.id),
+      exec: l.liber ? null : s.earned(side, l.id),
+    })),
+    ...(side === 'client'
+      ? s.adit.map((a) => ({ id: a.id, adit: true, den: a.label, um: a.um, pret: a.pu, contract: a.cant, cum: masAditCum(s, a.id), exec: s.aditExec(a.id) as number | null }))
+      : []),
+  ]
+  const ctr = contract(s, side)
+  const q = (v: number) => (v ? cant(v) : <span className="text-ink-4">·</span>)
+  return (
+    <Tabel titlu="Cantități pe situații" action={action} minW={640 + M.length * 76}>
+      <thead>
+        <tr>
+          <th className={TH1}>{s.colLabel}</th>
+          <th className={`${TH} text-left`}>UM</th>
+          <th className={`${TH} text-right`}>Preț</th>
+          <th className={`${TH} text-right`}>Contract</th>
+          {M.map((m) => (
+            <th key={m.id} className={`${TH} text-right`}>
+              <button type="button" onClick={() => deschide({ tip: 'sit', id: m.id })} className="font-semibold text-accent-ink hover:underline">
+                S{m.nr}
+              </button>
+              <span className="block font-medium normal-case tracking-normal tabular-nums">
+                {zi(m.date_to).slice(0, 5)}
+                {stari.get(m.id)?.stare !== 'semnata' && ' · ciornă'}
+              </span>
+            </th>
+          ))}
+          <th className={`${TH} text-right`}>Cumulat</th>
+          <th className={`${TH} text-right`}>Rest</th>
+          <th className={`${TH} text-right`}>Executat</th>
+          <th className={`${TH} text-right`}>În lucru</th>
+        </tr>
+      </thead>
+      <tbody>
+        {linii.map((l) => {
+          const wip = l.exec === null ? null : s.rq(Math.max(0, l.exec - l.cum))
+          return (
+            <tr key={`${l.adit ? 'a' : 'l'}${l.id}`} className="group hover:bg-paper-1">
+              <td className={`${TD} ${C1} text-ink-1`}>
+                <div className="w-[38vw] md:w-[230px] xl:w-[300px]">
+                  {l.den}
+                  {l.adit && <span className="ml-1.5 text-sub text-ink-3">adițional</span>}
+                </div>
+              </td>
+              <td className={`${TD} text-ink-3`}>{l.um}</td>
+              <td className={`${TD} ${R} text-ink-2`}>{lei2(l.pret)}</td>
+              <td className={`${TD} ${R} text-ink-2`}>{cant(l.contract)}</td>
+              {M.map((m) => (
+                <td key={m.id} className={`${TD} ${R} text-ink-1`}>
+                  {q((l.adit ? m.adit[l.id] : m.lines[l.id]) ?? 0)}
+                </td>
+              ))}
+              <td className={`${TD} ${R} font-semibold text-ink-1`}>{cant(l.cum)}</td>
+              <td className={`${TD} ${R} text-ink-2`}>{cant(s.rq(l.contract - l.cum))}</td>
+              <td className={`${TD} ${R} text-ink-2`}>{l.exec === null ? '–' : cant(l.exec)}</td>
+              <td className={`${TD} ${R} ${wip ? 'font-semibold text-warn-pill' : 'text-ink-3'}`}>{wip === null ? '–' : cant(wip)}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td className={`${TF} sticky left-0`} colSpan={3}>
+            Valoare (lei, fără TVA)
+          </td>
+          <td className={`${TF} ${R}`}>{lei2(ctr)}</td>
+          {M.map((m) => (
+            <td key={m.id} className={`${TF} ${R}`}>
+              {lei2(valMas(s, side, m))}
+            </td>
+          ))}
+          <td className={`${TF} ${R}`}>{lei2(x.masurat)}</td>
+          <td className={`${TF} ${R}`}>{lei2(r2(ctr - x.masurat))}</td>
+          <td className={`${TF} ${R}`}>{lei2(valEarned(s, side))}</td>
+          <td className={`${TF} ${R} ${x.wip > 0 ? 'text-warn-pill' : ''}`}>{lei2(x.wip)}</td>
+        </tr>
+      </tfoot>
+    </Tabel>
   )
 }
 
 /** Garanția de bună execuție, procent pe job și parte. 0 unde nu e. */
 function Garantie({ jobId, party, pct, reload }: { jobId: string; party: Side; pct: number; reload: () => Promise<void> }) {
   const [v, setV] = useState(String(pct).replace('.', ','))
+  const [err, setErr] = useState(false)
   async function salveaza() {
-    const n = Math.min(100, Math.max(0, toNum(v) || 0))
+    const n = toNum(v) || 0
+    if (n < 0 || n > 100) return setErr(true)
     if (n === pct) return
     try {
       await setGarantie(jobId, party, n)
@@ -601,44 +1092,53 @@ function Garantie({ jobId, party, pct, reload }: { jobId: string; party: Side; p
     }
   }
   return (
-    <label className="flex items-center gap-1.5 text-sub text-ink-3">
-      Garanție
-      <input
-        inputMode="decimal"
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={() => void salveaza()}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        className="w-[52px] rounded-chip border border-line-2 bg-paper-0 px-2 py-1 text-right text-row tabular-nums text-ink-1 outline-none focus:border-accent"
-      />
-      %
-    </label>
+    <span className="inline-flex flex-col items-end">
+      <span className="inline-flex items-center gap-1 text-ink-3">
+        <input
+          inputMode="decimal"
+          aria-label="Garanție, procent"
+          aria-invalid={err}
+          value={v}
+          onChange={(e) => {
+            setV(e.target.value)
+            setErr(false)
+          }}
+          onBlur={() => void salveaza()}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          className={`w-[52px] rounded-chip border bg-paper-0 px-2 py-1 text-right text-row tabular-nums text-ink-1 outline-none focus:border-accent ${
+            err ? 'border-neg' : 'border-line-3'
+          }`}
+        />
+        %
+      </span>
+      {err && (
+        <span role="alert" className="text-sub text-neg">
+          între 0 și 100
+        </span>
+      )}
+    </span>
   )
 }
 
-// ── partenerul ───────────────────────────────────────────────────────────
+// ── partenerul: situația financiară întreagă ─────────────────────────────
 
 function PartenerPage({
   party,
   nume,
   vm,
   go,
-  tab: tabIn,
-  setTab,
   deschide,
   reload,
-}: Nav & {
-  party: Side
-  nume: string
-  tab: PTab
-  setTab: (t: PTab) => void
-  deschide: (f: FisaState) => void
-  reload: () => Promise<void>
-}) {
+}: Nav & { party: Side; nume: string; deschide: Deschide; reload: () => Promise<void> }) {
   const f = vm.fin(party, nume)
   const cl = party === 'client'
-  const tab = cl && tabIn === 'ded' ? 'sit' : tabIn
-  const warn = (t: string | false) => t && <span className="text-warn">{t}</span>
+  const key = nume.trim().toLowerCase()
+  const sits = vm.sits.filter((s) => s.party === party && s.partener.trim().toLowerCase() === key)
+  const warn = (t: string | false) => t && <span className="text-warn-pill">{t}</span>
+  const sterge = (id: string) =>
+    void stergeMiscare(id)
+      .then(reload)
+      .catch((e) => toast(mesaj(e)))
   return (
     <>
       <PageHeader title={nume} pill={parteText(party)} back={<BackLink label="Situații" onClick={() => go({ t: 'top' })} />} />
@@ -660,83 +1160,96 @@ function PartenerPage({
           </Cifra>
         </div>
       </Card>
-      <div className="mb-4 mt-6 flex flex-wrap items-center gap-2">
-        <div className="max-w-full overflow-x-auto">
-          <SegmentedControl
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'sit' as PTab, label: `Situații · ${f.rows.length}` },
-              { value: 'plati' as PTab, label: `${cl ? 'Încasări' : 'Plăți'} · ${f.plati.length}` },
-              ...(cl ? [] : [{ value: 'ded' as PTab, label: `Deduceri · ${f.ded.length}` }]),
-            ]}
+      <div className="mt-4 space-y-4">
+        <Financiar vm={vm} go={go} party={party} partener={nume} sits={sits} deschide={deschide} cuJob cuProiect />
+        <div className={`grid grid-cols-1 items-start gap-4 ${cl ? '' : 'xl:grid-cols-2'}`}>
+          <Miscari
+            titlu={cl ? 'Încasări' : 'Plăți'}
+            cap="Document"
+            gol={cl ? 'Nicio încasare' : 'Nicio plată'}
+            rows={f.plati.map((m) => ({ id: m.id, data: m.data, text: m.document ?? '', suma: m.suma }))}
+            sterge={sterge}
+            action={<PrimaryButton onClick={() => deschide({ tip: 'plata', party, partener: nume })}>{cl ? 'Încasare nouă' : 'Plată nouă'}</PrimaryButton>}
           />
+          {!cl && (
+            <Miscari
+              titlu="Deduceri"
+              cap="Motiv"
+              gol="Nicio deducere"
+              rows={f.ded.map((m) => ({ id: m.id, data: m.data, text: m.document ?? '', suma: m.suma, ramas: m.ramas }))}
+              cuRamas
+              sterge={sterge}
+              action={<GhostButton onClick={() => deschide({ tip: 'ded', partener: nume })}>Deducere nouă</GhostButton>}
+            />
+          )}
         </div>
-        <span className="flex-1" />
-        {!cl && <GhostButton onClick={() => deschide({ tip: 'ded', partener: nume })}>Deducere nouă</GhostButton>}
-        <PrimaryButton onClick={() => deschide({ tip: 'plata', party, partener: nume })}>{cl ? 'Încasare nouă' : 'Plată nouă'}</PrimaryButton>
       </div>
-      {tab === 'sit' ? (
-        <SitTabel vm={vm} sits={f.rows} deschide={deschide} rest={cl ? 'Rest de încasat' : 'Rest de plată'} />
-      ) : (
-        <Miscari
-          cap={tab === 'plati' ? ['Data', 'Document', 'Sumă'] : ['Data', 'Motiv', 'Sumă', 'De dedus']}
-          gol={tab === 'plati' ? (cl ? 'Nicio încasare' : 'Nicio plată') : 'Nicio deducere'}
-          sterge={(id) =>
-            void stergeMiscare(id)
-              .then(reload)
-              .catch((e) => toast(mesaj(e)))
-          }
-          rows={(tab === 'plati' ? f.plati : f.ded).map((m) => ({
-            id: m.id,
-            data: zi(m.data),
-            text: m.document ?? '',
-            suma: m.suma,
-            ramas: 'ramas' in m ? (m.ramas as number) : undefined,
-          }))}
-        />
-      )}
     </>
   )
 }
 
 function Miscari({
+  titlu,
   cap,
   gol,
   rows,
+  cuRamas,
   sterge,
+  action,
 }: {
-  cap: string[]
+  titlu: string
+  cap: string
   gol: string
-  sterge: (id: string) => void
   rows: { id: string; data: string; text: string; suma: number; ramas?: number }[]
+  cuRamas?: boolean
+  sterge: (id: string) => void
+  action: ReactNode
 }) {
-  const cuRamas = cap.length === 4
-  const grid = `grid items-center gap-x-4 px-5 ${cuRamas ? 'grid-cols-[70px_minmax(0,1fr)_auto_auto_28px] md:grid-cols-[90px_minmax(0,1fr)_120px_120px_64px]' : 'grid-cols-[70px_minmax(0,1fr)_auto_28px] md:grid-cols-[90px_minmax(0,1fr)_120px_64px]'}`
+  const tot = r2(rows.reduce((a, m) => a + m.suma, 0))
+  const ramas = r2(rows.reduce((a, m) => a + (m.ramas ?? 0), 0))
   return (
-    <Card className="!p-0 overflow-hidden">
-      <div className={`${grid} border-b border-line-1 py-2.5 ${TH}`}>
-        {cap.map((c, i) => (
-          <span key={c} className={i >= 2 ? 'text-right' : ''}>
-            {c}
-          </span>
+    <Tabel titlu={`${titlu} · ${rows.length}`} action={action} minW={cuRamas ? 520 : 420}>
+      <thead>
+        <tr>
+          <th className={TH1}>Data</th>
+          <th className={`${TH} text-left`}>{cap}</th>
+          <th className={`${TH} text-right`}>Sumă</th>
+          {cuRamas && <th className={`${TH} text-right`}>De dedus</th>}
+          <th className={TH} />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={cuRamas ? 5 : 4} className="px-3 py-5 text-ink-3">
+              {gol}
+            </td>
+          </tr>
+        )}
+        {rows.map((m) => (
+          <tr key={m.id} className="group hover:bg-paper-1">
+            <td className={`${TD} ${C1} whitespace-nowrap tabular-nums text-ink-2`}>{zi(m.data)}</td>
+            <td className={`${TD} text-ink-1`}>{m.text}</td>
+            <td className={`${TD} ${R} ${cuRamas ? 'text-ink-2' : 'font-semibold text-ink-1'}`}>{lei2(m.suma)}</td>
+            {cuRamas && <td className={`${TD} ${R} font-semibold ${m.ramas ? 'text-warn-pill' : 'text-ink-3'}`}>{lei2(m.ramas ?? 0)}</td>}
+            <td className={`${TD} !py-1 text-right`}>
+              <DangerButton label="✕" armedLabel="Sigur?" onConfirmed={() => sterge(m.id)} className="!px-2 !py-1" />
+            </td>
+          </tr>
         ))}
-        <span />
-      </div>
-      {rows.length === 0 && <p className="px-5 py-6 text-row text-ink-3">{gol}</p>}
-      {rows.map((m) => (
-        <div key={m.id} className={`${grid} border-b border-line-1 py-2 text-row last:border-b-0`}>
-          <span className="tabular-nums text-ink-2">{m.data}</span>
-          <span className="min-w-0 truncate text-ink-1">{m.text}</span>
-          <span className={`text-right tabular-nums ${cuRamas ? 'text-ink-2' : 'font-semibold text-ink-1'}`}>{lei2(m.suma)}</span>
-          {cuRamas && (
-            <span className={`text-right font-semibold tabular-nums ${m.ramas ? 'text-warn' : 'text-ink-4'}`}>{lei2(m.ramas ?? 0)}</span>
-          )}
-          <span className="flex justify-end">
-            <DangerButton label="✕" armedLabel="Șterge" onConfirmed={() => sterge(m.id)} className="!px-2 !py-1" />
-          </span>
-        </div>
-      ))}
-    </Card>
+      </tbody>
+      {rows.length > 0 && (
+        <tfoot>
+          <tr>
+            <td className={`${TF} sticky left-0`} colSpan={2}>
+              Total
+            </td>
+            <td className={`${TF} ${R}`}>{lei2(tot)}</td>
+            {cuRamas && <td className={`${TF} ${R} ${ramas > 0 ? 'text-warn-pill' : ''}`}>{lei2(ramas)}</td>}
+            <td className={TF} />
+          </tr>
+        </tfoot>
+      )}
+    </Tabel>
   )
 }

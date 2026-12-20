@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aduna, cifre, fin, stareSit, type Alocare, type Miscare, type Sit } from './sitfin'
+import { aduna, cifre, fin, stadiu, stareSit, type Alocare, type Miscare, type Sit } from './sitfin'
 
 // Cifrele din „Situație financiară Rofcons - Geomil" (Excelul lui Alex, dec. 2026).
 const sit = (id: string, partener: string, date: string, val: number, o: Partial<Sit> = {}): Sit => ({
@@ -108,7 +108,12 @@ describe('fin · contul unui partener', () => {
   it('beneficiarul are aceleași reguli, cu alte cuvinte', () => {
     const S = [sit('c', 'ADC', '2026-10-30', 20000, { party: 'client' })]
     const f = fin('client', 'ADC', S, [], [])
-    expect(stareSit(S[0], f.rows[0])).toEqual({ text: 'Neîncasat', tone: 'neg' })
+    expect(stareSit(S[0], f.rows[0])).toEqual({ text: 'De facturat', tone: 'info' })
+    const cuFactura = { ...S[0], facturaNr: 'SOC 12' }
+    expect(stareSit(cuFactura, f.rows[0])).toEqual({ text: 'Neîncasat', tone: 'neg' })
+    expect(stadiu(S[0], f.rows[0])).toBe('semnata')
+    expect(stadiu(cuFactura, f.rows[0])).toBe('facturata')
+    expect(stadiu(S[0], undefined)).toBe('ciorna')
     expect(fin('sub', 'ADC', S, [], []).rows).toHaveLength(0)
   })
 })
@@ -117,7 +122,7 @@ describe('cifre · jobul pe o parte', () => {
   it('ce e măsurat se consideră produs: În lucru nu e niciodată negativ', () => {
     const f = fin('sub', 'Geomil Forte', GEOMIL, GEOMIL_MV, [])
     const c = cifre({ contract: 177660.75, produs: 98259.18 }, GEOMIL, f.rows)
-    expect(c).toEqual({ contract: 177660.75, produs: 112556.15, masurat: 112556.15, wip: 0, sem: 112556.15, rest: 2766.1, n: 1 })
+    expect(c).toEqual({ contract: 177660.75, produs: 112556.15, masurat: 112556.15, wip: 0, sem: 112556.15, rest: 2766.1, n: 1, deFacturat: 4398.75 })
   })
 
   it('În lucru = produs minus măsurat; totalurile se adună', () => {

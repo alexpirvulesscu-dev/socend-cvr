@@ -6,6 +6,7 @@
 //    ce rămâne dintr-o PLATĂ acoperă singur situațiile cele mai vechi, iar ce
 //    rămâne peste toate e avans;
 //  · o DEDUCERE nealocată nu se scade singură: stă „de dedus" până o aplică omul;
+//  · o situație semnată fără factură e „de facturat" (la subcontractor: „nefacturat");
 //  · ce e deja măsurat se consideră produs, chiar dacă trackerul nu e la zi,
 //    deci „În lucru" = Produs − Măsurat nu e niciodată negativ.
 import type { Measurement, Side } from './fundatii'
@@ -37,6 +38,11 @@ export interface Sit {
   stare: Stare
   lucrari: Lucrare[]
   text: string | null
+  /** factura situației; fără număr = încă nefacturată */
+  facturaNr?: string | null
+  facturaData?: string | null
+  /** contractele subcontractorului pe care le atinge */
+  contracte?: string[]
 }
 
 export interface Miscare {
@@ -162,7 +168,7 @@ export function fin(
   }
 }
 
-export type TonBani = 'pos' | 'warn' | 'neg' | 'neutral'
+export type TonBani = 'pos' | 'warn' | 'neg' | 'info' | 'neutral'
 
 /** Starea unei situații. O pune aplicația, din bani; omul doar semnează. */
 export function stareSit(s: Sit, r: FinRow | undefined): { text: string; tone: TonBani } {
@@ -170,7 +176,16 @@ export function stareSit(s: Sit, r: FinRow | undefined): { text: string; tone: T
   const cl = s.party === 'client'
   if (r.rest <= 0) return { text: cl ? 'Încasat' : 'Plătit', tone: 'pos' }
   if (r.platit + r.dedus > 0) return { text: 'Parțial', tone: 'warn' }
+  if (!s.facturaNr) return { text: cl ? 'De facturat' : 'Nefacturat', tone: 'info' }
   return { text: cl ? 'Neîncasat' : 'Neplătit', tone: 'neg' }
+}
+
+/** Unde a ajuns o situație: ciornă → semnată → facturată → plătită (încasată). */
+export type Stadiu = 'ciorna' | 'semnata' | 'facturata' | 'platita'
+export function stadiu(s: Sit, r: FinRow | undefined): Stadiu {
+  if (s.stare !== 'semnata' || !r) return 'ciorna'
+  if (r.rest <= 0) return 'platita'
+  return s.facturaNr ? 'facturata' : 'semnata'
 }
 
 /** Cifrele unui job pe o parte. Aceleași la orice nivel; în sus doar se adună. */
@@ -186,9 +201,11 @@ export interface Cifre {
   rest: number
   /** câte situații mai au rest */
   n: number
+  /** semnat, cu rest, dar fără factură */
+  deFacturat: number
 }
 
-export const ZERO: Cifre = { contract: 0, produs: 0, masurat: 0, wip: 0, sem: 0, rest: 0, n: 0 }
+export const ZERO: Cifre = { contract: 0, produs: 0, masurat: 0, wip: 0, sem: 0, rest: 0, n: 0, deFacturat: 0 }
 
 /**
  * @param baza contractul și produsul la zi, din tracker sau din job
@@ -206,6 +223,7 @@ export function cifre(baza: { contract: number; produs: number }, sits: Sit[], r
     sem: r2(rows.reduce((a, r) => a + r.val, 0)),
     rest: r2(rows.reduce((a, r) => a + r.rest, 0)),
     n: rows.filter((r) => r.rest > 0).length,
+    deFacturat: r2(rows.reduce((a, r) => a + (r.rest > 0 && !r.facturaNr ? r.val : 0), 0)),
   }
 }
 

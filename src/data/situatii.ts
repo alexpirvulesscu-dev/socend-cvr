@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase'
 import { sitOf as sitFundatii, type FConfig } from '../domain/fundatii'
 import { sitOf as sitGalerie, type GConfig } from '../domain/galerie'
 import { sitOf as sitPozitii, type PConfig } from '../domain/pozitii'
-import { contract, r2, valMas, type Measurement, type SitModel } from '../domain/situatii'
+import { contract, contracteIn, r2, valMas, type Measurement, type SitModel } from '../domain/situatii'
 import {
   aduna,
   cheiePartener,
@@ -33,7 +33,7 @@ import type { ProjectWithKpis } from './projects'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
 
-type MasRow = Measurement & { tracker_id: string; stare: Stare }
+type MasRow = Measurement & { tracker_id: string; stare: Stare; factura_nr: string | null; factura_data: string | null }
 interface ManRow {
   id: string
   job_id: string
@@ -43,6 +43,8 @@ interface ManRow {
   lucrari: string | null
   valoare: number
   stare: Stare
+  factura_nr: string | null
+  factura_data: string | null
 }
 
 export interface SitRaw {
@@ -59,8 +61,8 @@ const KINDS = ['fundatii', 'pozitii', 'galerie']
 async function fetchRaw(): Promise<SitRaw> {
   const [t, m, man, mis, alo, g] = await Promise.all([
     supabase.from('cvr_trackers').select('id, kind, job_id, config').in('kind', KINDS),
-    supabase.from('cvr_measurements').select('id, tracker_id, party, nr, date_from, date_to, lines, adit, manual, stare').order('nr'),
-    supabase.from('cvr_sit_manual').select('id, job_id, party, nr, sit_date, lucrari, valoare, stare').order('nr'),
+    supabase.from('cvr_measurements').select('id, tracker_id, party, nr, date_from, date_to, lines, adit, manual, stare, factura_nr, factura_data').order('nr'),
+    supabase.from('cvr_sit_manual').select('id, job_id, party, nr, sit_date, lucrari, valoare, stare, factura_nr, factura_data').order('nr'),
     supabase.from('cvr_sit_miscari').select('id, party, partener, kind, data, document, suma').order('data'),
     supabase.from('cvr_sit_alocari').select('id, miscare_id, measurement_id, manual_id, suma'),
     supabase.from('cvr_sit_garantii').select('job_id, party, pct'),
@@ -183,6 +185,9 @@ export function compune(raw: SitRaw, projects: ProjectWithKpis[]): SitVM {
         stare: x.stare,
         lucrari: lucrariMas(t.s, x.party, x),
         text: null,
+        facturaNr: x.factura_nr,
+        facturaData: x.factura_data,
+        contracte: x.party === 'sub' ? contracteIn(t.s, x) : [],
       })
   }
   for (const x of raw.manual) {
@@ -200,6 +205,8 @@ export function compune(raw: SitRaw, projects: ProjectWithKpis[]): SitVM {
       stare: x.stare,
       lucrari: [],
       text: x.lucrari,
+      facturaNr: x.factura_nr,
+      facturaData: x.factura_data,
     })
   }
 
@@ -320,6 +327,18 @@ const tabel = (s: Pick<Sit, 'src'>) => (s.src === 'mas' ? 'cvr_measurements' : '
 
 export async function semneazaSit(s: Sit): Promise<void> {
   const { error } = await supabase.from(tabel(s)).update({ stare: 'semnata' }).eq('id', s.id)
+  if (error) throw error
+}
+
+/** Înapoi la ciornă (semnată din greșeală). */
+export async function desemneazaSit(s: Sit): Promise<void> {
+  const { error } = await supabase.from(tabel(s)).update({ stare: 'ciorna' }).eq('id', s.id)
+  if (error) throw error
+}
+
+/** Factura situației: număr și dată. Fără număr = nefacturată. */
+export async function setFactura(s: Sit, nr: string | null, data: string | null): Promise<void> {
+  const { error } = await supabase.from(tabel(s)).update({ factura_nr: nr, factura_data: nr ? data : null }).eq('id', s.id)
   if (error) throw error
 }
 

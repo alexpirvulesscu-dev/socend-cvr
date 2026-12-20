@@ -43,6 +43,7 @@ function PageSkeleton() {
 /** Aplicația de birou (admin, finance). */
 function OfficeApp({ email }: { email: string }) {
   const [screen, setScreen] = useState<Screen>('proiecte')
+  const [navTick, setNavTick] = useState(0)
   const [sel, setSel] = useState<Selection>({})
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
   const { variations } = useVariations()
@@ -68,6 +69,7 @@ function OfficeApp({ email }: { email: string }) {
       <Sidebar
         active={navActive}
         onNav={(n) => {
+          setNavTick((t) => t + 1)
           if (n === 'proiecte') setSel({})
           setScreen(n)
         }}
@@ -129,7 +131,7 @@ function OfficeApp({ email }: { email: string }) {
           />
         ))}
 
-      {effScreen === 'situatii' && <SituatiiView projects={projects} />}
+      {effScreen === 'situatii' && <SituatiiView key={navTick} projects={projects} />}
       {effScreen === 'sugestii' && <SugestiiView />}
       {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}

@@ -1,21 +1,23 @@
 // Fișele din modulul „Situații": o situație de lucrări, situația nouă,
 // plata, deducerea și aplicarea unei deduceri. Toate se deschid peste pagină.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { GhostButton, Pill, PrimaryButton } from '../../components/ui'
+import { DangerButton, GhostButton, Pill, PrimaryButton, SegmentedControl } from '../../components/ui'
 import { toast } from '../../components/Toast'
 import {
   addAlocare,
   addMiscare,
   addSitManual,
   addSitTracker,
+  desemneazaSit,
   mesaj,
   semneazaSit,
+  setFactura,
   stergeAlocare,
   stergeSit,
   type JobInfo,
   type SitVM,
 } from '../../data/situatii'
-import { stareSit, type Side, type Sit } from '../../domain/sitfin'
+import { stadiu, stareSit, type Side, type Sit, type Stadiu as Pas } from '../../domain/sitfin'
 import { linesOf, propunere, r2 } from '../../domain/situatii'
 import { todayIso } from '../../data/projects'
 import { num, toNum } from '../../lib/format'
@@ -154,78 +156,158 @@ function useLucru(reload: () => Promise<void>) {
 function FisaSit({ vm, set, reload, id }: P & { id: string }) {
   const s = vm.sits.find((x) => x.id === id)
   const { busy, run } = useLucru(reload)
-  const [sigur, setSigur] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [factura, setFacturaForm] = useState(false)
   if (!s) return <p className="text-row text-ink-3">Situația nu mai există.</p>
   const j = vm.jobs.get(s.jobId)!
   const cl = s.party === 'client'
-  const cap = (
-    <Cap
-      sus={`${parteText(s.party)} · ${s.partener}`}
-      titlu={`Situația de lucrări nr. ${s.nr}`}
-      jos={[`${j.proiect} · ${j.name}`, `Lucrări executate până la ${zi(s.date)}`]}
-    />
-  )
-
-  if (s.stare !== 'semnata')
-    return (
-      <>
-        {cap}
-        <div className="flex flex-col items-start gap-1.5">
-          <Pill>Ciornă</Pill>
-          <Mare v={s.val} />
-        </div>
-        <Lucrari s={s} />
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (sigur ? void run(() => stergeSit(s)).then((ok) => ok && set(null)) : setSigur(true))}
-            className="rounded-btn px-1.5 py-2 text-row font-semibold text-neg hover:underline"
-          >
-            {sigur ? 'Sigur ștergi?' : 'Șterge'}
-          </button>
-          <PrimaryButton disabled={busy} onClick={() => void run(() => semneazaSit(s))}>
-            Semnează
-          </PrimaryButton>
-        </div>
-      </>
-    )
-
   const f = vm.fin(s.party, s.partener)
-  const r = f.rows.find((x) => x.id === id)
-  if (!r) return cap
+  const r = s.stare === 'semnata' ? f.rows.find((x) => x.id === id) : undefined
   const st = stareSit(s, r)
+  const pas: Pas = stadiu(s, r)
+  const areBani = !!r && r.platit + r.dedus > 0
+  const plata = () => set({ tip: 'plata', party: s.party, partener: s.partener, sitId: id })
+
+  // Starea se schimbă de aici: fiecare pas face lucrul care duce la el.
+  function schimba(p: Pas) {
+    setErr(null)
+    setFacturaForm(false)
+    if (p === pas) return
+    if (p === 'ciorna') {
+      if (areBani) return setErr(`Are ${cl ? 'încasări' : 'plăți sau deduceri'} pe ea. Scoate-le întâi.`)
+      void run(async () => {
+        if (s!.facturaNr) await setFactura(s!, null, null)
+        await desemneazaSit(s!)
+      })
+    } else if (p === 'semnata') {
+      if (pas === 'ciorna') void run(() => semneazaSit(s!))
+      else if (pas === 'platita') setErr(`E ${cl ? 'încasată' : 'plătită'}. Șterge ${cl ? 'încasarea' : 'plata'} din pagina partenerului.`)
+      else void run(() => setFactura(s!, null, null))
+    } else if (p === 'facturata') {
+      if (pas === 'platita') setErr(`E deja ${cl ? 'încasată' : 'plătită'}.`)
+      else setFacturaForm(true)
+    } else if (pas === 'ciorna') void run(() => semneazaSit(s!)).then((ok) => ok && plata())
+    else plata()
+  }
+
   const areDed = !cl && f.ded.some((d) => d.ramas > 0)
   return (
     <>
-      {cap}
-      <div className="flex flex-col items-start gap-1.5">
-        <Pill tone={st.tone}>{st.text}</Pill>
-        <p className="text-sub text-ink-3">{cl ? 'Rest de încasat' : 'Rest de plată'}</p>
-        <Mare v={r.rest} />
-      </div>
-      <dl className="divide-y divide-line-1 text-row">
-        <Rand t="Valoare" v={lei2(r.val)} />
-        {r.gar > 0 && <Rand t={`Garanție ${num(r.pct, 1)}%`} v={`−${lei2(r.gar)}`} />}
-        {r.din.map((d, i) => (
-          <Rand
-            key={i}
-            t={`${d.text}${d.camp === 'dedus' ? ' · deducere' : ''}`}
-            v={`−${lei2(d.v)}`}
-            scoate={d.camp === 'dedus' && d.aloc ? () => void run(() => stergeAlocare(d.aloc!)) : undefined}
+      <Cap
+        sus={`${parteText(s.party)} · ${s.partener}`}
+        titlu={`Situația de lucrări nr. ${s.nr}`}
+        jos={[`${j.proiect} · ${j.name}`, `Lucrări executate până la ${zi(s.date)}`]}
+      />
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sub text-ink-3">Stare</span>
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl<Pas>
+            value={pas}
+            onChange={schimba}
+            options={[
+              { value: 'ciorna', label: 'Ciornă' },
+              { value: 'semnata', label: 'Semnată' },
+              { value: 'facturata', label: 'Facturată' },
+              { value: 'platita', label: cl ? 'Încasată' : 'Plătită' },
+            ]}
           />
-        ))}
-      </dl>
-      <Lucrari s={s} />
-      {r.rest > 0 && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {areDed && <GhostButton onClick={() => set({ tip: 'aplica', sitId: id })}>Aplică deducere</GhostButton>}
-          <PrimaryButton onClick={() => set({ tip: 'plata', party: s.party, partener: s.partener, sitId: id })}>
-            {cl ? 'Adaugă încasare' : 'Adaugă plată'}
-          </PrimaryButton>
         </div>
+        {err && (
+          <p role="alert" className="text-row text-neg">
+            {err}
+          </p>
+        )}
+      </div>
+      {factura && (
+        <FormFactura
+          s={s}
+          busy={busy}
+          salveaza={(nr, data) =>
+            void run(async () => {
+              if (pas === 'ciorna') await semneazaSit(s)
+              await setFactura(s, nr, data)
+            }).then((ok) => ok && setFacturaForm(false))
+          }
+        />
       )}
+      <div className="flex flex-col items-start gap-1.5">
+        {r && st.text === 'Parțial' && <Pill tone={st.tone}>{st.text}</Pill>}
+        <p className="text-sub text-ink-3">{!r ? 'Valoare' : cl ? 'Rest de încasat' : 'Rest de plată'}</p>
+        <Mare v={r ? r.rest : s.val} />
+      </div>
+      {r && (
+        <dl className="divide-y divide-line-1 text-row">
+          <Rand t="Valoare" v={lei2(r.val)} />
+          {r.gar > 0 && <Rand t={`Garanție ${num(r.pct, 1)}%`} v={`−${lei2(r.gar)}`} />}
+          {s.facturaNr && !factura && (
+            <Rand t={`Factura ${s.facturaNr}${s.facturaData ? ` · ${zi(s.facturaData)}` : ''}`} v="" schimba={() => setFacturaForm(true)} />
+          )}
+          {r.din.map((d, i) => (
+            <Rand
+              key={i}
+              t={`${d.text}${d.camp === 'dedus' ? ' · deducere' : ''}`}
+              v={`−${lei2(d.v)}`}
+              scoate={d.camp === 'dedus' && d.aloc ? () => void run(() => stergeAlocare(d.aloc!)) : undefined}
+            />
+          ))}
+        </dl>
+      )}
+      <Lucrari s={s} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {!r && (
+          <>
+            <DangerButton label="Șterge" armedLabel="Sigur?" onConfirmed={() => void run(() => stergeSit(s)).then((ok) => ok && set(null))} className="mr-auto" />
+            <PrimaryButton disabled={busy} onClick={() => schimba('semnata')}>
+              Semnează
+            </PrimaryButton>
+          </>
+        )}
+        {r && r.rest > 0 && (
+          <>
+            {areDed && <GhostButton onClick={() => set({ tip: 'aplica', sitId: id })}>Aplică deducere</GhostButton>}
+            {!s.facturaNr && !factura && <GhostButton onClick={() => schimba('facturata')}>Adaugă factura</GhostButton>}
+            <PrimaryButton onClick={plata}>{cl ? 'Adaugă încasare' : 'Adaugă plată'}</PrimaryButton>
+          </>
+        )}
+      </div>
     </>
+  )
+}
+
+function FormFactura({ s, busy, salveaza }: { s: Sit; busy: boolean; salveaza: (nr: string, data: string) => void }) {
+  const [nr, setNr] = useState(s.facturaNr ?? '')
+  const [data, setData] = useState(s.facturaData ?? todayIso())
+  const [lipsa, setLipsa] = useState(false)
+  return (
+    <div className="rounded-[12px] border border-line-2 bg-paper-1 p-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Camp label="Factura nr.">
+          <input
+            autoFocus
+            className={`${IN} ${lipsa ? '!border-neg' : ''}`}
+            value={nr}
+            aria-invalid={lipsa}
+            onChange={(e) => {
+              setNr(e.target.value)
+              setLipsa(false)
+            }}
+          />
+        </Camp>
+        <Camp label="Data facturii">
+          <input type="date" className={IN} value={data} onChange={(e) => setData(e.target.value)} />
+        </Camp>
+      </div>
+      {lipsa && (
+        <p role="alert" className="mt-2 text-row text-neg">
+          Scrie numărul facturii.
+        </p>
+      )}
+      <div className="mt-3 flex justify-end">
+        <PrimaryButton disabled={busy} onClick={() => (nr.trim() ? salveaza(nr.trim(), data) : setLipsa(true))}>
+          Salvează factura
+        </PrimaryButton>
+      </div>
+    </div>
   )
 }
 
@@ -238,12 +320,17 @@ function Mare({ v }: { v: number }) {
   )
 }
 
-function Rand({ t, v, scoate }: { t: string; v: string; scoate?: () => void }) {
+function Rand({ t, v, scoate, schimba }: { t: string; v: string; scoate?: () => void; schimba?: () => void }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
       <dt className="min-w-0 text-ink-2">{t}</dt>
       <dd className="flex shrink-0 items-center gap-2 font-semibold tabular-nums text-ink-1">
         {v}
+        {schimba && (
+          <button type="button" onClick={schimba} className="rounded-chip px-1.5 py-0.5 text-row font-semibold text-accent-ink hover:underline">
+            Schimbă
+          </button>
+        )}
         {scoate && (
           <button type="button" onClick={scoate} aria-label="Scoate deducerea" className="rounded-chip px-1.5 py-0.5 text-ink-3 hover:bg-neg-bg hover:text-neg-pill">
             ✕
