@@ -88,7 +88,7 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
           trackerId={data.tracker.id}
           today={t.today}
           setMas={(mas) => setData({ ...data, mas })}
-          setPlati={(plati) => setData({ ...data, plati })}
+          spre={x.spreSituatii}
         />
       )}
     </div>

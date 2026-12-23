@@ -79,6 +79,8 @@ export interface Measurement {
   /** cantități pe lucrări adiționale (doar beneficiar) */
   adit: Record<string, number>
   manual: boolean
+  /** ciornă până e semnată în „Situații de lucrări" */
+  stare?: 'ciorna' | 'semnata'
 }
 
 export interface Payment {

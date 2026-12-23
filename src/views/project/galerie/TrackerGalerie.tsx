@@ -92,7 +92,7 @@ function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: Ga
           trackerId={data.tracker.id}
           today={t.today}
           setMas={(mas) => setData({ ...data, mas })}
-          setPlati={(plati) => setData({ ...data, plati })}
+          spre={x.spreSituatii}
         />
       )}
     </div>

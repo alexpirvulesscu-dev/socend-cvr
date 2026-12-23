@@ -1,4 +1,4 @@
-# Socend CVR · CLAUDE.md
+# Socend Operations · CLAUDE.md
 
 ## Purpose
 Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Joburi (migration 0039 removed the task and deliverable levels). Office (Alex, finance) sets up projects and watches 5 KPIs. There is no site app: Șantier and the `site` role's phone screen were removed on 2026-12-08. UI is 100% Romanian with diacritics (comma-below ș, ț). Numbers in Romanian format: 2.482.395 lei · 35,4%.

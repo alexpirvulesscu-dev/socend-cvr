@@ -48,9 +48,9 @@ export function LoginView() {
     <div className="flex min-h-screen items-center justify-center px-4">
       <Card className="w-full max-w-sm">
         <img src="/logo-socend.png" alt="Socend Construct" className="h-14 w-auto" />
-        <h1 className="mt-4 text-[clamp(24px,2.2vw,31px)] leading-none text-ink-1">Socend CVR</h1>
+        <h1 className="mt-4 text-[clamp(24px,2.2vw,31px)] leading-none text-ink-1">Socend Operations</h1>
         <p className="mt-2 text-sub text-ink-3">
-          <span className="font-semibold text-ink-1">CVR</span> · cost vs valoare pe proiecte
+          Proiecte · Situații de lucrări · Comercial
         </p>
 
         {uitat ? (

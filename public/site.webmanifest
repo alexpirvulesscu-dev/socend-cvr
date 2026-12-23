@@ -1,6 +1,6 @@
 {
-  "name": "Socend CVR",
-  "short_name": "CVR",
+  "name": "Socend Operations",
+  "short_name": "Operations",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }

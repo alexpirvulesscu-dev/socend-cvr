@@ -11,7 +11,7 @@ export type Nav = 'proiecte' | 'situatii' | 'comercial' | 'sugestii' | 'stylegui
 // doar pentru cine are acces: e un loc de lucru, nu o privire rară.
 const NAV_ITEMS: { key: Nav; label: string }[] = [
   { key: 'proiecte', label: 'Proiecte' },
-  { key: 'situatii', label: 'Situații' },
+  { key: 'situatii', label: 'Situații de lucrări' },
 ]
 
 /** Serif — DOAR pentru titluri de pagină și pentru wordmark. */

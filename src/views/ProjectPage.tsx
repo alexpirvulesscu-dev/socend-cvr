@@ -73,12 +73,15 @@ export function ProjectPageView({
   backLabel = 'Proiecte',
   canEdit = false,
   clienti = [],
+  onSituatii,
 }: {
   p: ProjectWithKpis
   sel: Selection
   onSelect: (sel: Selection) => void
   onBack: () => void
   patchEntity: (patch: EntityPatch) => void
+  /** deschide un job în „Situații de lucrări" */
+  onSituatii?: (jobId: string) => void
   /** după un job nou: recitește proiectele și deschide jobul */
   onJobAdded: (jobId: string) => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
@@ -142,6 +145,7 @@ export function ProjectPageView({
         oferte: complet ? (vechi) => (
           <OferteJob projectId={p.id} jobId={job.id} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} vechi={vechi} />
         ) : undefined,
+        spreSituatii: complet && onSituatii ? () => onSituatii(job.id) : undefined,
         faraBani: !complet,
       }
     : null

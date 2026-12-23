@@ -20,6 +20,8 @@ export interface JobExtras {
   finalizare?: ReactNode
   /** cardul „Documente atașate" din josul Sumarului; lipsește la nivelul Execuție */
   oferte?: (vechi?: DocVechi[]) => ReactNode
+  /** deschide jobul în „Situații de lucrări"; lipsește la nivelul Execuție */
+  spreSituatii?: () => void
   /** nivelul Execuție: fără fila „Situații de lucrări" */
   faraBani?: boolean
 }
