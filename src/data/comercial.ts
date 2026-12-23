@@ -3,10 +3,10 @@
 // întreabă, ca să știe dacă arată fila; RLS refuză oricum pe toți ceilalți.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { safeFileName, type ContractDoc, type Partner, type StoredFile } from '../domain/comercial'
+import { gasestePartener, safeFileName, type ContractDoc, type Partner, type PartnerKind, type StoredFile, type Tinta } from '../domain/comercial'
 
 const BUCKET = 'cvr-contracte'
-const DOC_COLS = 'id, partner_id, parent_id, project_id, doc_type, number, title, doc_date, start_date, end_date, termen_zile, predare_date, signed, stage, job_ids, notes, file_path, file_name, files'
+const DOC_COLS = 'id, partner_id, parent_id, project_id, doc_type, number, title, doc_date, start_date, end_date, termen_zile, predare_date, signed, stage, job_ids, valoare, garantie_pct, notes, file_path, file_name, files'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
 
@@ -78,7 +78,7 @@ export type DocInput = Omit<ContractDoc, 'id' | 'file_path' | 'file_name' | 'fil
 export async function saveDoc(
   input: DocInput,
   opts: { id?: string; keep: StoredFile[]; add: File[]; remove: StoredFile[] }
-): Promise<void> {
+): Promise<string> {
   let id = opts.id
   if (id) {
     const { error } = await supabase.from('cvr_contracts').update(input).eq('id', id)
@@ -88,7 +88,7 @@ export async function saveDoc(
     if (error) throw new Error(msg(error))
     id = (data as { id: string }).id
   }
-  if (opts.add.length === 0 && opts.remove.length === 0) return
+  if (opts.add.length === 0 && opts.remove.length === 0) return id
 
   const uploaded: StoredFile[] = []
   for (const [i, f] of opts.add.entries()) {
@@ -107,6 +107,7 @@ export async function saveDoc(
     throw new Error(msg(error))
   }
   if (opts.remove.length) await supabase.storage.from(BUCKET).remove(opts.remove.map((r) => r.path))
+  return id
 }
 
 export async function deleteDoc(d: ContractDoc): Promise<void> {
@@ -127,4 +128,74 @@ export async function openFile(path: string): Promise<void> {
   }
   if (w) w.location.href = data.signedUrl
   else window.location.href = data.signedUrl
+}
+
+// ── Legătura cu proiectele și cu „Situații de lucrări" (0059) ─────────────
+
+/** Duce garanția și numărul de contract pe joburi: garanția în Situații, numărul pe trackerul jobului. */
+export async function aplicaTinte(t: Tinta[]): Promise<void> {
+  const gar = t.filter((x) => x.pct !== null).map((x) => ({ job_id: x.jobId, party: x.party, pct: x.pct }))
+  if (gar.length) {
+    const { error } = await supabase.from('cvr_sit_garantii').upsert(gar, { onConflict: 'job_id,party' })
+    if (error) throw new Error(msg(error))
+  }
+  const nr = new Map(t.filter((x) => x.numar).map((x) => [x.jobId, x.numar!]))
+  if (nr.size === 0) return
+  const { data, error } = await supabase.from('cvr_trackers').select('id, job_id, config').in('job_id', [...nr.keys()])
+  if (error) throw new Error(msg(error))
+  for (const tr of (data ?? []) as { id: string; job_id: string; config: Record<string, unknown> | null }[]) {
+    const c = tr.config ?? {}
+    const numar = nr.get(tr.job_id)
+    // doar trackerele cu un singur contract de subcontractor; cele cu mai multe rămân cum sunt
+    if (!('contractSub' in c) || c.contractSub === numar) continue
+    const { error: uErr } = await supabase.from('cvr_trackers').update({ config: { ...c, contractSub: numar } }).eq('id', tr.id)
+    if (uErr) throw new Error(msg(uErr))
+  }
+}
+
+/** Partenerii din Comercial, pentru listele din „Editează". Gol pentru conturile fără acces. */
+export function usePartners(): Partner[] {
+  const [l, setL] = useState<Partner[]>([])
+  useEffect(() => {
+    let alive = true
+    supabase
+      .from('cvr_partners')
+      .select('id, name, kind')
+      .then(({ data }) => {
+        if (alive) setL((data ?? []) as Partner[])
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return l
+}
+
+/** Numele scris în „Editează" intră în lista de parteneri, dacă nu e deja acolo. */
+export async function asiguraPartener(partners: Partner[], nume: string, kind: PartnerKind): Promise<void> {
+  const name = nume.trim()
+  if (!name || gasestePartener(partners, name, kind)) return
+  const { error } = await supabase.from('cvr_partners').insert({ name, kind })
+  if (error && error.code !== '23505') throw new Error(msg(error))
+}
+
+/** Documentele unui proiect, cu numele partenerului. Gol pentru conturile fără acces la Comercial. */
+export function useContracteProiect(projectId: string, activ: boolean): (ContractDoc & { partener: string })[] {
+  const [l, setL] = useState<(ContractDoc & { partener: string })[]>([])
+  useEffect(() => {
+    if (!activ) return
+    let alive = true
+    void Promise.all([
+      supabase.from('cvr_contracts').select(DOC_COLS).eq('project_id', projectId).order('start_date'),
+      supabase.from('cvr_partners').select('id, name'),
+    ]).then(([d, p]) => {
+      if (!alive || d.error || p.error) return
+      const nume = new Map(((p.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]))
+      setL(((d.data ?? []) as ContractDoc[]).map((x) => ({ ...x, partener: nume.get(x.partner_id) ?? '' })))
+    })
+    return () => {
+      alive = false
+    }
+  }, [projectId, activ])
+  return activ ? l : []
 }

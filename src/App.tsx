@@ -48,6 +48,8 @@ function OfficeApp({ email }: { email: string }) {
   const [navTick, setNavTick] = useState(0)
   // un job deschis în „Situații de lucrări" direct din trackerul lui
   const [sitStart, setSitStart] = useState<{ projectId: string; jobId: string } | null>(null)
+  // documentele unui proiect, deschise în Comercial de pe pagina lui
+  const [comStart, setComStart] = useState<{ projectId: string } | null>(null)
   const [sel, setSel] = useState<Selection>({})
   const { projects, loading, error, refetch, patchEntity } = useProjectTree()
   const { variations } = useVariations()
@@ -75,6 +77,7 @@ function OfficeApp({ email }: { email: string }) {
         onNav={(n) => {
           setNavTick((t) => t + 1)
           setSitStart(null)
+          setComStart(null)
           if (n === 'proiecte') setSel({})
           setScreen(n)
         }}
@@ -129,6 +132,15 @@ function OfficeApp({ email }: { email: string }) {
               setNavTick((t) => t + 1)
               setScreen('situatii')
             }}
+            onComercial={
+              comercial
+                ? () => {
+                    setComStart({ projectId: project.id })
+                    setNavTick((t) => t + 1)
+                    setScreen('comercial')
+                  }
+                : undefined
+            }
           />
         ) : (
           <ProjectsView
@@ -145,7 +157,9 @@ function OfficeApp({ email }: { email: string }) {
         <SituatiiView key={navTick} projects={projects} start={sitStart} onTracker={(projectId, jobId) => openInProject({ projectId, jobId })} />
       )}
       {effScreen === 'sugestii' && <SugestiiView />}
-      {effScreen === 'comercial' && comercial && <ComercialView projects={projects} />}
+      {effScreen === 'comercial' && comercial && (
+        <ComercialView key={navTick} projects={projects} start={comStart} onProject={(projectId) => openInProject({ projectId })} />
+      )}
       {effScreen === 'styleguide' && <StyleguideView onBack={() => setScreen('proiecte')} />}
       {effScreen === 'config' && (
         <ConfigurareView

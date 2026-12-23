@@ -2,7 +2,7 @@
 // (clienți și subcontractori). Fără contracte de muncă: acelea sunt în HR.
 // Un card pe partener; sub fiecare contract, actele lui adiționale.
 import { useMemo, useState, type ReactNode } from 'react'
-import { deleteDoc, deletePartner, openFile, saveDoc, savePartner, useComercial, type DocInput } from '../data/comercial'
+import { aplicaTinte, deleteDoc, deletePartner, openFile, saveDoc, savePartner, useComercial, type DocInput } from '../data/comercial'
 import {
   DOC_LABEL,
   KIND_LABEL,
@@ -11,6 +11,7 @@ import {
   docName,
   groupByPartner,
   periodAlert,
+  tinteDupaSalvare,
   effectiveEnd,
   execution,
   zileRo,
@@ -29,14 +30,16 @@ import { DropZone } from '../components/DropZone'
 import { useOferte } from '../data/oferte'
 import { OferteComercial } from './Oferte'
 import { Acces } from './Acces'
-import { DASH, dataRo } from '../lib/format'
+import { DASH, dataRo, lei, toNum } from '../lib/format'
+
+const numRo = (n: number) => n.toLocaleString('ro-RO', { maximumFractionDigits: 2, useGrouping: false })
 
 /** Ce știe Comercial despre un proiect CVR. */
 interface ProjectOption {
   id: string
   name: string
   client: string | null
-  jobs: { id: string; name: string }[]
+  jobs: { id: string; name: string; subcontractor?: string | null }[]
 }
 
 type Sectiune = 'contracte' | 'oferte' | 'acces'
@@ -148,8 +151,18 @@ function DocModal({
     signed: doc?.signed ?? 'nesemnat',
     stage: doc?.stage ?? 'in_curs',
     job_ids: doc?.job_ids ?? [],
+    valoare: doc?.valoare ?? null,
+    garantie_pct: doc?.garantie_pct ?? null,
     notes: doc?.notes ?? '',
   }))
+  const [valoare, setValoare] = useState(doc?.valoare != null ? numRo(Number(doc.valoare)) : '')
+  const [garantie, setGarantie] = useState(doc?.garantie_pct != null ? String(Number(doc.garantie_pct)).replace('.', ',') : '')
+  const numarOk = (s: string) => /^[\d.,\s]*$/.test(s)
+  const valNum = valoare.trim() ? toNum(valoare) : null
+  const garNum = garantie.trim() ? toNum(garantie) : null
+  const valOk = numarOk(valoare) && (valNum === null || valNum >= 0)
+  const garOk = numarOk(garantie) && (garNum === null || (garNum >= 0 && garNum <= 100))
+  const joburi = projects.find((p) => p.id === f.project_id)?.jobs ?? []
   const [termen, setTermen] = useState(doc?.termen_zile ? String(doc.termen_zile) : '')
   // fișierele: cele salvate care rămân, cele scoase și cele noi de urcat
   const [keep, setKeep] = useState<StoredFile[]>(() => doc?.files ?? [])
@@ -166,6 +179,8 @@ function DocModal({
     if (!f.partner_id) return toast('Alege partenerul.')
     if (f.start_date && f.end_date && f.end_date < f.start_date) return toast('Data de sfârșit e înaintea datei de început.')
     if (termen.trim() && !termenNum) return toast('Termenul de execuție se scrie în zile, ca număr întreg.')
+    if (!valOk) return toast('Valoarea se scrie ca număr, în lei.')
+    if (!garOk) return toast('Garanția e un procent între 0 și 100.')
     const clean = (s: string | null) => (s && s.trim() ? s.trim() : null)
     const row: DocInput = {
       ...f,
@@ -177,16 +192,22 @@ function DocModal({
       end_date: f.end_date || null,
       termen_zile: termenNum,
       predare_date: f.predare_date || null,
+      job_ids: f.job_ids.filter((id) => joburi.some((j) => j.id === id)),
+      valoare: valNum,
+      garantie_pct: garNum,
       notes: clean(f.notes),
     }
     setBusy(true)
     try {
-      await saveDoc(row, {
+      const id = await saveDoc(row, {
         id: doc?.id,
         keep,
         add,
         remove: (doc?.files ?? []).filter((x) => !keep.some((k) => k.path === x.path)),
       })
+      // garanția și numărul de contract ajung pe joburi, în „Situații de lucrări"
+      const salvat = { ...(doc ?? { file_path: null, file_name: null, files: [] }), ...row, id } as ContractDoc
+      await aplicaTinte(tinteDupaSalvare(id, [...docs.filter((d) => d.id !== id), salvat], partners, projects))
       toast('Document salvat', 'success')
       onSaved()
       onClose()
@@ -332,6 +353,64 @@ function DocModal({
             )}
           </div>
         )}
+        {f.doc_type !== 'nda' && (
+          <>
+            <div>
+              <label htmlFor="dc-valoare" className={label}>
+                Valoare (lei, fără TVA)
+              </label>
+              <input
+                id="dc-valoare"
+                inputMode="decimal"
+                value={valoare}
+                onChange={(e) => setValoare(e.target.value)}
+                aria-invalid={!valOk}
+                className={`${input} h-10 tabular-nums ${valOk ? '' : '!border-neg'}`}
+              />
+              {!valOk && (
+                <p role="alert" className="mt-1 text-sub text-neg">
+                  Doar cifre, în lei.
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="dc-garantie" className={label}>
+                Garanție (%)
+              </label>
+              <input
+                id="dc-garantie"
+                inputMode="decimal"
+                value={garantie}
+                onChange={(e) => setGarantie(e.target.value)}
+                aria-invalid={!garOk}
+                className={`${input} h-10 tabular-nums ${garOk ? '' : '!border-neg'}`}
+              />
+              {!garOk && (
+                <p role="alert" className="mt-1 text-sub text-neg">
+                  Între 0 și 100.
+                </p>
+              )}
+            </div>
+            {joburi.length > 0 && (
+              <fieldset className="sm:col-span-2">
+                <legend className={label}>Joburi</legend>
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                  {joburi.map((j) => (
+                    <label key={j.id} className="flex min-h-7 cursor-pointer items-center gap-2 text-row text-ink-1">
+                      <input
+                        type="checkbox"
+                        checked={f.job_ids.includes(j.id)}
+                        onChange={(e) => set('job_ids', e.target.checked ? [...f.job_ids, j.id] : f.job_ids.filter((x) => x !== j.id))}
+                        className="h-4 w-4 accent-[var(--color-accent)]"
+                      />
+                      {j.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </>
+        )}
         <div className="sm:col-span-2">
           <label htmlFor="dc-titlu" className={label}>
             Denumire (opțional)
@@ -461,7 +540,16 @@ function Perioada({ d, all, today }: { d: ContractDoc; all: ContractDoc[]; today
 }
 
 /** Comercial: contractele, ofertele și lista de acces a nivelului Execuție. */
-export function ComercialView({ projects }: { projects: ProjectOption[] }) {
+export function ComercialView({
+  projects,
+  start,
+  onProject,
+}: {
+  projects: ProjectOption[]
+  /** venit de pe pagina unui proiect: doar documentele lui */
+  start?: { projectId: string } | null
+  onProject?: (projectId: string) => void
+}) {
   const [sec, setSec] = useState<Sectiune>('contracte')
   const oferte = useOferte()
   const tabs = (
@@ -476,7 +564,7 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
       ]}
     />
   )
-  if (sec === 'contracte') return <Contracte projects={projects} tabs={tabs} />
+  if (sec === 'contracte') return <Contracte projects={projects} tabs={tabs} start={start} onProject={onProject} />
   return (
     <div className="px-4 py-6 sm:px-8">
       <PageHeader title="Comercial" />
@@ -490,10 +578,21 @@ export function ComercialView({ projects }: { projects: ProjectOption[] }) {
   )
 }
 
-function Contracte({ projects, tabs }: { projects: ProjectOption[]; tabs: ReactNode }) {
+function Contracte({
+  projects,
+  tabs,
+  start,
+  onProject,
+}: {
+  projects: ProjectOption[]
+  tabs: ReactNode
+  start?: { projectId: string } | null
+  onProject?: (projectId: string) => void
+}) {
   const { partners, docs, error, reload } = useComercial()
   const [kind, setKind] = useState<PartnerKind | 'toti'>('toti')
   const [q, setQ] = useState('')
+  const [doarProiect, setDoarProiect] = useState<string | null>(start?.projectId ?? null)
   const [docModal, setDocModal] = useState<{ doc?: ContractDoc; partnerId?: string } | null>(null)
   const [partnerModal, setPartnerModal] = useState<{ partner?: Partner } | null>(null)
 
@@ -501,7 +600,14 @@ function Contracte({ projects, tabs }: { projects: ProjectOption[]; tabs: ReactN
   const projectList = useMemo(() => [...projects].sort((a, b) => a.name.localeCompare(b.name, 'ro')), [projects])
   const projectName = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' })
-  const groups = useMemo(() => (partners && docs ? groupByPartner(partners, docs, { kind, q }) : []), [partners, docs, kind, q])
+  const groups = useMemo(() => {
+    if (!partners || !docs) return []
+    if (!doarProiect) return groupByPartner(partners, docs, { kind, q })
+    // doar documentele proiectului; partenerii fără niciunul dispar
+    const ale = docs.filter((d) => d.project_id === doarProiect)
+    const cu = new Set(ale.map((d) => d.partner_id))
+    return groupByPartner(partners.filter((p) => cu.has(p.id)), ale, { kind, q })
+  }, [partners, docs, kind, q, doarProiect])
 
   const th = 'px-4 py-2.5 text-left text-th font-semibold uppercase tracking-[0.07em] text-ink-3'
   const td = 'border-t border-line-1 px-4 py-3 align-top text-row'
@@ -532,6 +638,17 @@ function Contracte({ projects, tabs }: { projects: ProjectOption[]; tabs: ReactN
           ]}
         />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Caută partener, număr, note" className={`${input} h-9 max-w-xs`} />
+        {doarProiect && (
+          <button
+            type="button"
+            onClick={() => setDoarProiect(null)}
+            className="inline-flex min-h-9 items-center gap-2 rounded-full bg-segment px-3 text-row font-semibold text-ink-1 transition-colors duration-[120ms] ease-std hover:bg-line-2 active:scale-[0.98]"
+          >
+            Proiect: {projectName.get(doarProiect) ?? DASH}
+            <span aria-hidden>✕</span>
+            <span className="sr-only">Arată toate proiectele</span>
+          </button>
+        )}
       </div>
 
       {error ? (
@@ -582,11 +699,37 @@ function Contracte({ projects, tabs }: { projects: ProjectOption[]; tabs: ReactN
                           <td className={`${td} font-semibold text-ink-1`}>
                             <span className={`flex gap-1.5 ${child ? 'pl-5 font-medium text-ink-2' : ''}`}>
                               {child && <span className="text-ink-4">↳</span>}
-                              <span>{docName(d)}</span>
+                              <span>
+                                {docName(d)}
+                                {(d.valoare != null || d.garantie_pct != null) && (
+                                  <span className="mt-0.5 block text-sub font-normal tabular-nums text-ink-3">
+                                    {[d.valoare != null ? lei(Number(d.valoare)) : null, d.garantie_pct != null ? `garanție ${String(Number(d.garantie_pct)).replace('.', ',')}%` : null]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                )}
+                              </span>
                             </span>
                           </td>
                           <td className={`${td} text-ink-2`}>
-                            {d.project_id && projectName.get(d.project_id) ? projectName.get(d.project_id) : <span className="text-ink-4">{DASH}</span>}
+                            {d.project_id && projectName.get(d.project_id) ? (
+                              onProject ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onProject(d.project_id!)
+                                  }}
+                                  className="rounded-chip text-left font-semibold text-accent-ink hover:underline active:opacity-70"
+                                >
+                                  {projectName.get(d.project_id)}
+                                </button>
+                              ) : (
+                                projectName.get(d.project_id)
+                              )
+                            ) : (
+                              <span className="text-ink-4">{DASH}</span>
+                            )}
                           </td>
                           <td className={td}>
                             <Perioada d={d} all={docs} today={today} />

@@ -504,3 +504,18 @@ export async function updateJobFields(
     if (uErr) throw uErr
   }
 }
+
+/**
+ * Clientul schimbat în „Editează" ajunge și pe trackerele proiectului, ca
+ * situația tipărită să arate același nume ca proiectul și ca lista din Comercial.
+ */
+export async function syncTrackerClient(projectId: string, client: string): Promise<void> {
+  const { data, error } = await supabase.from('cvr_trackers').select('id, config').eq('project_id', projectId)
+  if (error) throw error
+  for (const t of data ?? []) {
+    const c = (t.config ?? {}) as Record<string, unknown>
+    if (!('client' in c) || c.client === client) continue
+    const { error: uErr } = await supabase.from('cvr_trackers').update({ config: { ...c, client } }).eq('id', t.id)
+    if (uErr) throw uErr
+  }
+}

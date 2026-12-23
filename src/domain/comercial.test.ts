@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, execution, zileRo, docName, effectiveEnd, groupByPartner, periodAlert, safeFileName, type ContractDoc, type Partner } from './comercial'
+import { addDays, execution, zileRo, docName, docScurt, effectiveEnd, gasestePartener, groupByPartner, periodAlert, safeFileName, tinte, tinteDupaSalvare, type ContractDoc, type Partner } from './comercial'
 
 const partners: Partner[] = [
   { id: 'p2', name: 'Ștefan Instal', kind: 'subcontractor' },
@@ -24,6 +24,8 @@ function doc(id: string, over: Partial<ContractDoc>): ContractDoc {
     signed: 'nesemnat',
     stage: 'in_curs',
     job_ids: [],
+    valoare: null,
+    garantie_pct: null,
     notes: null,
     file_path: null,
     file_name: null,
@@ -148,5 +150,60 @@ describe('termenul de execuție (exemplul lui Alex)', () => {
   it('un act adițional semnat care prelungește repară avertizarea', () => {
     const aa = doc('a', { doc_type: 'act_aditional', parent_id: 'c', end_date: '2026-05-31', signed: 'semnat' })
     expect(periodAlert({ ...c, predare_date: '2026-03-25' }, [c, aa], '2026-03-25')).toBeNull()
+  })
+})
+
+describe('tinte · ce duce un contract în Situații', () => {
+  const proiecte = [
+    {
+      id: 'pr',
+      jobs: [
+        { id: 'j1', subcontractor: 'Stefan Instal' },
+        { id: 'j2', subcontractor: null },
+        { id: 'j3', subcontractor: 'Alt Subcontractor' },
+      ],
+    },
+  ]
+
+  it('contractul cu clientul, fără joburi alese: garanția merge pe toate joburile proiectului', () => {
+    const d = doc('c', { project_id: 'pr', garantie_pct: 5, number: '12/2026' })
+    expect(tinte(d, [d], partners, proiecte)).toEqual([
+      { jobId: 'j1', party: 'client', pct: 5, numar: null },
+      { jobId: 'j2', party: 'client', pct: 5, numar: null },
+      { jobId: 'j3', party: 'client', pct: 5, numar: null },
+    ])
+  })
+
+  it('contractul cu subcontractorul: doar joburile pe care e trecut el, cu numărul contractului', () => {
+    const d = doc('s', { partner_id: 'p2', project_id: 'pr', garantie_pct: 10, number: ' 241/19.08.2026 ' })
+    expect(tinte(d, [d], partners, proiecte)).toEqual([{ jobId: 'j1', party: 'sub', pct: 10, numar: 'Contract nr. 241/19.08.2026' }])
+  })
+
+  it('joburile alese pe document au întâietate', () => {
+    const d = doc('s', { partner_id: 'p2', project_id: 'pr', garantie_pct: 10, job_ids: ['j2'] })
+    expect(tinte(d, [d], partners, proiecte).map((t) => t.jobId)).toEqual(['j2'])
+  })
+
+  it('actul adițional fără garanție o ia pe cea din contract și numărul contractului', () => {
+    const baza = doc('c', { partner_id: 'p2', garantie_pct: 5, number: '7/2026' })
+    const act = doc('a', { partner_id: 'p2', parent_id: 'c', doc_type: 'act_aditional', project_id: 'pr', number: '1' })
+    expect(tinte(act, [baza, act], partners, proiecte)).toEqual([{ jobId: 'j1', party: 'sub', pct: 5, numar: 'Contract nr. 7/2026' }])
+    // contractul-cadru nu are proiect; la salvarea lui se aplică actele lui
+    expect(tinte(baza, [baza, act], partners, proiecte)).toEqual([])
+    expect(tinteDupaSalvare('c', [baza, act], partners, proiecte)).toHaveLength(1)
+  })
+
+  it('fără garanție scrisă nu se schimbă nimic; NDA-ul și documentul fără proiect nu duc nimic', () => {
+    const d = doc('c', { project_id: 'pr' })
+    expect(tinte(d, [d], partners, proiecte).every((t) => t.pct === null)).toBe(true)
+    expect(tinte(doc('n', { project_id: 'pr', doc_type: 'nda', garantie_pct: 5 }), [], partners, proiecte)).toEqual([])
+    expect(tinte(doc('f', { garantie_pct: 5 }), [], partners, proiecte)).toEqual([])
+  })
+
+  it('numele scurt și căutarea partenerului fără diacritice', () => {
+    expect(docScurt(doc('a', { doc_type: 'act_aditional', number: '2/09.09.2026' }))).toBe('Act adițional 2/09.09.2026')
+    expect(docScurt(doc('c', {}))).toBe('Contract')
+    expect(gasestePartener(partners, ' stefan instal ', 'subcontractor')?.id).toBe('p2')
+    expect(gasestePartener(partners, 'Stefan Instal', 'client')).toBeUndefined()
   })
 })

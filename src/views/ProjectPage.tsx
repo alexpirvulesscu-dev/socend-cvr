@@ -18,6 +18,7 @@ import {
   GhostButton,
   Modal,
   NeutralPill,
+  Pill,
   PrimaryButton,
   SegmentedControl,
 } from '../components/ui'
@@ -35,6 +36,8 @@ import { OferteJob } from './Oferte'
 import { hoursOf, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 import { Editare } from './project/Editare'
+import { useContracteProiect } from '../data/comercial'
+import { SIGNED_LABEL, docScurt } from '../domain/comercial'
 
 /** Finalizează jobul (sau îl redeschide). Discret, cu confirmare în doi pași. */
 function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolean) => void }) {
@@ -74,6 +77,7 @@ export function ProjectPageView({
   canEdit = false,
   clienti = [],
   onSituatii,
+  onComercial,
 }: {
   p: ProjectWithKpis
   sel: Selection
@@ -82,6 +86,8 @@ export function ProjectPageView({
   patchEntity: (patch: EntityPatch) => void
   /** deschide un job în „Situații de lucrări" */
   onSituatii?: (jobId: string) => void
+  /** deschide documentele proiectului în Comercial; doar pentru conturile cu acces acolo */
+  onComercial?: () => void
   /** după un job nou: recitește proiectele și deschide jobul */
   onJobAdded: (jobId: string) => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
@@ -94,6 +100,7 @@ export function ProjectPageView({
 }) {
   const complet = useComplet()
   const oferte = useOferte(complet)
+  const contracte = useContracteProiect(p.id, !!onComercial)
   const own = trackers.filter((t) => t.project_id === p.id)
   const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
   const inLucru = p.jobs.filter((j) => !j.completed_at)
@@ -183,6 +190,24 @@ export function ProjectPageView({
       )}
 
       {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
+
+      {onComercial && contracte.length > 0 && (
+        <div className="-mt-1 mb-4 flex flex-wrap items-center gap-1.5">
+          {contracte.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={onComercial}
+              title={[d.partener, d.title].filter(Boolean).join(' · ') || undefined}
+              className="rounded-full transition-transform duration-[120ms] ease-std hover:brightness-95 active:scale-[0.97]"
+            >
+              <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>
+                {docScurt(d)} · {SIGNED_LABEL[d.signed]}
+              </Pill>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {(job || finalizate.length > 0) && (

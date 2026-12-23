@@ -3,7 +3,8 @@
 // perioadă, subcontractor). Butonul apare doar pentru contul lui Alex.
 import { useState } from 'react'
 import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../../data/projects'
-import { updateJobFields, updateProject } from '../../data/mutations'
+import { syncTrackerClient, updateJobFields, updateProject } from '../../data/mutations'
+import { asiguraPartener, usePartners } from '../../data/comercial'
 import { toNum } from '../../lib/format'
 import { toast } from '../../components/Toast'
 import { GhostButton, Modal, PrimaryButton } from '../../components/ui'
@@ -48,6 +49,19 @@ export function Editare({
   const pctNr = jPct.trim() === '' ? 0 : toNum(jPct)
   const okPct = !cuProcent || (/^[\d.,\s]*$/.test(jPct) && Number.isFinite(pctNr) && pctNr >= 0 && pctNr <= 100)
   const [busy, setBusy] = useState(false)
+  // listele din Comercial: clientul și subcontractorul se aleg de acolo; un nume nou intră în listă la salvare
+  const parteneri = usePartners()
+  const dinLista = (kind: 'client' | 'subcontractor', extra: string[]) => {
+    // numele din Comercial au întâietate; același nume scris altfel nu apare de două ori
+    const unice = new Map<string, string>()
+    for (const n of [...parteneri.filter((x) => x.kind === kind).map((x) => x.name), ...extra]) {
+      const k = n.trim().toLocaleLowerCase('ro')
+      if (k && !unice.has(k)) unice.set(k, n.trim())
+    }
+    return [...unice.values()].sort((a, b) => a.localeCompare(b, 'ro'))
+  }
+  const listaClienti = dinLista('client', clienti)
+  const listaSub = dinLista('subcontractor', p.jobs.flatMap((j) => (j.subcontractor?.trim() ? [j.subcontractor.trim()] : [])))
 
   const okP = nume.trim() !== '' && (!start || !end || end >= start)
   const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart && okPct)
@@ -74,6 +88,10 @@ export function Editare({
           isSmall: mic,
         })
         patchEntity({ kind: 'project', id: p.id, patch: pNou })
+        if (pNou.client && pNou.client !== (p.client ?? null)) {
+          await syncTrackerClient(p.id, pNou.client)
+          await asiguraPartener(parteneri, pNou.client, 'client')
+        }
       }
       if (job) {
         const jNou = {
@@ -101,6 +119,7 @@ export function Editare({
             donePct: jNou.done_pct,
           })
           patchEntity({ kind: 'job', id: job.id, patch: jNou })
+          if (jNou.subcontractor && jNou.subcontractor !== (job.subcontractor ?? null)) await asiguraPartener(parteneri, jNou.subcontractor, 'subcontractor')
         }
       }
       onSaved()
@@ -129,7 +148,7 @@ export function Editare({
               className={field}
             />
             <datalist id="clienti-folositi">
-              {clienti.map((c) => (
+              {listaClienti.map((c) => (
                 <option key={c} value={c} />
               ))}
             </datalist>
@@ -191,7 +210,12 @@ export function Editare({
             </div>
             <label className={lbl}>
               Subcontractor
-              <input value={jSub} onChange={(e) => setJSub(e.target.value)} placeholder="fără subcontractor" className={field} />
+              <input value={jSub} onChange={(e) => setJSub(e.target.value)} list="subcontractori-lista" placeholder="fără subcontractor" className={field} />
+              <datalist id="subcontractori-lista">
+                {listaSub.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
             </label>
           </fieldset>
         )}

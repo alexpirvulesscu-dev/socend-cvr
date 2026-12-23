@@ -31,6 +31,10 @@ export interface ContractDoc {
   signed: Signed
   stage: Stage
   job_ids: string[]
+  /** valoarea contractului, lei fără TVA (0059) */
+  valoare: number | null
+  /** garanția de bună execuție, în procente; gol la un act adițional = cea din contract (0059) */
+  garantie_pct: number | null
   notes: string | null
   file_path: string | null
   file_name: string | null
@@ -234,4 +238,72 @@ export function periodAlert(d: ContractDoc, all: ContractDoc[], today: string): 
     return { tone: 'warn', text: left === 0 ? 'Expiră azi' : left === 1 ? 'Expiră mâine' : `Expiră în ${zileRo(left)}`, detail: `Contractul se termină pe ${roDate(end)}.` }
   }
   return null
+}
+
+// ── Ce duce un contract în „Situații de lucrări" (0059) ───────────────────
+
+export interface ProiectComercial {
+  id: string
+  jobs: { id: string; subcontractor?: string | null }[]
+}
+
+/** Garanția și numărul de contract care ajung pe un job, pe o parte. */
+export interface Tinta {
+  jobId: string
+  party: 'client' | 'sub'
+  /** null = contractul nu spune nimic despre garanție; cea din Situații rămâne */
+  pct: number | null
+  /** doar la subcontractor: textul de pe situația tipărită */
+  numar: string | null
+}
+
+const acelasi = (a?: string | null, b?: string | null) => !!a && !!b && norm(a.trim()) === norm(b.trim())
+
+/**
+ * Joburile pe care se aplică un document și ce le duce.
+ * Joburile alese pe document au întâietate. Fără joburi alese: la client toate
+ * joburile proiectului, la subcontractor cele pe care e trecut el.
+ * Actul adițional fără garanție o ia pe cea din contractul lui.
+ */
+export function tinte(
+  doc: Pick<ContractDoc, 'partner_id' | 'parent_id' | 'project_id' | 'doc_type' | 'number' | 'job_ids' | 'garantie_pct'>,
+  docs: Pick<ContractDoc, 'id' | 'number' | 'garantie_pct'>[],
+  partners: Partner[],
+  projects: ProiectComercial[]
+): Tinta[] {
+  if (doc.doc_type === 'nda' || !doc.project_id) return []
+  const partner = partners.find((p) => p.id === doc.partner_id)
+  const proiect = projects.find((p) => p.id === doc.project_id)
+  if (!partner || !proiect) return []
+  const baza = doc.parent_id ? docs.find((d) => d.id === doc.parent_id) : undefined
+  const party = partner.kind === 'client' ? 'client' : 'sub'
+  const alese = new Set(doc.job_ids)
+  const jobs = alese.size
+    ? proiect.jobs.filter((j) => alese.has(j.id))
+    : party === 'client'
+      ? proiect.jobs
+      : proiect.jobs.filter((j) => acelasi(j.subcontractor, partner.name))
+  const pct = doc.garantie_pct ?? baza?.garantie_pct ?? null
+  const nr = (baza ?? doc).number?.trim() || null
+  return jobs.map((j) => ({ jobId: j.id, party, pct, numar: party === 'sub' && nr ? `Contract nr. ${nr}` : null }))
+}
+
+/** După salvarea unui document: țintele lui, apoi ale actelor lui adiționale (actul are întâietate). */
+export function tinteDupaSalvare(id: string, docs: ContractDoc[], partners: Partner[], projects: ProiectComercial[]): Tinta[] {
+  const doc = docs.find((d) => d.id === id)
+  if (!doc) return []
+  const out = new Map<string, Tinta>()
+  for (const d of [doc, ...docs.filter((x) => x.parent_id === id)])
+    for (const t of tinte(d, docs, partners, projects)) out.set(`${t.jobId}|${t.party}`, t)
+  return [...out.values()]
+}
+
+/** Numele scurt al unui document, pentru pastila de pe pagina proiectului. */
+export function docScurt(d: Pick<ContractDoc, 'doc_type' | 'number'>): string {
+  return d.number?.trim() ? `${DOC_LABEL[d.doc_type]} ${d.number.trim()}` : DOC_LABEL[d.doc_type]
+}
+
+/** Partenerul cu acest nume, fără diacritice și fără majuscule. */
+export function gasestePartener(partners: Partner[], nume: string, kind: PartnerKind): Partner | undefined {
+  return partners.find((p) => p.kind === kind && acelasi(p.name, nume))
 }
