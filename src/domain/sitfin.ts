@@ -236,6 +236,67 @@ export function aduna(l: (Cifre | null)[]): Cifre {
   return t
 }
 
+/**
+ * Banii beneficiarului pe un proiect (sau pe mai multe): aceleași cifre ca în
+ * „Situații de lucrări", plus ce e facturat și neîncasat și garanțiile reținute.
+ * De aici își ia cifrele și lista de proiecte.
+ */
+export interface BaniClient {
+  contract: number
+  produs: number
+  masurat: number
+  /** în lucru: produs și încă nepus într-o situație */
+  wip: number
+  semnat: number
+  /** semnat, cu rest, fără factură */
+  deFacturat: number
+  /** facturat și încă neîncasat */
+  neincasat: number
+  /** vârsta medie a restului facturat (zile de la factură), ponderată cu restul */
+  varsta: number | null
+  garantii: number
+}
+
+export const BANI_ZERO: BaniClient = { contract: 0, produs: 0, masurat: 0, wip: 0, semnat: 0, deFacturat: 0, neincasat: 0, varsta: null, garantii: 0 }
+
+const zileIntre = (de: string, pana: string) =>
+  Math.max(0, Math.round((Date.parse(pana + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000))
+
+/**
+ * @param c cifrele joburilor proiectului, adunate, pe partea beneficiarului
+ * @param rows rândurile de bani ale situațiilor semnate ale acelorași joburi
+ */
+export function baniClient(c: Cifre, rows: FinRow[], today: string): BaniClient {
+  const facturate = rows.filter((r) => r.rest > 0 && r.facturaNr)
+  const neincasat = r2(facturate.reduce((a, r) => a + r.rest, 0))
+  const pondere = facturate.reduce((a, r) => a + r.rest * zileIntre(r.facturaData ?? r.date, today), 0)
+  return {
+    contract: c.contract,
+    produs: c.produs,
+    masurat: c.masurat,
+    wip: c.wip,
+    semnat: c.sem,
+    deFacturat: c.deFacturat,
+    neincasat,
+    varsta: neincasat > 0 ? Math.round(pondere / neincasat) : null,
+    garantii: r2(rows.reduce((a, r) => a + r.gar, 0)),
+  }
+}
+
+export function adunaBani(l: BaniClient[]): BaniClient {
+  const t = { ...BANI_ZERO }
+  let pondere = 0
+  for (const x of l) {
+    for (const k of ['contract', 'produs', 'masurat', 'wip', 'semnat', 'deFacturat', 'neincasat', 'garantii'] as const) t[k] = r2(t[k] + x[k])
+    pondere += x.neincasat * (x.varsta ?? 0)
+  }
+  t.varsta = t.neincasat > 0 ? Math.round(pondere / t.neincasat) : null
+  return t
+}
+
+/** Cât la sută din contract e produs, între 0 și 1. */
+export const pctProdus = (x: { contract: number; produs: number }) => (x.contract > 0 ? Math.min(1, Math.max(0, x.produs / x.contract)) : 0)
+
 /** Produsul la zi pe un tracker cu prețuri: pe fiecare linie, cel mai mare dintre executat și măsurat. */
 export function produsModel(s: SitModel, side: Side): number {
   let v = linesOf(s, side).reduce((a, l) => a + r2(Math.max(s.earned(side, l.id), masCum(s, side, l.id)) * l.pret[side]), 0)

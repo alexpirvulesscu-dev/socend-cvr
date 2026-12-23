@@ -14,11 +14,13 @@ import { contract, contracteIn, r2, valMas, type Measurement, type SitModel } fr
 import {
   aduna,
   cheiePartener,
+  baniClient,
   cifre,
   fin,
   lucrariMas,
   produsModel,
   type Alocare,
+  type BaniClient,
   type Cifre,
   type Fin,
   type FinRow,
@@ -264,6 +266,18 @@ export function compune(raw: SitRaw, projects: ProjectWithKpis[]): SitVM {
     }),
     gar: garOf,
   }
+}
+
+/** Banii beneficiarului pe un proiect, din aceleași cifre ca ecranul „Situații de lucrări". */
+export function baniProiect(vm: SitVM, p: ProjectWithKpis, today: string): BaniClient {
+  const ids = new Set(p.jobs.map((j) => j.id))
+  const rows = vm.sits
+    .filter((s) => s.party === 'client' && ids.has(s.jobId))
+    .map((s) => vm.row(s))
+    .filter((r): r is FinRow => !!r)
+  const b = baniClient(vm.total([...ids]).client, rows, today)
+  // proiect fără valori pe joburi: rămâne valoarea scrisă pe proiect
+  return b.contract > 0 ? b : { ...b, contract: Number(p.contract_value) || 0 }
 }
 
 export function useSituatii(projects: ProjectWithKpis[]) {

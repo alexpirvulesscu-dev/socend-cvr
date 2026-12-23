@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aduna, cifre, fin, stadiu, stareSit, type Alocare, type Miscare, type Sit } from './sitfin'
+import { aduna, adunaBani, baniClient, cifre, fin, pctProdus, stadiu, stareSit, type Alocare, type Miscare, type Sit } from './sitfin'
 
 // Cifrele din „Situație financiară Rofcons - Geomil" (Excelul lui Alex, dec. 2026).
 const sit = (id: string, partener: string, date: string, val: number, o: Partial<Sit> = {}): Sit => ({
@@ -130,5 +130,43 @@ describe('cifre · jobul pe o parte', () => {
     expect(c.wip).toBe(35951.99)
     const t = aduna([c, null, cifre({ contract: 100, produs: 40 }, [], [])])
     expect(t).toMatchObject({ contract: 36051.99, produs: 35991.99, wip: 35991.99, rest: 0 })
+  })
+})
+
+describe('baniClient · banii unui proiect, pentru lista de proiecte', () => {
+  const sits = [
+    sit('b1', 'ADC', '2026-10-30', 1000, { party: 'client', nr: 1, facturaNr: 'F 12', facturaData: '2026-11-01' }),
+    sit('b2', 'ADC', '2026-11-30', 500, { party: 'client', nr: 2 }),
+    sit('b3', 'ADC', '2026-12-10', 300, { party: 'client', nr: 3, stare: 'ciorna' }),
+  ]
+  const plata: Miscare = { id: 'p1', party: 'client', partener: 'ADC', kind: 'plata', data: '2026-11-20', document: 'OP 1', suma: 400 }
+  const f = fin('client', 'ADC', sits, [plata], [], () => 10)
+  const c = cifre({ contract: 5000, produs: 2000 }, sits, f.rows)
+  const b = baniClient(c, f.rows, '2026-12-01')
+
+  it('aceleași cifre ca în Situații: produs, măsurat, în lucru, semnat', () => {
+    expect(b.contract).toBe(5000)
+    expect(b.produs).toBe(2000)
+    expect(b.masurat).toBe(1800)
+    expect(b.wip).toBe(200)
+    expect(b.semnat).toBe(1500)
+    expect(pctProdus(b)).toBe(0.4)
+  })
+
+  it('de facturat = semnat fără factură; neîncasat = restul celor facturate, cu vârsta de la factură', () => {
+    expect(b.deFacturat).toBe(500)
+    // S1: 1.000 − 100 garanție − 400 încasat
+    expect(b.neincasat).toBe(500)
+    expect(b.varsta).toBe(30)
+    expect(b.garantii).toBe(150)
+  })
+
+  it('proiectele se adună; vârsta e ponderată cu suma neîncasată', () => {
+    const alt = { ...b, neincasat: 1500, varsta: 10 }
+    const t = adunaBani([b, alt])
+    expect(t.produs).toBe(4000)
+    expect(t.neincasat).toBe(2000)
+    expect(t.varsta).toBe(15)
+    expect(adunaBani([]).varsta).toBeNull()
   })
 })

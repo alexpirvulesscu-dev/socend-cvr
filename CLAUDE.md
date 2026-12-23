@@ -27,7 +27,7 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - RLS ON for every table this project creates. Roles via auth user metadata: `admin` (all), `finance` (all except settings), `site` (read skeleton, insert/update daily entries only). No anonymous access.
 - Two access levels (0057). Complet = roles `admin`/`finance`. Execuție = email listed in `cvr_acces` (Comercial → Acces): view-only, reads the `cvr_x_*` views where prices and values are 0, has no policy on any money table. In the app read `projects`, `jobs`, `cvr_trackers`, `cvr_tracker_rows` through `sursa()` from `src/lib/nivel.ts`. A new tracker kind must be added to `cvr_config_fara_preturi`, and a new money table gets no policy for Execuție.
 - Labour-today comes from a view `labour_today(project_id, task_id, workers)`. For now it reads a stub table `cvr_labour_stub`; later it will be repointed to real Pontaj tables. Never build Pontaj logic here.
-- `jobs.value` and `jobs.done_pct` are the leaf numbers (0039). A human types them on the job card. Nothing computes them.
+- `jobs.value` and `jobs.done_pct` are typed by a human in „Editează" and count only for jobs with no priced tracker (2026-12-23). For a job with a priced tracker (fundatii, pozitii, galerie) the value and the work done come from the tracker.
 - Seed data lives in one clearly named migration (`seed_demo_termoficare`) so it can be removed in one step.
 
 ## Design source
@@ -40,13 +40,14 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - Billing pipeline per project: Depus → Certificat → Facturat → Încasat.
 
 ## KPI formulas (exact, do not improvise)
-- job done_pct = `jobs.done_pct`, clamped to [0, 1] · typed by a human, not derived
-- EV (lucrări executate, lei) = job_value × job_done_pct, summed up the tree
+- Produs (lucrări executate, lei) per job, client side (changed 2026-12-23, Alex approved): priced tracker → quantities × prices, and never less than what is already measured; no priced tracker → `jobs.value` × `jobs.done_pct`. One function for every screen: `cifre()` in `src/domain/sitfin.ts`. The Proiecte list and „Situații de lucrări" must always show the same numbers (`baniProiect()` in `src/data/situatii.ts`).
+- Contract per project = sum of its jobs (tracker price list or `jobs.value`); `projects.contract_value` is used only when that sum is 0.
+- De facturat = signed situații with no invoice; Facturat neîncasat = rest of invoiced situații; Garanții = `cvr_sit_garantii`. The old `cvr_job_billing` and `projects.retentie_pct` are no longer read.
 - plan_pct = clamp((today − start) / (end − start), 0, 1) per job; project plan = value-weighted
 - behind_days = (plan_pct − done_pct) × job_duration_days; project = value-weighted; positive = behind
 - cost_var = (job_budget_total × done_pct) − actual_cost; positive = under budget
 - margin = (EV − cost) / EV
-- WIP = max(0, EV − depus)
+- WIP (în lucru) = Produs − Măsurat
 - KPI colours: schedule <2 days good, 2 to 7 warning, >7 error; cost_var ≥0 good else error; margin ≥15% good, 8 to 15% warning, else error; cash ≥90% good, 70 to 90% warning, else error.
 
 ## Git workflow

@@ -171,6 +171,7 @@ export function ProjectPageView({
         <Editare
           p={p}
           job={veziArhiva ? undefined : job}
+          cuProcent={!['fundatii', 'pozitii', 'galerie'].includes(tracker?.kind ?? '')}
           clienti={clienti}
           patchEntity={patchEntity}
           onClose={() => setEditez(false)}

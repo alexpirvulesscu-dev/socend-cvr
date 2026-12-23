@@ -21,9 +21,12 @@ export function Editare({
   patchEntity,
   onClose,
   onSaved,
+  cuProcent = false,
 }: {
   p: ProjectWithKpis
   job: JobWithKpis | undefined
+  /** job fără tracker cu prețuri: cât e executat se scrie de mână */
+  cuProcent?: boolean
   /** clienții deja folosiți, ca sugestii */
   clienti: string[]
   patchEntity: (patch: EntityPatch) => void
@@ -41,10 +44,13 @@ export function Editare({
   const [jStart, setJStart] = useState(job?.start_date ?? '')
   const [jEnd, setJEnd] = useState(job?.end_date ?? '')
   const [jSub, setJSub] = useState(job?.subcontractor ?? '')
+  const [jPct, setJPct] = useState(job ? String(Math.round(Number(job.done_pct) * 1000) / 10).replace('.', ',') : '')
+  const pctNr = jPct.trim() === '' ? 0 : toNum(jPct)
+  const okPct = !cuProcent || (/^[\d.,\s]*$/.test(jPct) && Number.isFinite(pctNr) && pctNr >= 0 && pctNr <= 100)
   const [busy, setBusy] = useState(false)
 
   const okP = nume.trim() !== '' && (!start || !end || end >= start)
-  const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart)
+  const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart && okPct)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -76,13 +82,15 @@ export function Editare({
           start_date: jStart,
           end_date: jEnd,
           subcontractor: jSub.trim() || null,
+          done_pct: cuProcent ? pctNr / 100 : Number(job.done_pct),
         }
         if (
           jNou.name !== job.name ||
           jNou.value !== Number(job.value) ||
           jNou.start_date !== job.start_date ||
           jNou.end_date !== job.end_date ||
-          jNou.subcontractor !== (job.subcontractor ?? null)
+          jNou.subcontractor !== (job.subcontractor ?? null) ||
+          jNou.done_pct !== Number(job.done_pct)
         ) {
           await updateJobFields(job.id, job.name, {
             name: jNou.name,
@@ -90,6 +98,7 @@ export function Editare({
             startDate: jStart,
             endDate: jEnd,
             subcontractor: jSub,
+            donePct: jNou.done_pct,
           })
           patchEntity({ kind: 'job', id: job.id, patch: jNou })
         }
@@ -153,6 +162,23 @@ export function Editare({
               Valoare (lei)
               <input value={jVal} onChange={(e) => setJVal(e.target.value)} inputMode="decimal" className={`${field} tabular-nums`} />
             </label>
+            {cuProcent && (
+              <label className={lbl}>
+                Executat (%)
+                <input
+                  value={jPct}
+                  onChange={(e) => setJPct(e.target.value)}
+                  inputMode="decimal"
+                  aria-invalid={!okPct}
+                  className={`${field} tabular-nums ${okPct ? '' : '!border-neg'}`}
+                />
+                {!okPct && (
+                  <span role="alert" className="mt-1 block text-sub font-normal text-neg">
+                    Între 0 și 100.
+                  </span>
+                )}
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label className={lbl}>
                 Început

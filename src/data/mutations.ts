@@ -482,12 +482,14 @@ export async function setJobCompleted(id: string, completedAt: string | null): P
 export async function updateJobFields(
   id: string,
   oldName: string,
-  j: { name: string; value: number; startDate: string; endDate: string; subcontractor: string }
+  j: { name: string; value: number; startDate: string; endDate: string; subcontractor: string; donePct?: number }
 ): Promise<void> {
   const sub = j.subcontractor.trim() || null
+  const row: Record<string, string | number | null> = { name: j.name, value: j.value, start_date: j.startDate, end_date: j.endDate, subcontractor: sub }
+  if (j.donePct !== undefined) row.done_pct = Math.min(Math.max(j.donePct, 0), 1)
   const { error } = await supabase
     .from('jobs')
-    .update({ name: j.name, value: j.value, start_date: j.startDate, end_date: j.endDate, subcontractor: sub })
+    .update(row)
     .eq('id', id)
   if (error) throw error
   const { data, error: tErr } = await supabase.from('cvr_trackers').select('id, config').eq('job_id', id)
