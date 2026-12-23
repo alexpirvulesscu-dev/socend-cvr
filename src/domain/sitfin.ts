@@ -318,3 +318,63 @@ export function lucrariMas(s: SitModel, side: Side, x: Pick<Measurement, 'lines'
     }
   return out
 }
+
+// ── Facturile din P&L (0060) ──────────────────────────────────────────────
+
+/** O factură pe care P&L o are pe un proiect: a noastră către client sau a unui subcontractor. */
+export interface PnlFactura {
+  projectId: string
+  party: Side
+  partener: string
+  nr: string
+  /** lei fără TVA */
+  suma: number
+  data: string | null
+  /** data încasării sau a plății; null cât nu s-a făcut */
+  dataPlata: string | null
+  status: string
+}
+
+/** Numărul facturii fără serie, spații și zerouri din față: „F 0412", „SOC412" și „412" sunt aceeași factură. */
+export function cheieFactura(nr: string): string {
+  const cifre = nr.replace(/\D/g, '').replace(/^0+/, '')
+  return cifre || nr.replace(/[^a-z0-9]/gi, '').toUpperCase()
+}
+
+const numeFirma = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(s\.?\s?r\.?\s?l\.?|s\.?\s?a\.?|srl|sa)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** Același subcontractor, scris cu sau fără „S.R.L.", cu majuscule sau fără. */
+export function aceeasiFirma(a: string, b: string): boolean {
+  const x = numeFirma(a)
+  const y = numeFirma(b)
+  return !!x && !!y && (x.includes(y) || y.includes(x))
+}
+
+/**
+ * Factura situației în P&L: același proiect, aceeași parte, același număr.
+ * La subcontractori se cere și același nume, fiindcă doi furnizori pot avea același număr.
+ */
+export function gasesteInPnl(
+  s: { party: Side; partener: string; facturaNr?: string | null },
+  projectId: string,
+  facturi: PnlFactura[]
+): PnlFactura | undefined {
+  if (!s.facturaNr?.trim()) return undefined
+  const k = cheieFactura(s.facturaNr)
+  return facturi.find(
+    (f) => f.projectId === projectId && f.party === s.party && cheieFactura(f.nr) === k && (s.party === 'client' || aceeasiFirma(f.partener, s.partener))
+  )
+}
+
+/** P&L spune că banii au intrat sau au plecat. */
+export const pnlPlatita = (f: PnlFactura) => f.status === 'Încasat' || f.status === 'Plătit'
+
+/** Textul mișcării înregistrate din P&L; după el se vede că a fost deja înregistrată. */
+export const docDinPnl = (f: PnlFactura) => `Factura ${f.nr} · din P&L`

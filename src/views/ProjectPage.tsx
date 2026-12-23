@@ -8,7 +8,7 @@ import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../data/projects
 import { addProjectJob, setJobCompleted, setProjectActive } from '../data/mutations'
 import { makeSave } from '../data/save'
 import { openCount, useSnags } from '../data/snags'
-import { dataRo, toNum } from '../lib/format'
+import { dataRo, lei, toNum } from '../lib/format'
 import { toast } from '../components/Toast'
 import {
   BackLink,
@@ -274,7 +274,35 @@ export function ProjectPageView({
       ) : (
         <FaraTracker key={job.id} name={job.name} sub={job.subcontractor} x={x} />
       )}
+
+      {complet && !veziArhiva && <CosturiPnl p={p} />}
     </div>
+  )
+}
+
+/** Costul real al întregului proiect, din P&L, pe cele șase grupe. Doar nivelul Complet. */
+function CosturiPnl({ p }: { p: ProjectWithKpis }) {
+  const c = p.pnlCosts
+  if (!c) return null
+  const rows: [string, number][] = [
+    ['Manoperă', c.manopera],
+    ['Materiale', c.materiale],
+    ['Subcontractori', c.subcontractori],
+    ['Combustibil și transport', c.combustibil],
+    ['Echipamente și utilaje', c.echipamente],
+    ['Cheltuieli generale', c.overheads],
+  ]
+  return (
+    <Card className="mt-4" title="Costuri din P&L · tot proiectul" action={<span className="shrink-0 text-row font-bold tabular-nums text-ink-1">{lei(c.total)}</span>}>
+      <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(([label, val]) => (
+          <div key={label} className="flex items-center justify-between gap-4 border-b border-line-1 py-2 text-row">
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="shrink-0 tabular-nums text-ink-1">{lei(val)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   )
 }
 

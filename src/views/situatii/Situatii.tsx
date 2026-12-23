@@ -25,7 +25,8 @@ import { toast } from '../../components/Toast'
 import { manoperaProiect, useLabourHours } from '../../data/labour'
 import type { OreJob } from '../../domain/labour'
 import { todayIso, type ProjectWithKpis } from '../../data/projects'
-import { mesaj, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
+import { mesaj, randuriExport, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
+import { csv, descarca } from '../../lib/csv'
 import { stadiu, stareSit, type Cifre, type Side, type Sit, type Stadiu } from '../../domain/sitfin'
 import { contract, linesOf, masAditCum, masCum, masOf, r2, titluCap, valEarned, valMas } from '../../domain/situatii'
 import { culoriClienti, fundalClient } from '../../lib/clienti'
@@ -236,7 +237,21 @@ function Top({
   const [filtru, setFiltru] = useState<Filtru>({ parte: 'toate', stare: 'toate' })
   return (
     <>
-      <PageHeader title="Situații de lucrări" pill={dataRo(todayIso())} />
+      <PageHeader
+        title="Situații de lucrări"
+        pill={dataRo(todayIso())}
+        action={
+          <GhostButton
+            onClick={() =>
+              vm.sits.length
+                ? descarca(`Situatii de lucrari ${todayIso()}.csv`, csv(randuriExport(vm)))
+                : toast('Nu există încă nicio situație de exportat.')
+            }
+          >
+            Exportă
+          </GhostButton>
+        }
+      />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Produs"
