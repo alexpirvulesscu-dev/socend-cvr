@@ -1,7 +1,7 @@
 # Socend Operations · CLAUDE.md
 
 ## Purpose
-Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Joburi (migration 0039 removed the task and deliverable levels). Office (Alex, finance) sets up projects and watches 5 KPIs. There is no site app: Șantier and the `site` role's phone screen were removed on 2026-12-08. UI is 100% Romanian with diacritics (comma-below ș, ț). Numbers in Romanian format: 2.482.395 lei · 35,4%.
+Internal operations app for Socend Construct (named „Socend CVR" until 2026-12-23; tables keep the `cvr_` prefix). Three areas: Proiecte (trackers per job), Situații de lucrări (situații, invoices, payments, garanții) and Comercial (partners, contracts, offers, access). Hierarchy: Proiect → Joburi (migration 0039 removed the task and deliverable levels). There is no site app: Șantier and the `site` role's phone screen were removed on 2026-12-08. UI is 100% Romanian with diacritics (comma-below ș, ț). Numbers in Romanian format: 2.482.395 lei · 35,4%.
 
 ## Loop protocol (how to work)
 - Work `BRIEF.md` top to bottom. One task = one commit. Check off each task with its commit hash.
@@ -26,7 +26,9 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - All schema changes via migration files, additive only. New tables prefixed `cvr_` except the shared skeleton: `projects`, `jobs`, `tasks`, `deliverables` (create only if they do not exist; if they exist, extend additively).
 - RLS ON for every table this project creates. Roles via auth user metadata: `admin` (all), `finance` (all except settings), `site` (read skeleton, insert/update daily entries only). No anonymous access.
 - Two access levels (0057). Complet = roles `admin`/`finance`. Execuție = email listed in `cvr_acces` (Comercial → Acces): view-only, reads the `cvr_x_*` views where prices and values are 0, has no policy on any money table. In the app read `projects`, `jobs`, `cvr_trackers`, `cvr_tracker_rows` through `sursa()` from `src/lib/nivel.ts`. A new tracker kind must be added to `cvr_config_fara_preturi`, and a new money table gets no policy for Execuție.
-- Labour-today comes from a view `labour_today(project_id, task_id, workers)`. For now it reads a stub table `cvr_labour_stub`; later it will be repointed to real Pontaj tables. Never build Pontaj logic here.
+- Hours come from the HR app (Pontaj), read-only, through the views `cvr_labour_by_project/job/task/day` over `pontaj_timesheets` (0023). Never write to any `pontaj_*` table and never read salary tables. Labour cost in lei per job = project wage cost from P&L × job hours ÷ project hours (`manoperaProiect()` in `src/data/labour.ts`); it shows only when P&L has paid wages, never from an invented hourly rate.
+- P&L is read only through SECURITY DEFINER functions gated on the Complet level: `cvr_project_pnl_costs()` (0026, costs by group) and `cvr_pnl_facturi()` (0060, invoices and payments per linked project). Never write to P&L tables (`incasari`, `plati`, `proiecte`, ...).
+- A contract in Comercial (`cvr_contracts`: valoare, garantie_pct, job_ids, 0059) is the source for garanție and the subcontractor contract number: saving it pushes them to `cvr_sit_garantii` and to the job's tracker config (`tinte()` in `src/domain/comercial.ts`). Only accounts in `cvr_comercial_access()` read contracts and partners.
 - `jobs.value` and `jobs.done_pct` are typed by a human in „Editează" and count only for jobs with no priced tracker (2026-12-23). For a job with a priced tracker (fundatii, pozitii, galerie) the value and the work done come from the tracker.
 - Seed data lives in one clearly named migration (`seed_demo_termoficare`) so it can be removed in one step.
 
@@ -36,7 +38,7 @@ Internal cost-vs-value (CVR) app for Socend Construct. Hierarchy: Proiect → Jo
 - Palette: bg `#FAF9F6`, card `#FFFFFF`, border `#E8E8E8`, dark `#0D1A2D`/`#14263F`, text `#0D1A2D`/`#5B6673`, primary `#58A834` (hover `#46862A`, tint `#DDEDDC`), links `#115468`, success `#58A834`, warning `#F0A800`, error `#D64545`. Never pure black.
 
 ## Domain rules
-- No people, crews or names in this app. Labour is Pontaj's job. CVR only shows read-only worker counts from `labour_today`.
+- No people, crews or names in this app. Labour is Pontaj's job. This app only shows hours and, when P&L has wages, a cost in lei per job.
 - Billing pipeline per project: Depus → Certificat → Facturat → Încasat.
 
 ## KPI formulas (exact, do not improvise)

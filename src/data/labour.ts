@@ -146,9 +146,6 @@ export function useLabourDays(projectId: string | null): {
   return { days, loading }
 }
 
-/** Tariful la care s-a vândut manopera, când planul se deduce din lei. */
-export const TARIF_ORA = 75
-
 /** Oameni-zile → ore (o zi de om = 8 ore). Taskurile stochează oameni-zile. */
 export function manDaysToHours(manDays: number | null | undefined): number {
   return (Number(manDays) || 0) * 8
