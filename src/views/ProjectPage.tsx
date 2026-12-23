@@ -33,7 +33,7 @@ import { FileRow, file, remTab, type JobExtras } from './project/comun/JobFile'
 import { useComplet } from '../lib/nivel'
 import { useOferte } from '../data/oferte'
 import { OferteJob } from './Oferte'
-import { hoursOf, useLabourHours } from '../data/labour'
+import { manoperaProiect, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 import { Editare } from './project/Editare'
 import { useContracteProiect } from '../data/comercial'
@@ -113,7 +113,7 @@ export function ProjectPageView({
   const veziArhiva = arhiva || (!job && finalizate.length > 0)
   // orele de pe tot proiectul: aproape toate pontajele stau pe proiect, nu pe job
   const { hours } = useLabourHours()
-  const ore = job && complet ? hoursOf(hours, p.id).total : null
+  const ore = job && complet ? (manoperaProiect(p, hours)[job.id] ?? null) : null
 
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   const setActive = (active: boolean) =>
@@ -270,7 +270,7 @@ export function ProjectPageView({
       ) : tracker?.kind === 'galerie' ? (
         <TrackerGalerie key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
-        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} x={x} sub={job.subcontractor} />
+        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} sub={job.subcontractor} />
       ) : (
         <FaraTracker key={job.id} name={job.name} sub={job.subcontractor} x={x} />
       )}

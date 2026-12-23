@@ -152,3 +152,47 @@ export function weekStart(iso: string): string {
   d.setUTCDate(d.getUTCDate() - back)
   return d.toISOString().slice(0, 10)
 }
+
+// ── Orele și costul de manoperă pe job (faza HR, 2026-12-23) ──────────────
+
+/** Orele unui job, planul lui și costul manoperei proprii. */
+export interface OreJob {
+  ore: number
+  /** ore planificate; 0 = fără plan */
+  plan: number
+  /** orele pontate pe proiect fără job (aceleași pentru toate joburile proiectului) */
+  faraJob: number
+  /** lei; null cât timp P&L nu are salarii plătite pe proiect */
+  cost: number | null
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Orele pe joburile unui proiect. Proiectul cu un singur job: toate orele
+ * proiectului sunt ale lui, și cele pontate fără job.
+ */
+export function orePeJoburi(jobIds: string[], oreProiect: number, byJob: Record<string, number>): { peJob: Record<string, number>; faraJob: number } {
+  if (jobIds.length === 1) return { peJob: { [jobIds[0]]: oreProiect }, faraJob: 0 }
+  const peJob: Record<string, number> = {}
+  let suma = 0
+  for (const id of jobIds) {
+    peJob[id] = byJob[id] ?? 0
+    suma += peJob[id]
+  }
+  return { peJob, faraJob: Math.max(0, r2(oreProiect - suma)) }
+}
+
+/**
+ * Împarte costul de manoperă al proiectului pe joburi, după ore.
+ * Ce revine orelor fără job rămâne în `faraJob`: suma dă mereu costul proiectului.
+ */
+export function imparteManopera(costProiect: number, oreProiect: number, peJob: Record<string, number>): { peJob: Record<string, number>; faraJob: number } {
+  const out: Record<string, number> = {}
+  let suma = 0
+  for (const [id, ore] of Object.entries(peJob)) {
+    out[id] = oreProiect > 0 ? r2((costProiect * ore) / oreProiect) : 0
+    suma += out[id]
+  }
+  return { peJob: out, faraJob: r2(costProiect - suma) }
+}

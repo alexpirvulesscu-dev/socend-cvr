@@ -25,7 +25,8 @@ import { DASH, num, pct } from '../../../lib/format'
 import { BaniCards, MarjaTile } from '../comun/Bani'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
-import { DonutPct, PctPill, Tile, dt, nr } from '../tracker/bits'
+import { DonutPct, OreTile, PctPill, Tile, dt, nr } from '../tracker/bits'
+import type { OreJob } from '../../../domain/labour'
 import { PHarta } from './Harta'
 import { useTP, type PData, type TP } from './state'
 import { useComplet } from '../../../lib/nivel'
@@ -35,14 +36,14 @@ type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function TrackerPozitii({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
+export function TrackerPozitii({ trackerId, hours, x }: { trackerId: string; hours: OreJob | null; x: JobExtras }) {
   const { data, error, reload, setData } = useFundatii<PConfig>(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
   return <Ecran data={data} setData={setData} hours={hours} x={x} />
 }
 
-function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) => void; x: JobExtras; hours: number | null }) {
+function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) => void; x: JobExtras; hours: OreJob | null }) {
   const t = useTP(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const cfg = data.tracker.config
@@ -95,7 +96,7 @@ function Ecran({ data, setData, hours, x }: { data: PData; setData: (d: PData) =
   )
 }
 
-function Sumar({ t, hours }: { t: TP; hours: number | null }) {
+function Sumar({ t, hours }: { t: TP; hours: OreJob | null }) {
   const { m } = t
   const cfg = m.cfg
   const c = bani(sitOf(m))
@@ -108,7 +109,7 @@ function Sumar({ t, hours }: { t: TP; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p)} bar={p} sub={`media celor ${nt} poziții`} />
         <Tile label="Poziții terminate" value={`${n} / ${nt}`} bar={nt ? n / nt : 0} />
-        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
+        {complet && <OreTile o={hours} />}
         {!complet ? null : cfg.sub ? (
           <MarjaTile c={c} client={cfg.client} />
         ) : (

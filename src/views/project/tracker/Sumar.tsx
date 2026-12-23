@@ -3,15 +3,16 @@ import { useState } from 'react'
 import { Card, Pill } from '../../../components/ui'
 import { STARE_LABEL } from '../../../domain/tracker'
 import { groupSt, isDoneRow, progress, rowSt, segPct, stagesOf, tot, wKey } from '../../../domain/trackerV2'
-import { DASH, num, pct } from '../../../lib/format'
+import { DASH, pct } from '../../../lib/format'
 import { useComplet } from '../../../lib/nivel'
-import { DonutPct, FracPill, STARE_TONE, Tile, ToggleBtn, lenM, ml1 } from './bits'
+import { DonutPct, FracPill, OreTile, STARE_TONE, Tile, ToggleBtn, lenM, ml1 } from './bits'
+import type { OreJob } from '../../../domain/labour'
 import type { T2 } from './state'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function Sumar({ t, hours }: { t: T2; hours: number | null }) {
+export function Sumar({ t, hours }: { t: T2; hours: OreJob | null }) {
   const { model, values: v, data } = t
   const complet = useComplet()
   const cfg = data.tracker.config
@@ -41,7 +42,7 @@ export function Sumar({ t, hours }: { t: T2; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Tile label="Progres" value={pct(pr.pct)} bar={pr.pct} sub={`${pr.done} din ${pr.n} lucrări`} />
         <Tile label="Secțiuni complete" value={`${done} / ${segs.length}`} bar={segs.length ? done / segs.length : 0} sub={`În lucru: ${inLucru}`} />
-        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : num(hours)} sub="din Pontaj" />}
+        {complet && <OreTile o={hours} />}
       </div>
 
       <Card title="Progres pe lucrări">

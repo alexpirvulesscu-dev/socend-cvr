@@ -22,13 +22,14 @@ import {
   StatCard,
 } from '../../components/ui'
 import { toast } from '../../components/Toast'
-import { useLabourHours } from '../../data/labour'
+import { manoperaProiect, useLabourHours } from '../../data/labour'
+import type { OreJob } from '../../domain/labour'
 import { todayIso, type ProjectWithKpis } from '../../data/projects'
 import { mesaj, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
 import { stadiu, stareSit, type Cifre, type Side, type Sit, type Stadiu } from '../../domain/sitfin'
 import { contract, linesOf, masAditCum, masCum, masOf, r2, titluCap, valEarned, valMas } from '../../domain/situatii'
 import { culoriClienti, fundalClient } from '../../lib/clienti'
-import { compact, dataRo, num, toNum } from '../../lib/format'
+import { compact, dataRo, lei, num, toNum } from '../../lib/format'
 import { nr as cant } from '../project/tracker/bits'
 import { Fisa, lei2, parteText, zi, type FisaState } from './Fise'
 
@@ -199,7 +200,7 @@ export function SituatiiView({
     )
   else if (view.t === 'proiect') {
     const p = ps.find((x) => x.id === view.id)
-    if (p) body = <Proiect p={p} view={view} vm={vm} go={go} ore={hours.byJob} deschide={setFisa} reload={reload} onTracker={onTracker} />
+    if (p) body = <Proiect p={p} view={view} vm={vm} go={go} ore={manoperaProiect(p, hours)} deschide={setFisa} reload={reload} onTracker={onTracker} />
   } else if (view.t === 'partener')
     body = <PartenerPage party={view.party} nume={view.nume} vm={vm} go={go} deschide={setFisa} reload={reload} />
   if (!body && vm) body = <Top ps={ps} vm={vm} go={go} tab={tab} setTab={setTab} culori={culori} deschide={setFisa} />
@@ -737,7 +738,7 @@ function Proiect({
 }: Nav & {
   p: ProjectWithKpis
   view: Extract<View, { t: 'proiect' }>
-  ore: Record<string, number>
+  ore: Record<string, OreJob>
   deschide: Deschide
   reload: () => Promise<void>
   onTracker?: (projectId: string, jobId: string) => void
@@ -758,7 +759,7 @@ function Proiect({
       j={sel}
       vm={vm}
       go={go}
-      ore={ore[sel.id] ?? 0}
+      ore={ore[sel.id] ?? null}
       deschide={deschide}
       reload={reload}
       full={!!view.full}
@@ -964,7 +965,7 @@ function JobPanel({
   tracker,
 }: Nav & {
   j: JobInfo
-  ore: number
+  ore: OreJob | null
   deschide: Deschide
   reload: () => Promise<void>
   full: boolean
@@ -995,7 +996,11 @@ function JobPanel({
           </span>
           <h2 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.015em] text-ink-1">{j.name}</h2>
           {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
-          {ore > 0 && <Pill>{num(ore)} ore manoperă proprie</Pill>}
+          {ore && ore.ore > 0 && (
+            <Pill>
+              {num(ore.ore)} ore manoperă proprie{ore.cost !== null ? ` · ${lei(ore.cost)}` : ''}
+            </Pill>
+          )}
           {tracker && (
             <button
               type="button"

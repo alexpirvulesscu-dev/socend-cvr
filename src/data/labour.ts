@@ -12,7 +12,7 @@
 // PostgREST), deci totalurile erau o felie arbitrară din realitate.
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { plannedHours } from '../domain/labour'
+import { imparteManopera, orePeJoburi, plannedHours, type OreJob } from '../domain/labour'
 
 /** Orele consumate pe un proiect, defalcate după nivelul repartiției. */
 export interface ProjectHours {
@@ -172,4 +172,21 @@ export function planOfProject(p: {
     declared: p.planned_hours === null ? null : Number(p.planned_hours),
     children: p.jobs.map(planOfJob),
   })
+}
+
+/**
+ * Orele, planul și costul manoperei proprii pe fiecare job al unui proiect.
+ * Costul = salariile proiectului din P&L × orele jobului ÷ orele proiectului.
+ * Fără salarii în P&L costul e null: nu se inventează un tarif.
+ */
+export function manoperaProiect(
+  p: { id: string; jobs: { id: string; planned_hours: number | null }[]; pnlCosts: { manopera: number } | null },
+  h: LabourHours
+): Record<string, OreJob> {
+  const total = hoursOf(h, p.id).total
+  const { peJob, faraJob } = orePeJoburi(p.jobs.map((j) => j.id), total, h.byJob)
+  const cost = p.pnlCosts && p.pnlCosts.manopera > 0 ? imparteManopera(p.pnlCosts.manopera, total, peJob).peJob : null
+  const out: Record<string, OreJob> = {}
+  for (const j of p.jobs) out[j.id] = { ore: peJob[j.id] ?? 0, plan: Number(j.planned_hours ?? 0), faraJob, cost: cost ? (cost[j.id] ?? 0) : null }
+  return out
 }

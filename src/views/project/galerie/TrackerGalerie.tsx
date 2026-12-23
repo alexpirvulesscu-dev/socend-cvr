@@ -27,12 +27,13 @@ import {
 } from '../../../domain/galerie'
 import { r2 } from '../../../domain/situatii'
 import { listSt, tot } from '../../../domain/trackerV2'
-import { DASH, num, pct, toNum } from '../../../lib/format'
+import { DASH, pct, toNum } from '../../../lib/format'
 import { Grila } from '../comun/Grila'
 import { Situatii } from '../comun/Situatii'
 import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
 import { useComplet } from '../../../lib/nivel'
-import { DonutPct, FracPill, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
+import { DonutPct, FracPill, OreTile, Tile, ToggleBtn, dt, nr } from '../tracker/bits'
+import type { OreJob } from '../../../domain/labour'
 import { H, W, buildMap } from './vidraruMap'
 import { useTG, type TG } from './state'
 
@@ -41,14 +42,14 @@ type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function TrackerGalerie({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
+export function TrackerGalerie({ trackerId, hours, x }: { trackerId: string; hours: OreJob | null; x: JobExtras }) {
   const { data, error, reload, setData } = useGalerie(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
   return <Ecran data={data} setData={setData} hours={hours} x={x} />
 }
 
-function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: GalerieData) => void; x: JobExtras; hours: number | null }) {
+function Ecran({ data, setData, hours, x }: { data: GalerieData; setData: (d: GalerieData) => void; x: JobExtras; hours: OreJob | null }) {
   const t = useTG(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const cfg = data.tracker.config
@@ -106,7 +107,7 @@ const capName = (t: TG, id: string) => {
 
 // ── Sumar ────────────────────────────────────────────────────────────────
 
-function Sumar({ t, hours }: { t: TG; hours: number | null }) {
+function Sumar({ t, hours }: { t: TG; hours: OreJob | null }) {
   const { v, ts } = t
   const complet = useComplet()
   const cfg = t.data.tracker.config
@@ -123,7 +124,7 @@ function Sumar({ t, hours }: { t: TG; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p.p)} bar={p.p} sub={`${p.d} din ${p.n} lucrări`} />
         <Tile label="Secțiuni complete" value={`${gata} / ${ss.length}`} bar={ss.length ? gata / ss.length : 0} sub={`în lucru ${lucru}`} />
-        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
+        {complet && <OreTile o={hours} />}
         <Tile label="Peste ofertă" value={nOver} sub={`din ${counted(ts).length} lucrări`} />
       </div>
 

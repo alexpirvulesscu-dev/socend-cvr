@@ -22,9 +22,10 @@ import {
   zones,
   type ZItem,
 } from '../../../domain/zone'
-import { DASH, num, pct } from '../../../lib/format'
+import { pct } from '../../../lib/format'
 import { Grila } from '../comun/Grila'
-import { DonutPct, FracPill, Tile, ToggleBtn, dt } from '../tracker/bits'
+import { DonutPct, FracPill, OreTile, Tile, ToggleBtn, dt } from '../tracker/bits'
+import type { OreJob } from '../../../domain/labour'
 import { AREAS, H, SEGS, ST_LABEL, W, buildMap, segDesc } from './pt3Map'
 import { useTZ, type TZ } from './state'
 
@@ -33,14 +34,14 @@ type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function TrackerZone({ trackerId, hours, x, sub }: { trackerId: string; hours: number | null; x: JobExtras; sub?: string | null }) {
+export function TrackerZone({ trackerId, hours, x, sub }: { trackerId: string; hours: OreJob | null; x: JobExtras; sub?: string | null }) {
   const { data, error, reload, setData } = useZone(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
   return <Ecran data={data} setData={setData} hours={hours} x={x} sub={sub ?? null} />
 }
 
-function Ecran({ data, setData, hours, x, sub }: { data: ZoneData; setData: (d: ZoneData) => void; x: JobExtras; hours: number | null; sub: string | null }) {
+function Ecran({ data, setData, hours, x, sub }: { data: ZoneData; setData: (d: ZoneData) => void; x: JobExtras; hours: OreJob | null; sub: string | null }) {
   const t = useTZ(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
   const cfg = data.tracker.config
@@ -88,7 +89,7 @@ const nameOf = (t: TZ, id: string) =>
 
 // ── Sumar ────────────────────────────────────────────────────────────────
 
-function Sumar({ t, hours }: { t: TZ; hours: number | null }) {
+function Sumar({ t, hours }: { t: TZ; hours: OreJob | null }) {
   const { data, v } = t
   const complet = useComplet()
   const p = progres(v, data.items)
@@ -100,7 +101,7 @@ function Sumar({ t, hours }: { t: TZ; hours: number | null }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Progres" value={pct(p.p)} bar={p.p} sub={`${p.d} din ${p.n} lucrări`} />
         <Tile label="Zone complete" value={`${gata} / ${zs.length}`} bar={zs.length ? gata / zs.length : 0} sub={`în lucru ${lucru}`} />
-        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
+        {complet && <OreTile o={hours} />}
         <Tile label="Lucrări rămase" value={p.n - p.d} />
       </div>
       <Card title="Progres pe zone">

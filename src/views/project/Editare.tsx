@@ -47,6 +47,9 @@ export function Editare({
   const [jSub, setJSub] = useState(job?.subcontractor ?? '')
   const [jPct, setJPct] = useState(job ? String(Math.round(Number(job.done_pct) * 1000) / 10).replace('.', ',') : '')
   const pctNr = jPct.trim() === '' ? 0 : toNum(jPct)
+  const [jOre, setJOre] = useState(job?.planned_hours != null ? numRo(Number(job.planned_hours)) : '')
+  const oreNr = jOre.trim() === '' ? null : toNum(jOre)
+  const okOre = /^[\d.,\s]*$/.test(jOre) && (oreNr === null || (Number.isFinite(oreNr) && oreNr >= 0))
   const okPct = !cuProcent || (/^[\d.,\s]*$/.test(jPct) && Number.isFinite(pctNr) && pctNr >= 0 && pctNr <= 100)
   const [busy, setBusy] = useState(false)
   // listele din Comercial: clientul și subcontractorul se aleg de acolo; un nume nou intră în listă la salvare
@@ -64,7 +67,7 @@ export function Editare({
   const listaSub = dinLista('subcontractor', p.jobs.flatMap((j) => (j.subcontractor?.trim() ? [j.subcontractor.trim()] : [])))
 
   const okP = nume.trim() !== '' && (!start || !end || end >= start)
-  const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart && okPct)
+  const okJ = !job || (jNume.trim() !== '' && !!jStart && !!jEnd && jEnd >= jStart && okPct && okOre)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -101,6 +104,7 @@ export function Editare({
           end_date: jEnd,
           subcontractor: jSub.trim() || null,
           done_pct: cuProcent ? pctNr / 100 : Number(job.done_pct),
+          planned_hours: oreNr,
         }
         if (
           jNou.name !== job.name ||
@@ -108,7 +112,8 @@ export function Editare({
           jNou.start_date !== job.start_date ||
           jNou.end_date !== job.end_date ||
           jNou.subcontractor !== (job.subcontractor ?? null) ||
-          jNou.done_pct !== Number(job.done_pct)
+          jNou.done_pct !== Number(job.done_pct) ||
+          jNou.planned_hours !== (job.planned_hours === null ? null : Number(job.planned_hours))
         ) {
           await updateJobFields(job.id, job.name, {
             name: jNou.name,
@@ -117,6 +122,7 @@ export function Editare({
             endDate: jEnd,
             subcontractor: jSub,
             donePct: jNou.done_pct,
+            plannedHours: jNou.planned_hours,
           })
           patchEntity({ kind: 'job', id: job.id, patch: jNou })
           if (jNou.subcontractor && jNou.subcontractor !== (job.subcontractor ?? null)) await asiguraPartener(parteneri, jNou.subcontractor, 'subcontractor')
@@ -208,6 +214,21 @@ export function Editare({
                 <input type="date" value={jEnd} min={jStart || undefined} onChange={(e) => setJEnd(e.target.value)} className={field} />
               </label>
             </div>
+            <label className={lbl}>
+              Ore planificate
+              <input
+                value={jOre}
+                onChange={(e) => setJOre(e.target.value)}
+                inputMode="decimal"
+                aria-invalid={!okOre}
+                className={`${field} tabular-nums ${okOre ? '' : '!border-neg'}`}
+              />
+              {!okOre && (
+                <span role="alert" className="mt-1 block text-sub font-normal text-neg">
+                  Doar cifre, în ore.
+                </span>
+              )}
+            </label>
             <label className={lbl}>
               Subcontractor
               <input value={jSub} onChange={(e) => setJSub(e.target.value)} list="subcontractori-lista" placeholder="fără subcontractor" className={field} />

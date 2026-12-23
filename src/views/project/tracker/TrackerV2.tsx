@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { ErrorStrip, NeutralPill, SegmentedControl, Skeleton } from '../../../components/ui'
 import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
-import { useLabourHours } from '../../../data/labour'
 import { useTrackerV2, type TrackerV2Data } from '../../../data/trackerV2'
 import { num } from '../../../lib/format'
 import { dt } from './bits'
+import type { OreJob } from '../../../domain/labour'
 import { Grila } from './Grila'
 import { Harta } from './Harta'
 import { useT2 } from './state'
@@ -14,19 +14,16 @@ import { Sumar } from './Sumar'
 
 type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
-export function TrackerV2({ trackerId, x, sub }: { trackerId: string; x: JobExtras; sub?: string | null }) {
+export function TrackerV2({ trackerId, x, sub, hours }: { trackerId: string; x: JobExtras; sub?: string | null; hours?: OreJob | null }) {
   const { data, error, reload, setData } = useTrackerV2(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
-  return <Ecran data={data} setData={setData} x={x} sub={sub ?? null} />
+  return <Ecran data={data} setData={setData} x={x} sub={sub ?? null} hours={hours ?? null} />
 }
 
-function Ecran({ data, setData, x, sub }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void; x: JobExtras; sub: string | null }) {
+function Ecran({ data, setData, x, sub, hours }: { data: TrackerV2Data; setData: (d: TrackerV2Data) => void; x: JobExtras; sub: string | null; hours: OreJob | null }) {
   const t = useT2(data, setData)
   const [fila, setFila] = useState<Fila>('sumar')
-  const { hours } = useLabourHours()
-  const jobId = data.tracker.job_id
-  const ore = jobId && hours.byJob[jobId] !== undefined ? hours.byJob[jobId] : null
   const traseu = data.segments.reduce((s, x) => s + Number(x.length_m), 0)
   const nem = data.segments.filter((s) => !(Number(s.length_m) > 0)).length
 
@@ -67,7 +64,7 @@ function Ecran({ data, setData, x, sub }: { data: TrackerV2Data; setData: (d: Tr
       {fila === 'remedieri' && x.remedieri}
       {fila === 'sumar' && (
         <div className="space-y-4">
-          <Sumar t={t} hours={ore} />
+          <Sumar t={t} hours={hours} />
           {x.oferte?.()}
         </div>
       )}

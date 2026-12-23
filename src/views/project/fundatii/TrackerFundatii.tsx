@@ -6,6 +6,7 @@ import { FileRow, file, remTab, type JobExtras } from '../comun/JobFile'
 import { useFundatii, type FundatiiData } from '../../../data/fundatii'
 import { sitOf, totalBuc } from '../../../domain/fundatii'
 import { dt } from '../tracker/bits'
+import type { OreJob } from '../../../domain/labour'
 import { FGrila } from './Grila'
 import { FHarta } from './Harta'
 import { Situatii } from '../comun/Situatii'
@@ -14,7 +15,7 @@ import { useTF } from './state'
 
 type Fila = 'sumar' | 'tracker' | 'harta' | 'situatii' | 'remedieri'
 
-export function TrackerFundatii({ trackerId, hours, x }: { trackerId: string; hours: number | null; x: JobExtras }) {
+export function TrackerFundatii({ trackerId, hours, x }: { trackerId: string; hours: OreJob | null; x: JobExtras }) {
   const { data, error, reload, setData } = useFundatii(trackerId)
   if (error) return <ErrorStrip message={`Nu am putut încărca trackerul: ${error}`} onRetry={() => void reload()} />
   if (!data) return <Skeleton className="h-64 w-full" />
@@ -29,7 +30,7 @@ function Ecran({
 }: {
   data: FundatiiData
   setData: (d: FundatiiData) => void
-  hours: number | null
+  hours: OreJob | null
   x: JobExtras
 }) {
   const t = useTF(data, setData)
