@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aduna, cifre, fin, stadiu, stareSit, type Alocare, type Miscare, type Sit } from './sitfin'
+import { aceeasiFirma, aduna, adunaBani, baniClient, cheieFactura, cifre, docDinPnl, fin, gasesteInPnl, pctProdus, pnlPlatita, stadiu, stareSit, type Alocare, type Miscare, type PnlFactura, type Sit } from './sitfin'
 
 // Cifrele din „Situație financiară Rofcons - Geomil" (Excelul lui Alex, dec. 2026).
 const sit = (id: string, partener: string, date: string, val: number, o: Partial<Sit> = {}): Sit => ({
@@ -130,5 +130,77 @@ describe('cifre · jobul pe o parte', () => {
     expect(c.wip).toBe(35951.99)
     const t = aduna([c, null, cifre({ contract: 100, produs: 40 }, [], [])])
     expect(t).toMatchObject({ contract: 36051.99, produs: 35991.99, wip: 35991.99, rest: 0 })
+  })
+})
+
+describe('baniClient · banii unui proiect, pentru lista de proiecte', () => {
+  const sits = [
+    sit('b1', 'ADC', '2026-10-30', 1000, { party: 'client', nr: 1, facturaNr: 'F 12', facturaData: '2026-11-01' }),
+    sit('b2', 'ADC', '2026-11-30', 500, { party: 'client', nr: 2 }),
+    sit('b3', 'ADC', '2026-12-10', 300, { party: 'client', nr: 3, stare: 'ciorna' }),
+  ]
+  const plata: Miscare = { id: 'p1', party: 'client', partener: 'ADC', kind: 'plata', data: '2026-11-20', document: 'OP 1', suma: 400 }
+  const f = fin('client', 'ADC', sits, [plata], [], () => 10)
+  const c = cifre({ contract: 5000, produs: 2000 }, sits, f.rows)
+  const b = baniClient(c, f.rows, '2026-12-01')
+
+  it('aceleași cifre ca în Situații: produs, măsurat, în lucru, semnat', () => {
+    expect(b.contract).toBe(5000)
+    expect(b.produs).toBe(2000)
+    expect(b.masurat).toBe(1800)
+    expect(b.wip).toBe(200)
+    expect(b.semnat).toBe(1500)
+    expect(pctProdus(b)).toBe(0.4)
+  })
+
+  it('de facturat = semnat fără factură; neîncasat = restul celor facturate, cu vârsta de la factură', () => {
+    expect(b.deFacturat).toBe(500)
+    // S1: 1.000 − 100 garanție − 400 încasat
+    expect(b.neincasat).toBe(500)
+    expect(b.varsta).toBe(30)
+    expect(b.garantii).toBe(150)
+  })
+
+  it('proiectele se adună; vârsta e ponderată cu suma neîncasată', () => {
+    const alt = { ...b, neincasat: 1500, varsta: 10 }
+    const t = adunaBani([b, alt])
+    expect(t.produs).toBe(4000)
+    expect(t.neincasat).toBe(2000)
+    expect(t.varsta).toBe(15)
+    expect(adunaBani([]).varsta).toBeNull()
+  })
+})
+
+describe('facturile din P&L', () => {
+  const pf = (o: Partial<PnlFactura>): PnlFactura => ({ projectId: 'p1', party: 'client', partener: 'ELSACO ELECTRONIC SRL', nr: 'F412', suma: 371805.5, data: '2026-09-20', dataPlata: '2026-10-01', status: 'Încasat', ...o })
+  const L = [pf({}), pf({ nr: '401', suma: 31270 }), pf({ projectId: 'p2', nr: 'F412', suma: 1 }), pf({ party: 'sub', partener: 'Geomil Forte S.R.L.', nr: '0109', suma: 27000, status: 'În așteptare', dataPlata: null })]
+
+  it('numărul se potrivește fără serie, spații și zerouri din față', () => {
+    expect(cheieFactura('F 0412')).toBe('412')
+    expect(cheieFactura('SOC412')).toBe('412')
+    expect(cheieFactura(' 412 ')).toBe('412')
+    expect(cheieFactura('AB-c')).toBe('ABC')
+  })
+
+  it('caută în același proiect și pe aceeași parte', () => {
+    expect(gasesteInPnl({ party: 'client', partener: 'Elsaco', facturaNr: '412' }, 'p1', L)?.suma).toBe(371805.5)
+    expect(gasesteInPnl({ party: 'client', partener: 'Elsaco', facturaNr: '412' }, 'p2', L)?.suma).toBe(1)
+    expect(gasesteInPnl({ party: 'client', partener: 'Elsaco', facturaNr: '999' }, 'p1', L)).toBeUndefined()
+    expect(gasesteInPnl({ party: 'client', partener: 'Elsaco', facturaNr: null }, 'p1', L)).toBeUndefined()
+    expect(gasesteInPnl({ party: 'sub', partener: 'Elsaco', facturaNr: '412' }, 'p1', L)).toBeUndefined()
+  })
+
+  it('la subcontractor se cere și același nume, cu sau fără S.R.L.', () => {
+    expect(gasesteInPnl({ party: 'sub', partener: 'Geomil Forte', facturaNr: '109' }, 'p1', L)?.suma).toBe(27000)
+    expect(gasesteInPnl({ party: 'sub', partener: 'Rofcons', facturaNr: '109' }, 'p1', L)).toBeUndefined()
+    expect(aceeasiFirma('ROFCONS S.R.L.', 'Rofcons')).toBe(true)
+    expect(aceeasiFirma('', 'Rofcons')).toBe(false)
+  })
+
+  it('doar „Încasat" și „Plătit" se pot înregistra; textul mișcării e mereu același', () => {
+    expect(pnlPlatita(L[0])).toBe(true)
+    expect(pnlPlatita(L[3])).toBe(false)
+    expect(pnlPlatita(pf({ status: 'Parțial încasat' }))).toBe(false)
+    expect(docDinPnl(L[0])).toBe('Factura F412 · din P&L')
   })
 })

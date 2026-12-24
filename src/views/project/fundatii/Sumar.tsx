@@ -12,15 +12,16 @@ import {
   progresTip,
 } from '../../../domain/fundatii'
 import { BaniCards, MarjaTile } from '../comun/Bani'
-import { DASH, num, pct } from '../../../lib/format'
+import { DASH, pct } from '../../../lib/format'
 import { useComplet } from '../../../lib/nivel'
-import { DonutPct, FracPill, Tile } from '../tracker/bits'
+import { DonutPct, FracPill, OreTile, Tile } from '../tracker/bits'
+import type { OreJob } from '../../../domain/labour'
 import type { TF } from './state'
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
 const td = 'border-t border-line-1 px-2.5 py-2.5 align-middle'
 
-export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
+export function FSumar({ t, hours }: { t: TF; hours: OreJob | null }) {
   const { m } = t
   const complet = useComplet()
   const cfg = m.cfg
@@ -40,7 +41,7 @@ export function FSumar({ t, hours }: { t: TF; hours: number | null }) {
           bar={sh(c.fundatiiComplete, c.fundatiiTotal)}
           sub={`Tălpi turnate: ${talpi} / ${talpiTot}`}
         />
-        {complet && <Tile label="Ore lucrate" value={hours === null ? DASH : `${num(hours)} h`} />}
+        {complet && <OreTile o={hours} />}
         <MarjaTile c={c} client={cfg.client} />
       </div>
 

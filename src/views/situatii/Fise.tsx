@@ -17,7 +17,7 @@ import {
   type JobInfo,
   type SitVM,
 } from '../../data/situatii'
-import { stadiu, stareSit, type Side, type Sit, type Stadiu as Pas } from '../../domain/sitfin'
+import { docDinPnl, pnlPlatita, stadiu, stareSit, type Side, type Sit, type Stadiu as Pas } from '../../domain/sitfin'
 import { linesOf, propunere, r2, titluCap } from '../../domain/situatii'
 import { DocSituatie, printeazaDoc, type DocData } from './Document'
 import { todayIso } from '../../data/projects'
@@ -209,6 +209,9 @@ function FisaStare({ vm, set, reload, id }: P & { id: string }) {
   const st = stareSit(s, r)
   const pas: Pas = stadiu(s, r)
   const areBani = !!r && r.platit + r.dedus > 0
+  // factura situației, așa cum o are P&L (doar citit)
+  const pnl = r ? vm.pnl(s) : undefined
+  const dinPnl = pnl && r && r.rest > 0 && pnlPlatita(pnl.f) && !pnl.inregistrata ? pnl.f : undefined
   const plata = () => set({ tip: 'plata', party: s.party, partener: s.partener, sitId: id })
 
   // Starea se schimbă de aici: fiecare pas face lucrul care duce la el.
@@ -285,6 +288,7 @@ function FisaStare({ vm, set, reload, id }: P & { id: string }) {
           {s.facturaNr && !factura && (
             <Rand t={`Factura ${s.facturaNr}${s.facturaData ? ` · ${zi(s.facturaData)}` : ''}`} v="" schimba={() => setFacturaForm(true)} />
           )}
+          {pnl && <Rand t={`În P&L: ${pnl.f.status}${pnl.f.dataPlata ? ` · ${zi(pnl.f.dataPlata)}` : ''}`} v={lei2(pnl.f.suma)} />}
           {r.din.map((d, i) => (
             <Rand
               key={i}
@@ -311,6 +315,21 @@ function FisaStare({ vm, set, reload, id }: P & { id: string }) {
           <>
             {areDed && <GhostButton onClick={() => set({ tip: 'aplica', sitId: id })}>Aplică deducere</GhostButton>}
             {!s.facturaNr && !factura && <GhostButton onClick={() => schimba('facturata')}>Adaugă factura</GhostButton>}
+            {dinPnl && (
+              <GhostButton
+                disabled={busy}
+                onClick={() =>
+                  void run(() =>
+                    addMiscare(
+                      { party: s.party, partener: s.partener, kind: 'plata', data: dinPnl.dataPlata ?? todayIso(), document: docDinPnl(dinPnl), suma: dinPnl.suma },
+                      { sit: s, suma: Math.min(dinPnl.suma, r.rest) }
+                    )
+                  )
+                }
+              >
+                {cl ? 'Înregistrează încasarea din P&L' : 'Înregistrează plata din P&L'}
+              </GhostButton>
+            )}
             <PrimaryButton onClick={plata}>{cl ? 'Adaugă încasare' : 'Adaugă plată'}</PrimaryButton>
           </>
         )}

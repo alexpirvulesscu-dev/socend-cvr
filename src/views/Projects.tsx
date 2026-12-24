@@ -3,18 +3,13 @@
 // intri în proiect (ProjectPage).
 import { useMemo, useState } from 'react'
 import type { EntityPatch, ProjectWithKpis } from '../data/projects'
-import { jobTargetInvoiceDate, todayIso } from '../data/projects'
+import { todayIso } from '../data/projects'
+import { baniProiect, useSituatii, type SitVM } from '../data/situatii'
+import { BANI_ZERO, adunaBani, pctProdus, type BaniClient } from '../domain/sitfin'
 import type { VariationRow } from '../data/variations'
-import {
-  marginColor,
-  marginPointsVsPlan,
-  outstandingAgeDays,
-  plannedMargin,
-  retentionHeld,
-  weightedOutstandingAge,
-} from '../domain/kpi'
+import { marginColor, marginPointsVsPlan, plannedMargin } from '../domain/kpi'
 import { buildAlerts, type AlertTab, type AlertTone } from '../domain/alerts'
-import { DASH, compact, compactLei, dataRo, num, pct, puncte, zile } from '../lib/format'
+import { DASH, compact, compactLei, num, pct, puncte, zile } from '../lib/format'
 import {
   Card,
   CheckMark,
@@ -77,16 +72,25 @@ function ProjectCard({
   onOpen,
   trackerJobs,
   fundal,
+  bani,
+  vm,
 }: {
   p: ProjectWithKpis
   onOpen: () => void
   trackerJobs: Set<string>
+  /** banii proiectului din „Situații de lucrări"; null cât se încarcă */
+  bani: BaniClient | null
+  vm: SitVM | null
   /** fundalul pastel al clientului ('' = alb) */
   fundal: string
 }) {
-  const k = p.kpis
-  // suma valorilor joburilor, aceeași bază ca bara: „0 din 158k lei executat"
-  const valoare = k.value
+  // aceeași bază ca în „Situații de lucrări": produs din contract
+  const valoare = bani?.contract ?? 0
+  const facut = bani ? pctProdus(bani) : 0
+  const pctJob = (id: string) => {
+    const c = vm?.cifre(id, 'client')
+    return c ? pct(pctProdus(c)) : DASH
+  }
   const titlu = p.client ? `${p.client} - ${p.name}` : p.name
   // joburile finalizate nu mai apar pe card (doar numărul lor), afară de proiectele finalizate
   const gata = p.jobs.filter((j) => j.completed_at).length
@@ -110,23 +114,21 @@ function ProjectCard({
                 <span className="truncate">{j.name}</span>
                 {trackerJobs.has(j.id) && <CheckMark />}
               </span>
-              <span className="shrink-0 tabular-nums text-ink-3">{pct(j.kpis.donePct)}</span>
+              <span className="shrink-0 tabular-nums text-ink-3">{pctJob(j.id)}</span>
             </li>
           ))}
         </ul>
       )}
 
       <div className="mt-4 flex items-center gap-3">
-        <ProgressBar donePct={k.donePct} className="flex-1" />
+        <ProgressBar donePct={facut} className="flex-1" />
         <span className="w-11 shrink-0 text-right text-row font-bold tabular-nums text-ink-1">
-          {pct(k.donePct)}
+          {bani ? pct(facut) : DASH}
         </span>
       </div>
 
       <p className="mt-0.5 text-sub text-ink-3 tabular-nums">
-        {valoare > 0
-          ? `${compact(k.ev)} din ${compact(valoare)} lei executat`
-          : 'fără valoare încă'}
+        {!bani ? DASH : valoare > 0 ? `${compact(bani.produs)} din ${compact(valoare)} lei produs` : 'fără valoare încă'}
       </p>
     </Card>
   )
@@ -200,8 +202,16 @@ export function ProjectsView({
 
   // pastilele de portofoliu: contractat, cât mai e de executat, variații nedecise
   const active = grupe.active.concat(grupe.mici)
-  const contractat = active.reduce((s, p) => s + Number(p.contract_value), 0)
-  const executat = active.reduce((s, p) => s + p.kpis.ev, 0)
+  // banii vin din „Situații de lucrări": produs din trackere, semnat, facturat, încasat
+  const { vm } = useSituatii(projects)
+  const baniDe = useMemo(
+    () => (vm ? new Map(projects.map((p) => [p.id, baniProiect(vm, p, today)])) : null),
+    [vm, projects, today]
+  )
+  const tot = baniDe ? adunaBani(active.map((p) => baniDe.get(p.id) ?? BANI_ZERO)) : null
+  const arata = (v: number) => (tot ? compact(v) : DASH)
+  const contractat = tot?.contract ?? 0
+  const executat = tot?.produs ?? 0
   const pendingSum = variations
     .filter((v) => v.status === 'in_asteptare')
     .reduce((s, v) => s + v.amount, 0)
@@ -215,38 +225,7 @@ export function ProjectsView({
     0
   )
   const pointsVsPlan = marginPointsVsPlan(marginPct, plannedMargin(contractat, budgetTotal))
-  const certificat = active.reduce((s, p) => s + p.billing.certificat, 0)
-  const certifiedPct = contractat > 0 ? certificat / contractat : 0
-
-  // ── banii care circulă: facturat și neîncasat, garanții, următoarea țintă ──
-  const facturat = active.reduce((s, p) => s + p.billing.facturat, 0)
-  const incasat = active.reduce((s, p) => s + p.billing.incasat, 0)
-  const outstanding = Math.max(0, facturat - incasat)
-  const avgAge = weightedOutstandingAge(
-    active.flatMap((p) =>
-      p.jobs.map((j) => {
-        const b = j.kpis.billing
-        const bill = Array.isArray(j.cvr_job_billing) ? j.cvr_job_billing[0] : j.cvr_job_billing
-        return {
-          outstanding: Math.max(0, b.facturat - b.incasat),
-          ageDays: outstandingAgeDays(bill?.data_facturii ?? null, today),
-        }
-      })
-    )
-  )
-  const retentions = active.reduce(
-    (s, p) => s + retentionHeld(p.billing.facturat, Number(p.retentie_pct)),
-    0
-  )
-  const retentionProjects = active.filter((p) => Number(p.retentie_pct) > 0).length
-  const nextInvoice = active
-    .flatMap((p) =>
-      p.jobs.flatMap((j) => {
-        const target = jobTargetInvoiceDate(j)
-        return target && target >= today ? [{ date: target, label: j.name }] : []
-      })
-    )
-    .sort((a, b) => a.date.localeCompare(b.date))[0]
+  const cuGarantie = baniDe ? active.filter((p) => (baniDe.get(p.id)?.garantii ?? 0) > 0).length : 0
 
   const alerts = useMemo(
     () => buildAlerts(projects, variations, today),
@@ -266,7 +245,7 @@ export function ProjectsView({
         <StatCard
           hero
           label="Marjă la zi"
-          value={compactLei(Math.round(marginLei))}
+          value={tot ? compactLei(Math.round(marginLei)) : DASH}
           tone={executat > 0 ? toneOf(marginColor(marginPct)) : 'neutral'}
           pills={[
             { text: `${pct(marginPct)} din valoare` },
@@ -275,9 +254,16 @@ export function ProjectsView({
         />
         <StatCard
           hero
-          label="Valoare certificată"
-          value={compactLei(Math.round(certificat))}
-          pills={[{ text: `${pct(certifiedPct)} din contracte` }]}
+          label="Produs"
+          value={tot ? compactLei(Math.round(executat)) : DASH}
+          pills={
+            tot
+              ? [
+                  { text: `${compact(tot.masurat)} măsurat` },
+                  ...(tot.wip > 0 ? [{ text: `${compact(tot.wip)} în lucru`, tone: 'warn' as const }] : []),
+                ]
+              : []
+          }
         />
         <StatCard
           hero
@@ -334,27 +320,23 @@ export function ProjectsView({
 
         <Card
           title="Bani și situații"
-          subtitle="Ce e facturat și neîncasat, ce e reținut și ce urmează"
+          subtitle="Ce e de facturat, ce e facturat și neîncasat, ce e reținut"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <MiniStat
+              label="De facturat"
+              value={arata(tot?.deFacturat ?? 0)}
+              note={tot && tot.deFacturat > 0 ? 'semnat, fără factură' : 'nimic semnat fără factură'}
+            />
+            <MiniStat
               label="Facturat, neîncasat"
-              value={compact(outstanding)}
-              note={avgAge !== null ? `în medie de ${zile(avgAge)}` : 'fără date de facturare'}
+              value={arata(tot?.neincasat ?? 0)}
+              note={tot && tot.varsta !== null ? `în medie de ${zile(tot.varsta)}` : 'nicio factură neîncasată'}
             />
             <MiniStat
               label="Garanții reținute"
-              value={compact(retentions)}
-              note={
-                retentionProjects > 0
-                  ? `pe ${retentionProjects} ${retentionProjects === 1 ? 'proiect' : 'proiecte'}`
-                  : 'niciun procent setat'
-              }
-            />
-            <MiniStat
-              label="Următoarea facturare"
-              value={nextInvoice ? dataRo(nextInvoice.date) : DASH}
-              note={nextInvoice ? nextInvoice.label : 'nicio țintă planificată'}
+              value={arata(tot?.garantii ?? 0)}
+              note={cuGarantie > 0 ? `pe ${cuGarantie} ${cuGarantie === 1 ? 'proiect' : 'proiecte'}` : 'niciun procent setat'}
             />
           </div>
         </Card>
@@ -381,8 +363,8 @@ export function ProjectsView({
       </div>
 
       <div className="mb-5 flex flex-wrap gap-1.5">
-        <Pill tone="neutral">Contractat {compact(contractat)} lei</Pill>
-        <Pill tone="neutral">Rămas de executat {compact(contractat - executat)} lei</Pill>
+        <Pill tone="neutral">Contractat {arata(contractat)} lei</Pill>
+        <Pill tone="neutral">Rămas de executat {arata(Math.max(0, contractat - executat))} lei</Pill>
         {pendingSum !== 0 && (
           <Pill tone="warn">
             Variații în așteptare {pendingSum >= 0 ? '+' : ''}
@@ -421,6 +403,8 @@ export function ProjectsView({
                 trackerJobs={trackerJobs}
                 fundal={fundalClient(culori, p.client)}
                 onOpen={() => onOpen({ projectId: p.id })}
+                bani={baniDe?.get(p.id) ?? null}
+                vm={vm}
               />
             )}
           />
@@ -428,7 +412,9 @@ export function ProjectsView({
       )}
 
       {/* agregatul proiectelor mici: o singură linie, când te uiți la ele */}
-      {filtru === 'mici' && grupe.mici.length > 0 && <MiciTotal projects={grupe.mici} />}
+      {filtru === 'mici' && grupe.mici.length > 0 && baniDe && (
+        <MiciTotal projects={grupe.mici} bani={adunaBani(grupe.mici.map((p) => baniDe.get(p.id) ?? BANI_ZERO))} />
+      )}
     </div>
   )
 }
@@ -449,9 +435,9 @@ function Numar({ label, value, tone = 'neutral' }: { label: string; value: strin
 }
 
 /** „Câți bani fac, la un loc" pentru proiectele mici. */
-function MiciTotal({ projects }: { projects: ProjectWithKpis[] }) {
-  const value = projects.reduce((s, p) => s + Number(p.contract_value), 0)
-  const ev = projects.reduce((s, p) => s + p.kpis.ev, 0)
+function MiciTotal({ projects, bani }: { projects: ProjectWithKpis[]; bani: BaniClient }) {
+  const value = bani.contract
+  const ev = bani.produs
   const cost = projects.reduce((s, p) => s + p.kpis.actualCost, 0)
   const rezultat = ev - cost
   const margin = ev > 0 ? rezultat / ev : 0
@@ -464,7 +450,7 @@ function MiciTotal({ projects }: { projects: ProjectWithKpis[] }) {
     >
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Numar label="Valoare" value={`${compact(value)} lei`} />
-        <Numar label="Executat" value={`${compact(ev)} lei`} />
+        <Numar label="Produs" value={`${compact(ev)} lei`} />
         <Numar label="Cost" value={`${compact(cost)} lei`} />
         <Numar
           label="Rezultat"

@@ -160,3 +160,24 @@ describe('weekStart / byWeek', () => {
     ])
   })
 })
+
+import { imparteManopera, orePeJoburi } from './labour'
+
+describe('orele și costul manoperei pe job', () => {
+  it('orele fără job rămân pe proiect; proiectul cu un singur job le ia pe toate', () => {
+    expect(orePeJoburi(['a', 'b'], 1000, { a: 300, b: 100 })).toEqual({ peJob: { a: 300, b: 100 }, faraJob: 600 })
+    expect(orePeJoburi(['a', 'b'], 1000, {})).toEqual({ peJob: { a: 0, b: 0 }, faraJob: 1000 })
+    expect(orePeJoburi(['a'], 1000, { a: 12 })).toEqual({ peJob: { a: 1000 }, faraJob: 0 })
+  })
+
+  it('costul se împarte după ore și suma dă mereu costul proiectului', () => {
+    const { peJob, faraJob } = imparteManopera(100000, 1000, { a: 300, b: 100 })
+    expect(peJob).toEqual({ a: 30000, b: 10000 })
+    expect(faraJob).toBe(60000)
+    // cu zecimale care nu se împart exact
+    const x = imparteManopera(1000, 3, { a: 1, b: 1, c: 1 })
+    expect(x.peJob.a + x.peJob.b + x.peJob.c + x.faraJob).toBeCloseTo(1000, 2)
+    // fără ore pe proiect nu se împarte nimic
+    expect(imparteManopera(500, 0, { a: 0 })).toEqual({ peJob: { a: 0 }, faraJob: 500 })
+  })
+})

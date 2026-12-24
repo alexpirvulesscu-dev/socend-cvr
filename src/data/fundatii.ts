@@ -3,7 +3,7 @@
 //  · cvr_tracker_cells: câte fundații au terminat o fază într-o zi (f|tip|fază)
 //  · cvr_tracker_rows (grp 'adi'): lucrările adiționale, cu preț
 //  · cvr_measurements: situațiile de lucrări (beneficiar) și de plată (subcontractor)
-//  · cvr_sub_payments: plăți și rețineri către subcontractor
+//  · plățile și reținerile se țin doar în „Situații de lucrări" (cvr_sit_miscari)
 //  · cvr_tracker_map: starea și numele fundațiilor de pe hartă
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -28,8 +28,7 @@ export interface FundatiiData<C = FConfig> {
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e)))
-const MAS = 'id, party, nr, date_from, date_to, lines, adit, manual'
-const PAY = 'id, kind, reason, pay_date, amount, note'
+const MAS = 'id, party, nr, date_from, date_to, lines, adit, manual, stare'
 
 export const ADIT = 'id, label, um, cant, pu, section, plain'
 type AditRow = { id: string; label: string; um: string; cant: number | null; pu: number | null; section: string | null; plain: boolean }
@@ -47,20 +46,19 @@ export const toAdit = (r: AditRow): Adit => ({
 export const platite = (l: Adit[]) => l.filter((a) => !a.plain)
 
 async function fetchAll<C>(id: string): Promise<FundatiiData<C>> {
-  const [t, c, m, p, a, h] = await Promise.all([
+  const [t, c, m, a, h] = await Promise.all([
     supabase.from(sursa('cvr_trackers')).select('id, project_id, job_id, name, config').eq('id', id).single(),
     supabase.from('cvr_tracker_cells').select('row_key, work_date, qty').eq('tracker_id', id).limit(50000),
     supabase.from('cvr_measurements').select(MAS).eq('tracker_id', id).order('nr'),
-    supabase.from('cvr_sub_payments').select(PAY).eq('tracker_id', id).order('pay_date'),
     supabase.from(sursa('cvr_tracker_rows')).select(ADIT).eq('tracker_id', id).eq('grp', 'adi').order('sort_order'),
     supabase.from('cvr_tracker_map').select('item_id, name, done').eq('tracker_id', id),
   ])
-  for (const r of [t, c, m, p, a, h]) if (r.error) throw r.error
+  for (const r of [t, c, m, a, h]) if (r.error) throw r.error
   return {
     tracker: t.data as FundatiiData<C>['tracker'],
     cells: ((c.data ?? []) as Cell[]).map((z) => ({ ...z, qty: Number(z.qty) })),
     mas: (m.data ?? []) as Measurement[],
-    plati: ((p.data ?? []) as Payment[]).map((z) => ({ ...z, amount: Number(z.amount) })),
+    plati: [],
     adit: (a.data ?? []).map(toAdit),
     map: (h.data ?? []) as MapItem[],
   }
@@ -94,34 +92,18 @@ export async function addMeasurement(
 ): Promise<Measurement> {
   const { data, error } = await supabase
     .from('cvr_measurements')
-    .insert({ tracker_id: trackerId, ...m })
+    .insert({ tracker_id: trackerId, ...m, stare: 'ciorna' })
     .select(MAS)
     .single()
   if (error) throw error
   return data as Measurement
 }
 
+/** Doar ciornele se pot șterge, ca în „Situații de lucrări". */
 export async function deleteMeasurement(id: string): Promise<void> {
-  const { error } = await supabase.from('cvr_measurements').delete().eq('id', id)
+  const { data, error } = await supabase.from('cvr_measurements').delete().eq('id', id).eq('stare', 'ciorna').select('id')
   if (error) throw error
-}
-
-export async function addPayment(
-  trackerId: string,
-  p: { kind: 'plata' | 'retinere'; reason: string | null; pay_date: string; amount: number; note: string | null }
-): Promise<Payment> {
-  const { data, error } = await supabase
-    .from('cvr_sub_payments')
-    .insert({ tracker_id: trackerId, ...p })
-    .select(PAY)
-    .single()
-  if (error) throw error
-  return { ...(data as Payment), amount: Number(data.amount) }
-}
-
-export async function deletePayment(id: string): Promise<void> {
-  const { error } = await supabase.from('cvr_sub_payments').delete().eq('id', id)
-  if (error) throw error
+  if (!data?.length) throw new Error('Situația e semnată. Se pot șterge doar ciornele.')
 }
 
 export async function saveMapItem(trackerId: string, it: MapItem): Promise<void> {

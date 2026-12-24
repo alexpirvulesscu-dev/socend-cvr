@@ -14,15 +14,22 @@ import { contract, contracteIn, r2, valMas, type Measurement, type SitModel } fr
 import {
   aduna,
   cheiePartener,
+  baniClient,
+  cheie,
   cifre,
+  docDinPnl,
+  gasesteInPnl,
   fin,
   lucrariMas,
   produsModel,
+  stareSit,
   type Alocare,
+  type BaniClient,
   type Cifre,
   type Fin,
   type FinRow,
   type Miscare,
+  type PnlFactura,
   type Side,
   type Sit,
   type Stare,
@@ -54,6 +61,8 @@ export interface SitRaw {
   alocari: Alocare[]
   /** `${job}|${parte}` → procent */
   gar: Record<string, number>
+  /** facturile din P&L pe proiectele legate; gol dacă P&L nu răspunde */
+  pnl: PnlFactura[]
 }
 
 const KINDS = ['fundatii', 'pozitii', 'galerie']
@@ -95,7 +104,22 @@ async function fetchRaw(): Promise<SitRaw> {
 
   const gar: Record<string, number> = {}
   for (const r of g.data ?? []) gar[`${r.job_id}|${r.party}`] = Number(r.pct) || 0
+  // P&L e doar citit; dacă nu răspunde, Situațiile merg mai departe fără el
+  const f = await supabase.rpc('cvr_pnl_facturi')
+  const pnl: PnlFactura[] = f.error
+    ? []
+    : ((f.data ?? []) as { project_id: string; party: Side; partener: string | null; nr_factura: string; suma: number; data: string | null; data_plata: string | null; status: string | null }[]).map((x) => ({
+        projectId: x.project_id,
+        party: x.party,
+        partener: x.partener ?? '',
+        nr: x.nr_factura,
+        suma: Number(x.suma) || 0,
+        data: x.data,
+        dataPlata: x.data_plata,
+        status: x.status ?? '',
+      }))
   return {
+    pnl,
     trackers: per,
     manual: ((man.data ?? []) as ManRow[]).map((x) => ({ ...x, valoare: Number(x.valoare) })),
     miscari: ((mis.data ?? []) as Miscare[]).map((x) => ({ ...x, suma: Number(x.suma) })),
@@ -142,6 +166,8 @@ export interface SitVM {
   cifre: (jobId: string, party: Side) => Cifre | null
   total: (jobIds: string[]) => Record<Side, Cifre>
   gar: (jobId: string, party: Side) => number
+  /** factura situației, așa cum o are P&L; `inregistrata` = încasarea sau plata e deja trecută aici */
+  pnl: (s: Sit) => { f: PnlFactura; inregistrata: boolean } | undefined
 }
 
 const titluProiect = (p: ProjectWithKpis) => (p.client ? `${p.client} - ${p.name}` : p.name)
@@ -263,7 +289,56 @@ export function compune(raw: SitRaw, projects: ProjectWithKpis[]): SitVM {
       sub: aduna(ids.map((id) => cifreOf(id, 'sub'))),
     }),
     gar: garOf,
+    pnl: (s) => {
+      const j = jobs.get(s.jobId)
+      const f = j && gasesteInPnl(s, j.projectId, raw.pnl)
+      if (!f) return undefined
+      const doc = docDinPnl(f)
+      return { f, inregistrata: raw.miscari.some((m) => m.party === s.party && m.document === doc && cheie(m.partener) === cheie(s.partener)) }
+    },
   }
+}
+
+/** Banii beneficiarului pe un proiect, din aceleași cifre ca ecranul „Situații de lucrări". */
+export function baniProiect(vm: SitVM, p: ProjectWithKpis, today: string): BaniClient {
+  const ids = new Set(p.jobs.map((j) => j.id))
+  const rows = vm.sits
+    .filter((s) => s.party === 'client' && ids.has(s.jobId))
+    .map((s) => vm.row(s))
+    .filter((r): r is FinRow => !!r)
+  const b = baniClient(vm.total([...ids]).client, rows, today)
+  // proiect fără valori pe joburi: rămâne valoarea scrisă pe proiect
+  return b.contract > 0 ? b : { ...b, contract: Number(p.contract_value) || 0 }
+}
+
+/**
+ * Toate situațiile, un rând pe situație, pentru contabilitate și P&L.
+ * Primul rând e capul de tabel. Banii sunt numere (lei fără TVA), nu text.
+ */
+export function randuriExport(vm: SitVM): (string | number)[][] {
+  const out: (string | number)[][] = [['Proiect', 'Job', 'Parte', 'Partener', 'Nr.', 'Data', 'Valoare', 'Garanție', 'Factură', 'Stare']]
+  const ord = [...vm.sits].sort((a, b) => {
+    const ja = vm.jobs.get(a.jobId)!
+    const jb = vm.jobs.get(b.jobId)!
+    return ja.proiect.localeCompare(jb.proiect, 'ro') || ja.name.localeCompare(jb.name, 'ro') || a.party.localeCompare(b.party) || a.nr - b.nr
+  })
+  for (const s of ord) {
+    const j = vm.jobs.get(s.jobId)!
+    const r = vm.row(s)
+    out.push([
+      j.proiect,
+      j.name,
+      s.party === 'client' ? 'Beneficiar' : 'Subcontractor',
+      s.partener,
+      s.nr,
+      s.date,
+      s.val,
+      r ? r.gar : 0,
+      s.facturaNr ? `${s.facturaNr}${s.facturaData ? ` / ${s.facturaData}` : ''}` : '',
+      stareSit(s, r).text,
+    ])
+  }
+  return out
 }
 
 export function useSituatii(projects: ProjectWithKpis[]) {

@@ -8,7 +8,7 @@ import type { EntityPatch, JobWithKpis, ProjectWithKpis } from '../data/projects
 import { addProjectJob, setJobCompleted, setProjectActive } from '../data/mutations'
 import { makeSave } from '../data/save'
 import { openCount, useSnags } from '../data/snags'
-import { dataRo, toNum } from '../lib/format'
+import { dataRo, lei, toNum } from '../lib/format'
 import { toast } from '../components/Toast'
 import {
   BackLink,
@@ -18,6 +18,7 @@ import {
   GhostButton,
   Modal,
   NeutralPill,
+  Pill,
   PrimaryButton,
   SegmentedControl,
 } from '../components/ui'
@@ -32,9 +33,11 @@ import { FileRow, file, remTab, type JobExtras } from './project/comun/JobFile'
 import { useComplet } from '../lib/nivel'
 import { useOferte } from '../data/oferte'
 import { OferteJob } from './Oferte'
-import { hoursOf, useLabourHours } from '../data/labour'
+import { manoperaProiect, useLabourHours } from '../data/labour'
 import { Remedieri } from './project/Remedieri'
 import { Editare } from './project/Editare'
+import { useContracteProiect } from '../data/comercial'
+import { SIGNED_LABEL, docScurt } from '../domain/comercial'
 
 /** Finalizează jobul (sau îl redeschide). Discret, cu confirmare în doi pași. */
 function Finalizare({ active, onSet }: { active: boolean; onSet: (active: boolean) => void }) {
@@ -73,12 +76,18 @@ export function ProjectPageView({
   backLabel = 'Proiecte',
   canEdit = false,
   clienti = [],
+  onSituatii,
+  onComercial,
 }: {
   p: ProjectWithKpis
   sel: Selection
   onSelect: (sel: Selection) => void
   onBack: () => void
   patchEntity: (patch: EntityPatch) => void
+  /** deschide un job în „Situații de lucrări" */
+  onSituatii?: (jobId: string) => void
+  /** deschide documentele proiectului în Comercial; doar pentru conturile cu acces acolo */
+  onComercial?: () => void
   /** după un job nou: recitește proiectele și deschide jobul */
   onJobAdded: (jobId: string) => void
   /** trackerele tuturor proiectelor; aici contează doar ale acestui proiect */
@@ -91,6 +100,7 @@ export function ProjectPageView({
 }) {
   const complet = useComplet()
   const oferte = useOferte(complet)
+  const contracte = useContracteProiect(p.id, !!onComercial)
   const own = trackers.filter((t) => t.project_id === p.id)
   const trackerOf = (jobId: string) => own.find((t) => t.job_id === jobId)
   const inLucru = p.jobs.filter((j) => !j.completed_at)
@@ -103,7 +113,7 @@ export function ProjectPageView({
   const veziArhiva = arhiva || (!job && finalizate.length > 0)
   // orele de pe tot proiectul: aproape toate pontajele stau pe proiect, nu pe job
   const { hours } = useLabourHours()
-  const ore = job && complet ? hoursOf(hours, p.id).total : null
+  const ore = job && complet ? (manoperaProiect(p, hours)[job.id] ?? null) : null
 
   const save = useMemo(() => makeSave(patchEntity), [patchEntity])
   const setActive = (active: boolean) =>
@@ -142,6 +152,7 @@ export function ProjectPageView({
         oferte: complet ? (vechi) => (
           <OferteJob projectId={p.id} jobId={job.id} items={oferte.items} error={oferte.error} reload={() => void oferte.reload()} vechi={vechi} />
         ) : undefined,
+        spreSituatii: complet && onSituatii ? () => onSituatii(job.id) : undefined,
         faraBani: !complet,
       }
     : null
@@ -167,6 +178,7 @@ export function ProjectPageView({
         <Editare
           p={p}
           job={veziArhiva ? undefined : job}
+          cuProcent={!['fundatii', 'pozitii', 'galerie'].includes(tracker?.kind ?? '')}
           clienti={clienti}
           patchEntity={patchEntity}
           onClose={() => setEditez(false)}
@@ -178,6 +190,24 @@ export function ProjectPageView({
       )}
 
       {perioada && <p className="-mt-3 mb-4 text-row text-ink-3">{perioada}</p>}
+
+      {onComercial && contracte.length > 0 && (
+        <div className="-mt-1 mb-4 flex flex-wrap items-center gap-1.5">
+          {contracte.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={onComercial}
+              title={[d.partener, d.title].filter(Boolean).join(' · ') || undefined}
+              className="rounded-full transition-transform duration-[120ms] ease-std hover:brightness-95 active:scale-[0.97]"
+            >
+              <Pill tone={d.signed === 'semnat' ? 'pos' : 'neg'}>
+                {docScurt(d)} · {SIGNED_LABEL[d.signed]}
+              </Pill>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {(job || finalizate.length > 0) && (
@@ -240,11 +270,39 @@ export function ProjectPageView({
       ) : tracker?.kind === 'galerie' ? (
         <TrackerGalerie key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} />
       ) : tracker ? (
-        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} x={x} sub={job.subcontractor} />
+        <TrackerV2 key={`${tracker.id}-${rev}`} trackerId={tracker.id} hours={ore} x={x} sub={job.subcontractor} />
       ) : (
         <FaraTracker key={job.id} name={job.name} sub={job.subcontractor} x={x} />
       )}
+
+      {complet && !veziArhiva && <CosturiPnl p={p} />}
     </div>
+  )
+}
+
+/** Costul real al întregului proiect, din P&L, pe cele șase grupe. Doar nivelul Complet. */
+function CosturiPnl({ p }: { p: ProjectWithKpis }) {
+  const c = p.pnlCosts
+  if (!c) return null
+  const rows: [string, number][] = [
+    ['Manoperă', c.manopera],
+    ['Materiale', c.materiale],
+    ['Subcontractori', c.subcontractori],
+    ['Combustibil și transport', c.combustibil],
+    ['Echipamente și utilaje', c.echipamente],
+    ['Cheltuieli generale', c.overheads],
+  ]
+  return (
+    <Card className="mt-4" title="Costuri din P&L · tot proiectul" action={<span className="shrink-0 text-row font-bold tabular-nums text-ink-1">{lei(c.total)}</span>}>
+      <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(([label, val]) => (
+          <div key={label} className="flex items-center justify-between gap-4 border-b border-line-1 py-2 text-row">
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="shrink-0 tabular-nums text-ink-1">{lei(val)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   )
 }
 

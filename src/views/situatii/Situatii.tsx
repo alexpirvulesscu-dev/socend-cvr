@@ -22,13 +22,15 @@ import {
   StatCard,
 } from '../../components/ui'
 import { toast } from '../../components/Toast'
-import { useLabourHours } from '../../data/labour'
+import { manoperaProiect, useLabourHours } from '../../data/labour'
+import type { OreJob } from '../../domain/labour'
 import { todayIso, type ProjectWithKpis } from '../../data/projects'
-import { mesaj, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
+import { mesaj, randuriExport, setGarantie, stergeMiscare, useSituatii, type JobInfo, type SitVM } from '../../data/situatii'
+import { csv, descarca } from '../../lib/csv'
 import { stadiu, stareSit, type Cifre, type Side, type Sit, type Stadiu } from '../../domain/sitfin'
 import { contract, linesOf, masAditCum, masCum, masOf, r2, titluCap, valEarned, valMas } from '../../domain/situatii'
 import { culoriClienti, fundalClient } from '../../lib/clienti'
-import { compact, dataRo, num, toNum } from '../../lib/format'
+import { compact, dataRo, lei, num, toNum } from '../../lib/format'
 import { nr as cant } from '../project/tracker/bits'
 import { Fisa, lei2, parteText, zi, type FisaState } from './Fise'
 
@@ -163,10 +165,20 @@ function StareBtn({ st, onClick }: { st: { text: string; tone: Parameters<typeof
 
 // ── ecranul ──────────────────────────────────────────────────────────────
 
-export function SituatiiView({ projects }: { projects: ProjectWithKpis[] }) {
+export function SituatiiView({
+  projects,
+  start,
+  onTracker,
+}: {
+  projects: ProjectWithKpis[]
+  /** deschide direct un job (venit din trackerul lui) */
+  start?: { projectId: string; jobId: string } | null
+  /** deschide trackerul unui job */
+  onTracker?: (projectId: string, jobId: string) => void
+}) {
   const { vm, error, reload } = useSituatii(projects)
   const { hours } = useLabourHours()
-  const [view, setView] = useState<View>({ t: 'top' })
+  const [view, setView] = useState<View>(start ? { t: 'proiect', id: start.projectId, job: start.jobId } : { t: 'top' })
   const [tab, setTab] = useState<Tab>('proiecte')
   const [fisa, setFisa] = useState<FisaState | null>(null)
   const go = (v: View) => {
@@ -189,7 +201,7 @@ export function SituatiiView({ projects }: { projects: ProjectWithKpis[] }) {
     )
   else if (view.t === 'proiect') {
     const p = ps.find((x) => x.id === view.id)
-    if (p) body = <Proiect p={p} view={view} vm={vm} go={go} ore={hours.byJob} deschide={setFisa} reload={reload} />
+    if (p) body = <Proiect p={p} view={view} vm={vm} go={go} ore={manoperaProiect(p, hours)} deschide={setFisa} reload={reload} onTracker={onTracker} />
   } else if (view.t === 'partener')
     body = <PartenerPage party={view.party} nume={view.nume} vm={vm} go={go} deschide={setFisa} reload={reload} />
   if (!body && vm) body = <Top ps={ps} vm={vm} go={go} tab={tab} setTab={setTab} culori={culori} deschide={setFisa} />
@@ -225,7 +237,21 @@ function Top({
   const [filtru, setFiltru] = useState<Filtru>({ parte: 'toate', stare: 'toate' })
   return (
     <>
-      <PageHeader title="Situații" pill={dataRo(todayIso())} />
+      <PageHeader
+        title="Situații de lucrări"
+        pill={dataRo(todayIso())}
+        action={
+          <GhostButton
+            onClick={() =>
+              vm.sits.length
+                ? descarca(`Situatii de lucrari ${todayIso()}.csv`, csv(randuriExport(vm)))
+                : toast('Nu există încă nicio situație de exportat.')
+            }
+          >
+            Exportă
+          </GhostButton>
+        }
+      />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Produs"
@@ -723,12 +749,14 @@ function Proiect({
   ore,
   deschide,
   reload,
+  onTracker,
 }: Nav & {
   p: ProjectWithKpis
   view: Extract<View, { t: 'proiect' }>
-  ore: Record<string, number>
+  ore: Record<string, OreJob>
   deschide: Deschide
   reload: () => Promise<void>
+  onTracker?: (projectId: string, jobId: string) => void
 }) {
   const ids = p.jobs.map((j) => j.id)
   const idSet = new Set(ids)
@@ -746,18 +774,19 @@ function Proiect({
       j={sel}
       vm={vm}
       go={go}
-      ore={ore[sel.id] ?? 0}
+      ore={ore[sel.id] ?? null}
       deschide={deschide}
       reload={reload}
       full={!!view.full}
       setFull={(full) => go({ t: 'proiect', id: p.id, job: sel.id, full })}
       inchide={() => go({ t: 'proiect', id: p.id })}
+      tracker={onTracker && sel.trackerId ? () => onTracker(p.id, sel.id) : undefined}
     />
   )
 
   return (
     <>
-      <PageHeader title={titlu(p)} back={<BackLink label="Situații" onClick={() => go({ t: 'top' })} />} />
+      <PageHeader title={titlu(p)} back={<BackLink label="Situații de lucrări" onClick={() => go({ t: 'top' })} />} />
       {!(sel && view.full) && (
         <Card className={sel ? 'hidden lg:block' : ''}>
           <div className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
@@ -948,14 +977,17 @@ function JobPanel({
   full,
   setFull,
   inchide,
+  tracker,
 }: Nav & {
   j: JobInfo
-  ore: number
+  ore: OreJob | null
   deschide: Deschide
   reload: () => Promise<void>
   full: boolean
   setFull: (f: boolean) => void
   inchide: () => void
+  /** deschide trackerul jobului, dacă are */
+  tracker?: () => void
 }) {
   const [parte, setParte] = useState<Side>('client')
   const sub = vm.cifre(j.id, 'sub')
@@ -979,7 +1011,20 @@ function JobPanel({
           </span>
           <h2 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.015em] text-ink-1">{j.name}</h2>
           {j.gata && <Pill tone="pos">✓ Finalizat</Pill>}
-          {ore > 0 && <Pill>{num(ore)} ore manoperă proprie</Pill>}
+          {ore && ore.ore > 0 && (
+            <Pill>
+              {num(ore.ore)} ore manoperă proprie{ore.cost !== null ? ` · ${lei(ore.cost)}` : ''}
+            </Pill>
+          )}
+          {tracker && (
+            <button
+              type="button"
+              onClick={tracker}
+              className="ml-auto h-9 rounded-btn border border-line-2 bg-paper-0 px-3 text-row font-semibold text-ink-2 hover:bg-paper-1 active:scale-[0.98]"
+            >
+              Tracker
+            </button>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-row" style={{ minWidth: 660 }}>
@@ -1235,7 +1280,7 @@ function PartenerPage({
       .catch((e) => toast(mesaj(e)))
   return (
     <>
-      <PageHeader title={nume} pill={parteText(party)} back={<BackLink label="Situații" onClick={() => go({ t: 'top' })} />} />
+      <PageHeader title={nume} pill={parteText(party)} back={<BackLink label="Situații de lucrări" onClick={() => go({ t: 'top' })} />} />
       <Card>
         <div className={`grid grid-cols-2 gap-x-4 gap-y-5 ${cl ? 'md:grid-cols-3' : 'md:grid-cols-4'}`}>
           <Cifra label="Situații" sub={f.tot.gar > 0 && `${lei2(f.tot.gar)} garanție`}>

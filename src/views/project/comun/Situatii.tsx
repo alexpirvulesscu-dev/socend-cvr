@@ -21,7 +21,6 @@ import {
   valMas,
   valMasCum,
   type Measurement,
-  type Payment,
   type Side,
   type SitModel,
 } from '../../../domain/situatii'
@@ -32,13 +31,14 @@ import { DocSituatie, printeazaDoc } from '../../situatii/Document'
 const errMsg = (e: unknown) =>
   e instanceof Error ? e.message : ((e as { message?: string })?.message ?? String(e))
 
-/** Ce primește fila: modelul și scrierile pentru măsurători și plăți. */
+/** Ce primește fila: modelul și scrierile pentru situații. Banii se țin în „Situații de lucrări". */
 export interface SitProps {
   s: SitModel
   trackerId: string
   today: string
   setMas: (mas: Measurement[]) => void
-  setPlati: (plati: Payment[]) => void
+  /** deschide jobul în „Situații de lucrări": stare, facturi, plăți */
+  spre?: () => void
 }
 
 const th = 'px-2.5 py-2 text-left text-th font-semibold uppercase tracking-[0.06em] text-ink-3 whitespace-nowrap'
@@ -156,6 +156,10 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
   }
 
   async function sterge(x: Measurement) {
+    if (x.stare !== 'ciorna') {
+      setErr('Situația e semnată. Se pot șterge doar ciornele.')
+      return
+    }
     setBusy(true)
     try {
       await deleteMeasurement(x.id)
@@ -200,9 +204,16 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
       <Card
         title={`${sub ? 'Situații de plată' : 'Situații de lucrări'} · ${nume}`}
         action={
-          <button type="button" className={btnP} disabled={!!draft} onClick={nou}>
-            Situație nouă
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {t.spre && (
+              <button type="button" className={btn} onClick={t.spre}>
+                Facturi și plăți
+              </button>
+            )}
+            <button type="button" className={btnP} disabled={!!draft} onClick={nou}>
+              Situație nouă
+            </button>
+          </div>
         }
       >
         <div className="-mx-2.5 overflow-x-auto">
@@ -222,7 +233,10 @@ function Parte({ t, side }: { t: SitProps; side: Side }) {
                     >
                       S{x.nr}
                     </button>
-                    <span className="block text-meta font-normal normal-case tracking-normal text-ink-3">{dt(x.date_to).slice(0, 5)}</span>
+                    <span className="block text-meta font-normal normal-case tracking-normal text-ink-3">
+                      {dt(x.date_to).slice(0, 5)}
+                      {x.stare === 'ciorna' && ' · ciornă'}
+                    </span>
                   </th>
                 ))}
                 <th className={`${th} !text-right`}>Cumulat</th>
@@ -482,15 +496,16 @@ function Doc({
   const [armed, setArmed] = useState(false)
   return (
     <Card
-      title={`Document · Situația ${x.nr}`}
+      title={`Document · Situația ${x.nr}${x.stare === 'ciorna' ? ' · ciornă' : ''}`}
       action={
         <div className="flex flex-wrap gap-2">
           {last && (
             <button
               type="button"
-              className={`${btn} hover:!bg-neg-bg hover:text-neg`}
+              className={`${btn} hover:!bg-neg-bg hover:text-neg ${x.stare === 'ciorna' ? '' : 'opacity-50'}`}
               disabled={busy}
               onClick={() => {
+                if (x.stare !== 'ciorna') return onDelete()
                 if (!armed) {
                   setArmed(true)
                   window.setTimeout(() => setArmed(false), 4000)

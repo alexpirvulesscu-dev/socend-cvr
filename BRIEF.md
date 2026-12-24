@@ -1,4 +1,4 @@
-# Project Brief: Socend CVR
+# Project Brief: Socend Operations (fost Socend CVR)
 
 ## What This Is
 Internal web app tracking cost vs value on Socend Construct's live projects. Office staff set up Proiect → Joburi → Taskuri → Livrabile with values, quantities and weights, then watch 5 KPIs. The site foreman reports daily built quantities from his phone, only for tasks that had labour that day (fed by Pontaj). Design already approved in Claude Design (`Socend CVR App.dc.html`); this build implements it 1:1.

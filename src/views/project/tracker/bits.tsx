@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react'
 import { color } from '../../../design/tokens'
 import { Pill, ProgressBar, type Tone } from '../../../components/ui'
-import { num, pct } from '../../../lib/format'
+import { DASH, lei, num, pct } from '../../../lib/format'
+import type { OreJob } from '../../../domain/labour'
 import type { Stare } from '../../../domain/tracker'
 
 export const STARE_TONE: Record<Stare, Tone> = { done: 'pos', ip: 'warn', ns: 'neutral' }
@@ -70,6 +71,13 @@ export function Tile({ label, value, bar, sub }: { label: string; value: ReactNo
       {sub && <p className="text-sub tabular-nums text-ink-3">{sub}</p>}
     </div>
   )
+}
+
+/** Orele jobului din Pontaj: lucrate / planificate, orele rămase pe proiect fără job și costul manoperei. */
+export function OreTile({ o }: { o: OreJob | null }) {
+  if (!o) return <Tile label="Ore lucrate" value={DASH} />
+  const sub = [o.cost !== null ? `${lei(o.cost)} manoperă` : null, o.faraJob > 0 ? `${num(o.faraJob)} h pe proiect, fără job` : null].filter(Boolean).join(' · ')
+  return <Tile label="Ore lucrate" value={o.plan > 0 ? `${num(o.ore)} / ${num(o.plan)} h` : `${num(o.ore)} h`} sub={sub || undefined} />
 }
 
 /** Butonul-comutator „Ascunde … / Arată … (N)". */

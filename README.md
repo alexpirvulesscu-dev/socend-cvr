@@ -1,4 +1,4 @@
-# Socend CVR
+# Socend Operations
 
 Aplicație internă cost-vs-valoare (CVR) pentru Socend Construct: biroul configurează
 Proiect → Joburi → Taskuri → Livrabile și urmărește 5 KPI-uri; șeful de șantier

@@ -482,12 +482,15 @@ export async function setJobCompleted(id: string, completedAt: string | null): P
 export async function updateJobFields(
   id: string,
   oldName: string,
-  j: { name: string; value: number; startDate: string; endDate: string; subcontractor: string }
+  j: { name: string; value: number; startDate: string; endDate: string; subcontractor: string; donePct?: number; plannedHours?: number | null }
 ): Promise<void> {
   const sub = j.subcontractor.trim() || null
+  const row: Record<string, string | number | null> = { name: j.name, value: j.value, start_date: j.startDate, end_date: j.endDate, subcontractor: sub }
+  if (j.donePct !== undefined) row.done_pct = Math.min(Math.max(j.donePct, 0), 1)
+  if (j.plannedHours !== undefined) row.planned_hours = j.plannedHours
   const { error } = await supabase
     .from('jobs')
-    .update({ name: j.name, value: j.value, start_date: j.startDate, end_date: j.endDate, subcontractor: sub })
+    .update(row)
     .eq('id', id)
   if (error) throw error
   const { data, error: tErr } = await supabase.from('cvr_trackers').select('id, config').eq('job_id', id)
@@ -499,6 +502,21 @@ export async function updateJobFields(
     if (c.job === oldName) next.job = j.name
     if (next.sub === c.sub && next.job === c.job) continue
     const { error: uErr } = await supabase.from('cvr_trackers').update({ config: next }).eq('id', t.id)
+    if (uErr) throw uErr
+  }
+}
+
+/**
+ * Clientul schimbat în „Editează" ajunge și pe trackerele proiectului, ca
+ * situația tipărită să arate același nume ca proiectul și ca lista din Comercial.
+ */
+export async function syncTrackerClient(projectId: string, client: string): Promise<void> {
+  const { data, error } = await supabase.from('cvr_trackers').select('id, config').eq('project_id', projectId)
+  if (error) throw error
+  for (const t of data ?? []) {
+    const c = (t.config ?? {}) as Record<string, unknown>
+    if (!('client' in c) || c.client === client) continue
+    const { error: uErr } = await supabase.from('cvr_trackers').update({ config: { ...c, client } }).eq('id', t.id)
     if (uErr) throw uErr
   }
 }
